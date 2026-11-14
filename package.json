@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",
-    "@opendocument/odr-core": "^7.7.0",
+    "@opendocument/odr-core": "^7.8.0",
     "@tailwindcss/vite": "^4.3.3",
     "astro": "^7.2.3",
     "tailwindcss": "^4.3.3"

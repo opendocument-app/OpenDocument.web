@@ -76,7 +76,7 @@ Several things about it are deliberate and easy to undo by accident:
   for the version. **One version is ever on the site**: `/odr/index.js` is a
   generated forwarder to it, for html cached from before a release, and there
   is no second copy of anything to be half loaded from.
-- **It loads on interaction, never on page load.** The wasm is 6.1 MB (about
+- **It loads on interaction, never on page load.** The wasm is 6.2 MB (about
   2.3 MB gzipped), many times the rest of the page put together. The first
   drop, file pick or sample click is what fetches it.
 - **The frame runs the renderer's scripts, and has no origin.** The iframe is
