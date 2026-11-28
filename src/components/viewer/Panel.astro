@@ -49,11 +49,14 @@ const samples: { ext: string; tone: 'text' | 'sheet' | 'slide' | 'plain'; does: 
 
 /* The types `odr.create` makes, in the order of the samples. The viewer
    checks each one against the engine's `create` capability on a click. */
-const blanks: { ext: string; tone: 'text' | 'sheet' }[] = [
+const blanks: { ext: string; tone: 'text' | 'sheet' | 'slide' }[] = [
   { ext: 'odt', tone: 'text' },
   { ext: 'ods', tone: 'sheet' },
+  { ext: 'odp', tone: 'slide' },
+  { ext: 'odg', tone: 'text' },
   { ext: 'docx', tone: 'text' },
   { ext: 'xlsx', tone: 'sheet' },
+  { ext: 'pptx', tone: 'slide' },
 ];
 
 const titles: Record<Does, string> = {

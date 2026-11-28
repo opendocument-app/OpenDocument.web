@@ -2,9 +2,10 @@
 /*
   The bar above a mounted document: what is open, the zoom, the pen and the
   disc, and the way out. Under it, the strip of tools the pen opens - formatting
-  for a text document and for the selected cells of a sheet, the row and column
-  edits of a sheet, the marking tools for a pdf - which is hidden until the pen
-  is pressed.
+  for a text document and for the selected cells of a sheet, the row, column
+  and sheet edits of a workbook, the slide edits of a presentation, the
+  marking tools for a pdf - which is hidden until the pen is pressed. Under
+  that, the tabs of a workbook's sheets.
 
   The demo puts all of it inside its own frame, which is hidden until something
   renders; `/tryit` uses the bar as the page's only bar, where the mark on the
@@ -269,6 +270,56 @@ const marks = [
     }
   </div>
 
+  <!-- A presentation: a new slide from the layout picked beside it, after the
+       slide the caret is in; a text box on that slide; and that slide
+       removed or moved. A drawing has only the text box. The layouts are the
+       document's own, so the viewer fills the select from the page. -->
+  <div data-viewer-slides hidden class="flex items-center gap-0.5">
+    <span data-viewer-slide-only class="flex items-center gap-0.5">
+      <button data-viewer-slide-call="insertSlide" type="button" title="New slide after this one" aria-label="New slide after this one" class={tool}>
+        <Icon name="slideAdd" class="h-4 w-4" />
+      </button>
+      <select
+        data-viewer-layout
+        title="Layout of a new slide"
+        aria-label="Layout of a new slide"
+        class="mr-1 h-6 max-w-[9rem] cursor-pointer rounded-md border border-transparent bg-transparent py-0 pl-1.5 pr-1 text-xs text-on-surface-variant transition-colors hover:bg-surface"
+      >
+      </select>
+    </span>
+    <button data-viewer-slide-call="insertTextBox" type="button" title="New text box on this page" aria-label="New text box on this page" class={tool}>
+      <Icon name="textBox" class="h-4 w-4" />
+    </button>
+    <span data-viewer-slide-only class="flex items-center gap-0.5">
+      <button data-viewer-slide-call="moveSlide" data-viewer-slide-step="-1" type="button" title="Move this slide up" aria-label="Move this slide up" class={tool}>
+        <Icon name="chevron" class="h-4 w-4 rotate-180" />
+      </button>
+      <button data-viewer-slide-call="moveSlide" data-viewer-slide-step="1" type="button" title="Move this slide down" aria-label="Move this slide down" class={tool}>
+        <Icon name="chevron" class="h-4 w-4" />
+      </button>
+      <button data-viewer-slide-call="removeSlide" type="button" title="Delete this slide" aria-label="Delete this slide" class={tool}>
+        <Icon name="slideDelete" class="h-4 w-4" />
+      </button>
+    </span>
+  </div>
+
+  <!-- A workbook: the sheets themselves. The page has no gesture for these,
+       so the viewer makes the change in the engine and renders again. -->
+  <div data-viewer-sheet-edit hidden class="flex items-center gap-0.5">
+    <button data-viewer-sheet-call="insert" type="button" title="New sheet after this one" aria-label="New sheet after this one" class={tool}>
+      <Icon name="sheetAdd" class="h-4 w-4" />
+    </button>
+    <button data-viewer-sheet-call="left" type="button" title="Move this sheet to the left" aria-label="Move this sheet to the left" class={tool}>
+      <Icon name="chevron" class="h-4 w-4 rotate-90" />
+    </button>
+    <button data-viewer-sheet-call="right" type="button" title="Move this sheet to the right" aria-label="Move this sheet to the right" class={tool}>
+      <Icon name="chevron" class="h-4 w-4 -rotate-90" />
+    </button>
+    <button data-viewer-sheet-call="remove" type="button" title="Delete this sheet" aria-label="Delete this sheet" class={tool}>
+      <Icon name="sheetDelete" class="h-4 w-4" />
+    </button>
+  </div>
+
   <!-- Every marking tool is the split button the document's highlight is:
        the tool with a bar in its colour, and the arrow that picks it. The
        viewer paints each bar from its input. -->
@@ -302,6 +353,18 @@ const marks = [
   </div>
 
   <p data-viewer-tools-hint class="min-w-0 flex-1 truncate text-xs text-on-surface-variant"></p>
+</div>
+
+<!-- The sheets of a workbook, one shown at a time: the page turns to a tab
+     on a click and reports the sheet it shows, which is the tab pressed. The
+     viewer fills it; it stays hidden for anything but a workbook. -->
+<div
+  data-viewer-sheets
+  hidden
+  role="tablist"
+  aria-label="Sheets"
+  class="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-outline-variant bg-surface-container px-3 py-1 sm:px-4"
+>
 </div>
 
 <!-- What went wrong with an edit, and the one warning before edits nobody

@@ -70,6 +70,13 @@ const icons = {
   columnLeft: 'M14 3h6v18h-6zM3 12h7M6.5 8.5v7',
   columnRight: 'M4 3h6v18H4zM14 12h7M17.5 8.5v7',
   columnDelete: 'M8 3h8v18H8zM10 10l4 4M14 10l-4 4',
+  // A slide with a plus, a slide crossed out, and a box with a text caret.
+  slideAdd: 'M3 5h14v10H3zM20 15v6M17 18h6',
+  slideDelete: 'M3 5h18v12H3zM9 8l6 6M15 8l-6 6',
+  textBox: 'M3 5h18v14H3zM8 9h8M12 9v7',
+  // A sheet tab with a plus, a sheet tab crossed out.
+  sheetAdd: 'M3 4h12v9H3zM3 8h12M9 4v9M18 14v7M14.5 17.5h7',
+  sheetDelete: 'M3 4h18v12H3zM3 8h18M9 4v12M10 10.5l4 4M14 10.5l-4 4',
 } as const;
 
 const isFilled = filled.has(name);

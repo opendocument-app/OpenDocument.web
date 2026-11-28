@@ -206,6 +206,13 @@ export interface ViewerOptions {
    */
   textDocumentMargin?: boolean;
   /**
+   * Break a text document into pages in the browser, as a word processor
+   * does, rather than at the page breaks the file states. The page formats
+   * pages near the viewport as the reader scrolls, and keeps them while they
+   * edit. Same trade as the margin: only where there is room for a page.
+   */
+  textDocumentPagination?: boolean;
+  /**
    * Write a save back to the file it came from, where the browser gives the
    * page a handle to that file. Only the installable app at `/web` sets this.
    * The demo and `/tryit` keep the download, because a page in a tab must not
@@ -234,6 +241,7 @@ export function mountViewer({
   root,
   scrollTarget = null,
   textDocumentMargin = false,
+  textDocumentPagination = false,
   saveInPlace = false,
   idleTitle = IDLE_TITLE,
   idleHint = IDLE_HINT,
@@ -298,6 +306,13 @@ export function mountViewer({
   const structureGroup = need('structure');
   const structureBtns = all<HTMLButtonElement>('structure-call');
   const sizeSelect = need<HTMLSelectElement>('size');
+  const slidesGroup = need('slides');
+  const slideOnly = all('slide-only');
+  const slideBtns = all<HTMLButtonElement>('slide-call');
+  const layoutSelect = need<HTMLSelectElement>('layout');
+  const sheetEditGroup = need('sheet-edit');
+  const sheetBtns = all<HTMLButtonElement>('sheet-call');
+  const sheetTabs = need('sheets');
   const markGroup = need('mark');
   const toolBtns = all<HTMLButtonElement>('tool');
   const toolColors = [...all<HTMLInputElement>('tool-color')];
@@ -359,6 +374,28 @@ export function mountViewer({
   /** Whether the page has `odr.search`, as the frame reports it. */
   let canFind = false;
 
+  /** The layouts a new slide starts from, as the page names them, and
+      whether its pages take a text box. A drawing has the box only. */
+  let slideLayouts: string[] = [];
+  let textBoxes = false;
+
+  /** A workbook with styles, so more than a csv: its sheets can be added,
+      removed and moved. Their names are the engine's views after the first. */
+  let workbook = false;
+  let sheetNames: string[] = [];
+  /** The sheet or slide the page shows, from 0, as it reports it. */
+  let pageIndex = 0;
+  /** Turn to this page when the next frame reports in. */
+  let pageOnReady: number | null = null;
+  /** Edits the engine holds and no file does yet: the page's log, handed
+      over before a sheet edit that renders the document again. */
+  let engineDirty = false;
+  /** The sheet whose removal was asked for once; the second press removes. */
+  let removeArmed: number | null = null;
+  /** A sheet edit is under way: a second click must not hand the page's log
+      to the engine twice. */
+  let sheetBusy = false;
+
   /** Settles the open password prompt: the password, or null for a cancel. */
   let passwordAnswer: ((password: string | null) => void) | null = null;
   /** The document came with a password. Core cannot write it back with that
@@ -371,7 +408,7 @@ export function mountViewer({
   const asks = new Map<number, (payload: string | null) => void>();
   let nextAsk = 1;
 
-  const dirty = () => editDirty || marks !== savedMarks;
+  const dirty = () => editDirty || engineDirty || marks !== savedMarks;
 
   /* One way in, one way out. `*` because the frame has no origin to name. */
   function send(message: Record<string, unknown>) {
@@ -602,6 +639,17 @@ export function mountViewer({
     fillPick.hidden = !sheet;
     for (const b of alignBtns) b.hidden = sheet && b.dataset.viewerAlign === 'justify';
     structureGroup.hidden = !(canEdit && sheet);
+    sheetEditGroup.hidden = !(canEdit && workbook);
+    for (const b of sheetBtns) {
+      const call = b.dataset.viewerSheetCall;
+      b.disabled =
+        (call === 'remove' && sheetNames.length < 2) ||
+        (call === 'left' && pageIndex <= 0) ||
+        (call === 'right' && pageIndex >= sheetNames.length - 1);
+    }
+    slidesGroup.hidden = !(canEdit && (slideLayouts.length > 0 || textBoxes));
+    for (const el of slideOnly) el.hidden = slideLayouts.length === 0;
+    paintTabs();
     markGroup.hidden = !canMark;
     undoBtn.disabled = canMark ? marks === 0 : !canUndo;
     redoBtn.hidden = canMark;
@@ -613,11 +661,110 @@ export function mountViewer({
       ? 'Select text, then a tool, to mark it once. A pressed tool marks every selection; Draw draws on the page.'
       : sheet
         ? canFormat
-          ? 'Type a value or a formula such as =SUM(B2:B4) into a cell; the sheet computes as you go. Drag over cells, or click a header, to format them or to add and remove rows and columns.'
-          : 'Type into a cell; Enter keeps the value, Escape drops it. Click a header to add and remove rows and columns. A csv has no styles.'
-        : canFormat
-          ? 'Type into the document. Select some text for the buttons, or Ctrl+B, I and U.'
-          : 'Type into the file. It is plain text, so it saves as UTF-8 with no styles.';
+          ? 'Type a value or a formula such as =SUM(B2:B4) into any cell, also past the end of the table. Ctrl+arrows jump; drag over cells, or click a header, to format them or to add and remove rows and columns.'
+          : 'Type into a cell, also past the end of the table; Enter keeps the value, Escape drops it. Click a header to add and remove rows and columns. A csv has no styles.'
+        : slideLayouts.length
+          ? 'Click into a text to type. The slide buttons act on the slide the caret is in, or else the one at the top.'
+          : textBoxes
+            ? 'Click into a text to type, or add a text box to the page.'
+            : canFormat
+              ? 'Type into the document. Select some text for the buttons, or Ctrl+B, I and U.'
+              : 'Type into the file. It is plain text, so it saves as UTF-8 with no styles.';
+  }
+
+  /*
+    The tabs of a workbook. The page shows one sheet at a time
+    (`pageLayout: single`) and turns to a tab on `setPage`; what it reports
+    back as `pageChange` is what the tabs show as pressed, so a sheet that a
+    search or a link turned to is pressed too. A csv has one sheet and no tab.
+  */
+  function paintTabs() {
+    sheetTabs.hidden = !(sheet && (sheetNames.length > 1 || (canEdit && workbook)));
+    if (sheetTabs.hidden) return;
+    if (sheetTabs.childElementCount !== sheetNames.length) {
+      sheetTabs.replaceChildren(
+        ...sheetNames.map((name, i) => {
+          const tab = document.createElement('button');
+          tab.type = 'button';
+          tab.setAttribute('role', 'tab');
+          tab.textContent = name;
+          tab.className =
+            'shrink-0 rounded-md border border-transparent px-2.5 py-0.5 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface aria-selected:border-outline-variant aria-selected:bg-surface aria-selected:text-on-surface';
+          tab.addEventListener('mousedown', (e) => e.preventDefault());
+          tab.addEventListener('click', () => send({ type: 'setPage', page: i }));
+          return tab;
+        }),
+      );
+    }
+    [...sheetTabs.children].forEach((tab, i) => {
+      (tab as HTMLElement).textContent = sheetNames[i];
+      tab.setAttribute('aria-selected', String(i === pageIndex));
+    });
+  }
+
+  /* The names of the sheets, as the engine lists its views: the first is the
+     whole document, every one after it a sheet. */
+  function readSheetNames() {
+    try {
+      return (currentDoc.listViews() as { name: string }[]).slice(1).map((v) => v.name);
+    } catch {
+      return [];
+    }
+  }
+
+  /*
+    A sheet added, removed or moved. The page has no gesture for these, so the
+    engine makes the change and the document is rendered again. What the page
+    holds goes into the engine first, so nothing typed is lost, and the
+    engine then holds edits that no file has yet: the disc stays on until a
+    save. These are no step of the page's undo, so a removal asks twice.
+  */
+  async function editSheets(call: string) {
+    if (!currentDoc || !workbook || sheetBusy) return;
+    const at = pageIndex;
+    if (call === 'remove' && removeArmed !== at) {
+      removeArmed = at;
+      showAlert(
+        `Press delete again to remove the sheet ${sheetNames[at] ?? ''}. A formula that reads it shows #REF!, and undo cannot bring it back.`,
+        'warn',
+      );
+      return;
+    }
+    removeArmed = null;
+    showAlert(null);
+    let target = at;
+    sheetBusy = true;
+    try {
+      const payload = await ask('getOperations');
+      if (payload === null) throw new Error('The edits could not be read back.');
+      if (JSON.parse(payload).ops.length) {
+        currentDoc.edit(payload);
+        engineDirty = true;
+        // The engine holds the log now. If the sheet edit below is refused,
+        // the frame stays, and a save must not apply the log a second time.
+        send({ type: 'committed' });
+      }
+      const book = currentDoc.asSpreadsheet();
+      if (call === 'insert') {
+        book.insertSheet(at + 1);
+        target = at + 1;
+      } else if (call === 'remove') {
+        book.removeSheet(at);
+        target = Math.min(at, sheetNames.length - 2);
+      } else if (call === 'left' || call === 'right') {
+        target = at + (call === 'left' ? -1 : 1);
+        book.moveSheet(at, target);
+      }
+      engineDirty = true;
+    } catch (e: any) {
+      showAlert(`That sheet edit was not taken — ${e?.message || e?.name || 'unknown error.'}`, 'warn');
+      paintChrome();
+      return;
+    } finally {
+      sheetBusy = false;
+    }
+    sheetNames = readSheetNames();
+    renderAgain(target);
   }
 
   /* The buttons show what the selection has, as the page reports it: a key
@@ -784,6 +931,7 @@ export function mountViewer({
         if (JSON.parse(payload).ops.length) currentDoc.edit(payload);
         const recalc = sheet ? currentDoc.recalculate() : null;
         await writeBytes(encrypted ? currentDoc.save(savePassword ?? '') : currentDoc.save(), currentName);
+        engineDirty = false;
         // The page and the file agree now: its log resets, undo starts over.
         send({ type: 'committed' });
         if (staleCount && recalc && Object.values(recalc).some((cells: any) => cells.length)) {
@@ -838,6 +986,15 @@ export function mountViewer({
     armedTool = null;
     discardArmed = false;
     canFind = false;
+    slideLayouts = [];
+    textBoxes = false;
+    workbook = false;
+    sheetNames = [];
+    pageIndex = 0;
+    pageOnReady = null;
+    engineDirty = false;
+    removeArmed = null;
+    layoutSelect.replaceChildren();
     showFind(false);
     paintChrome();
     showAlert(null);
@@ -894,7 +1051,7 @@ export function mountViewer({
     turned on again when the new one reports in. The zoom fits again, and a
     sheet shows its first tab.
   */
-  function renderAgain() {
+  function renderAgain(page: number = pageIndex) {
     let html: string;
     try {
       html = currentDoc.render(0).html;
@@ -903,6 +1060,7 @@ export function mountViewer({
       return;
     }
     editOnReady = modeOn;
+    pageOnReady = page;
     modeOn = false;
     editDirty = false;
     canUndo = false;
@@ -941,6 +1099,13 @@ export function mountViewer({
         canFormat = canEdit && !plainText && !(sheet && m.sheetStyles === false);
         canMark = canMark && m.annotatable === true;
         canFind = m.searchable === true;
+        workbook = sheet && m.sheetStyles !== false;
+        slideLayouts = Array.isArray(m.slideLayouts) ? m.slideLayouts.map(String) : [];
+        textBoxes = m.textBoxes === true;
+        paintLayouts();
+        pageIndex = Number(m.page) || 0;
+        if (pageOnReady !== null && pageOnReady !== pageIndex) send({ type: 'setPage', page: pageOnReady });
+        pageOnReady = null;
         // A frame rendered again after a save has lost the hits, so the
         // search runs again.
         if (canFind && !findStrip.hidden && findText.value) {
@@ -1007,6 +1172,11 @@ export function mountViewer({
         canRedo = detail?.canRedo === true;
         paintChrome();
         break;
+      case 'pageChange':
+        pageIndex = Number(detail?.page) || 0;
+        removeArmed = null;
+        paintChrome();
+        break;
       case 'editRefused':
         showAlert(REFUSALS[detail?.reason] ?? detail?.message ?? 'That edit was not taken.', 'warn');
         break;
@@ -1029,6 +1199,23 @@ export function mountViewer({
         console.warn(`renderer error ${detail?.code}: ${detail?.message}`);
         break;
     }
+  }
+
+  /* The layouts of the open presentation, in the order `insertSlide` counts
+     them. The one picked stays picked while the document is open; a new one
+     starts on Title and Content, where it has one. */
+  function paintLayouts() {
+    const picked = layoutSelect.value;
+    layoutSelect.replaceChildren(
+      ...slideLayouts.map((name, i) => {
+        const option = document.createElement('option');
+        option.value = String(i);
+        option.textContent = name;
+        return option;
+      }),
+    );
+    const fallback = Math.max(0, slideLayouts.indexOf('Title and Content'));
+    layoutSelect.value = picked && Number(picked) < slideLayouts.length ? picked : String(fallback);
   }
 
   /* The zoom is the renderer's: it fits the document to the frame, refits on
@@ -1121,6 +1308,7 @@ export function mountViewer({
     currentMime = info?.mimeTypes?.[0] ?? 'application/octet-stream';
     currentName = name;
     plainText = info?.category === odr.enums.FileCategory.text;
+    const spreadsheet = info?.documentType === odr.enums.DocumentType?.spreadsheet;
 
     // No width: the renderer's viewport script measures the frame it lands in
     // and refits on a resize, which a width guessed here could not follow.
@@ -1139,11 +1327,16 @@ export function mountViewer({
       editable: editableFormat,
       spreadsheetCellLimit: SHEET_CELL_BUDGET,
       textDocumentMargin,
+      textDocumentPagination,
       hostMessageHandler: HOST_HANDLER,
       pdfAnnotationMarkOnSelection: true,
       pdfEnforcePermissions: true,
     };
     if (asked !== undefined) options.fileType = asked;
+    // A workbook shows one sheet at a time, under the tabs, as a spreadsheet
+    // app does, rather than every sheet one below the other.
+    const single = odr.enums.HtmlPageLayout?.single;
+    if (spreadsheet && single !== undefined) options.pageLayout = single;
 
     try {
       if (bytes) {
@@ -1221,6 +1414,7 @@ export function mountViewer({
     // asking first costs ~10% of the total, and buys saying so before the wait
     // rather than after.
     showCut(currentDoc.listViews()[0]?.sheetCut);
+    sheetNames = spreadsheet ? readSheetNames() : [];
 
     setBusy(`Rendering ${name}…`);
     await nextFrame();
@@ -1445,6 +1639,8 @@ export function mountViewer({
     fillBtn,
     ...alignBtns,
     ...structureBtns,
+    ...slideBtns,
+    ...sheetBtns,
     ...toolBtns,
     undoBtn,
     redoBtn,
@@ -1478,6 +1674,19 @@ export function mountViewer({
         where: b.dataset.viewerStructureWhere,
       }),
     );
+  }
+  for (const b of slideBtns) {
+    b.addEventListener('click', () =>
+      send({
+        type: 'slide',
+        call: b.dataset.viewerSlideCall,
+        layout: Number(layoutSelect.value) || 0,
+        step: Number(b.dataset.viewerSlideStep) || 0,
+      }),
+    );
+  }
+  for (const b of sheetBtns) {
+    b.addEventListener('click', () => void editSheets(b.dataset.viewerSheetCall ?? ''));
   }
   sizeSelect.addEventListener('change', () => {
     if (sizeSelect.value) send({ type: 'format', style: { size: sizeSelect.value } });

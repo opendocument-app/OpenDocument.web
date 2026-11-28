@@ -76,8 +76,8 @@ Several things about it are deliberate and easy to undo by accident:
   for the version. **One version is ever on the site**: `/odr/index.js` is a
   generated forwarder to it, for html cached from before a release, and there
   is no second copy of anything to be half loaded from.
-- **It loads on interaction, never on page load.** The wasm is 6.2 MB (about
-  2.3 MB gzipped), many times the rest of the page put together. The first
+- **It loads on interaction, never on page load.** The wasm is 6.5 MB (about
+  2.4 MB gzipped), many times the rest of the page put together. The first
   drop, file pick or sample click is what fetches it.
 - **The frame runs the renderer's scripts, and has no origin.** The iframe is
   sandboxed with `allow-scripts` and *without* `allow-same-origin`, which is
@@ -137,9 +137,10 @@ format it is handed, and the idle panel's chips say so: a pen on the ones that
 edit and save, a marker on the PDF, a tooltip on each. The sources are not
 kept; regenerating one is a `soffice --headless --convert-to` away.
 
-Under the samples, four buttons open an empty ODT, ODS, DOCX or XLSX. The
-viewer makes it with `odr.create` and turns the edit mode on at once, and a
-save downloads it as `Untitled.<ext>`.
+Under the samples, seven buttons open an empty ODT, ODS, ODP, ODG, DOCX, XLSX
+or PPTX. The viewer makes it with `odr.create` and turns the edit mode on at
+once, and a save downloads it as `Untitled.<ext>`. A new presentation is one
+title slide on a 16:9 page; a new drawing is one blank A4 page.
 
 ### Two mounts, one viewer
 
@@ -151,11 +152,14 @@ twice.
 
 They differ in two deliberate ways:
 
-- **`/tryit` asks for `textDocumentMargin`.** A text document then comes out as
-  the fixed-size pages it was written as, on the renderer's own canvas, instead
-  of reflowing to the frame. That is the right trade only where there is room —
-  the demo's 32rem box would spend most of it on margins, so the demo leaves it
-  off and gets reflowed text.
+- **`/tryit` asks for `textDocumentMargin` and `textDocumentPagination`.** A
+  text document then comes out as pages on the renderer's own canvas, instead
+  of reflowing to the frame, and the page breaks them as a word processor
+  does: it formats the pages near the viewport as the reader scrolls, with
+  the headers and footers of each, and reflows them while they type. That is
+  the right trade only where there is room — the demo's 32rem box would spend
+  most of it on margins, so the demo leaves both off and gets reflowed text.
+  `/web` asks for both as `/tryit` does.
 - **`/tryit` has no site header.** The bar the demo draws above a document is
   the page's only furniture, with the mark on its left as the way back. So the
   document half of that bar carries `data-viewer-open` and is toggled with the
@@ -282,6 +286,27 @@ it.
   resets the page's log; after a pdf is saved, the marks stay pending, because
   `annotate()` writes onto the original bytes and a second save has to carry
   them all again.
+- **A presentation gets slide buttons.** A new slide from a layout picked in
+  the select beside it (the document's own layouts, which the page lists as
+  `odr.editing.slideLayouts()`), a text box, and the slide moved up, down or
+  removed. Each is one gesture of `odr.editing` and one undo step. They act
+  on the slide the caret is in, or else on the one `odr.getPage()` reports,
+  the one at the top of the frame; the bridge works that out, because core
+  takes only the selection. A drawing gets the text box alone, because its
+  page has no slide templates. A text box goes in the upper middle of the
+  page, in centimetres from the page's own size.
+- **A workbook shows one sheet at a time, under tabs.** It is rendered with
+  `pageLayout: single`, the tabs come from the engine's views (every view
+  after the first is a sheet), a click sends `odr.setPage`, and the page's
+  `pageChange` is what presses a tab. The grid goes on past the content
+  (`spreadsheetGrid`, on by default), so a cell anywhere can be typed into,
+  and Ctrl with an arrow jumps as in a spreadsheet app.
+- **Sheets are added, moved and removed by the engine.** The page has no
+  gesture for a sheet, so the viewer asks the page for its log, applies it
+  with `edit()`, makes the change on `asSpreadsheet()`, and renders again at
+  the sheet it left. The engine then holds edits that no file has, so the
+  disc stays on until a save. These are no undo step, so a removal asks for
+  a second press.
 - **Unsaved changes are warned about once.** Closing the document, or opening
   another, says so above the frame and lets the second attempt through. The
   page blocks on no dialog.
@@ -297,8 +322,8 @@ computer.
   website never downloads the renderer (about 6 MB) for later.
 - **It looks like an app, not like the demo.** `AppHome.astro` is its start
   screen: "New" tiles by type (text document, spreadsheet), each with the
-  formats `odr.create` makes for it (ODT or DOCX, ODS or XLSX). There is no
-  presentation, because core cannot create ODP or PPTX yet. Then "Open a file…",
+  formats `odr.create` makes for it (ODT or DOCX, ODS or XLSX, ODP or PPTX,
+  and ODG for a drawing). Then "Open a file…",
   and the recent files. It has no samples. It carries the same
   `data-viewer-*` elements as `Panel.astro`, so the viewer needs no second
   code path. The title of the window follows the open document.
@@ -309,8 +334,9 @@ computer.
 - **Recent files** are kept as file handles in IndexedDB (`odr-web`). A click
   asks the browser for access to the file again. Chromium only; the list is
   hidden elsewhere.
-- **Shortcuts.** The menu of the app icon has "New text document" and "New
-  spreadsheet", which open `/web?new=odt` and `/web?new=ods`.
+- **Shortcuts.** The menu of the app icon has "New text document", "New
+  spreadsheet" and "New presentation", which open `/web?new=odt`,
+  `/web?new=ods` and `/web?new=odp`.
 - **One cache holds one build.** `scripts/build-web-sw.mjs` runs as
   `postbuild`. It lists the page, `/_astro/*`, `/odr/<version>/*` and the
   icons, and it names the cache by a hash of their contents. The

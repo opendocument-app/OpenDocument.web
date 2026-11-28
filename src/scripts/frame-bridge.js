@@ -149,6 +149,82 @@
     post({ type: 'tool', armed: annotation.getTool() });
   }
 
+  /*
+    The slide or drawing page a gesture acts on: the one the caret is in, and
+    without a caret the one the page reports as current, which is the one at
+    the top of the frame. Core takes the selected page by itself, but only
+    while there is a selection, and a visitor who has not clicked into a
+    slide yet means the one they are looking at.
+  */
+  function slides() {
+    return Array.prototype.slice.call(document.querySelectorAll('.odr-pages > [data-odr-page]'));
+  }
+  function currentSlide() {
+    var all = slides();
+    var selection = window.getSelection();
+    if (selection && selection.rangeCount) {
+      var node = selection.getRangeAt(0).startContainer;
+      var element = node.nodeType === 1 ? /** @type {Element} */ (node) : node.parentElement;
+      var page = element && element.closest('[data-odr-page]');
+      var at = page ? all.indexOf(page) : -1;
+      if (at >= 0) return at;
+    }
+    var current = typeof odr.getPage === 'function' ? Number(odr.getPage()) : 0;
+    return Math.max(0, Math.min(all.length - 1, current || 0));
+  }
+
+  /* Centimetres from a length the renderer writes; 0 for anything else. */
+  var CM = { cm: 1, mm: 0.1, in: 2.54, pt: 2.54 / 72, px: 2.54 / 96 };
+  /** @param {string} length */
+  function cm(length) {
+    var m = /^([\d.]+)(cm|mm|in|pt|px)$/.exec(length);
+    return m ? parseFloat(m[1]) * CM[/** @type {keyof typeof CM} */ (m[2])] : 0;
+  }
+  /** @param {number} v */
+  function inCm(v) {
+    return Math.round(v * 100) / 100 + 'cm';
+  }
+
+  /*
+    A text box goes in the upper middle of the page, two thirds as wide as it
+    and up to 2.5 cm high. The box takes lengths in a fixed unit, and the page
+    states its size in its style; failing that, it is taken as LibreOffice's
+    16:9 slide.
+  */
+  /** @param {number} at */
+  function insertTextBox(at) {
+    var page = /** @type {HTMLElement | undefined} */ (slides()[at]);
+    // Without a page, core refuses and says why.
+    if (!page) return editing.insertTextBox({});
+    var width = cm(page.style.width) || 28;
+    var height = cm(page.style.height) || 15.75;
+    editing.insertTextBox({
+      page: at,
+      x: inCm(width / 6),
+      y: inCm(height / 3),
+      width: inCm((width * 2) / 3),
+      height: inCm(Math.min(2.5, height / 4)),
+    });
+  }
+
+  /** @param {string} call @param {number} layout @param {number} step */
+  function slideCall(call, layout, step) {
+    if (!editing) return;
+    var count = slides().length;
+    var at = currentSlide();
+    if (call === 'insertSlide') {
+      editing.insertSlide({ layout: layout, index: count ? at + 1 : 0 });
+    } else if (call === 'insertTextBox') {
+      insertTextBox(at);
+    } else if (call === 'removeSlide') {
+      editing.removeSlide({ page: at });
+    } else if (call === 'moveSlide') {
+      var to = at + step;
+      // Past either end is no move, and no refusal either.
+      if (to >= 0 && to < count) editing.moveSlide({ page: at, index: to });
+    }
+  }
+
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent) return;
     var m = event.data;
@@ -190,6 +266,12 @@
         // the open document does not have, so a text document says why.
         if (editing && STRUCTURE.indexOf(m.call) >= 0) editing[m.call](m.where || undefined);
         break;
+      case 'slide':
+        slideCall(String(m.call), Number(m.layout) || 0, Number(m.step) || 0);
+        break;
+      case 'setPage':
+        if (typeof odr.setPage === 'function') odr.setPage(Number(m.page) || 0);
+        break;
       case 'getOperations':
         post({ type: 'operations', id: m.id, payload: editing ? editing.getOperations() : null });
         break;
@@ -216,6 +298,12 @@
     // A csv states no style, so its cells take no format.
     sheetStyles: document.body.getAttribute('data-odr-sheet-styles') !== 'false',
     annotatable: !!annotation,
+    // The layouts a new slide starts from, and whether a page takes a text
+    // box: an editable presentation or drawing carries a template for each.
+    slideLayouts: editing && typeof editing.slideLayouts === 'function' ? editing.slideLayouts() : [],
+    textBoxes: !!document.querySelector('template.odr-text-box-template'),
+    // The sheet or slide shown.
+    page: typeof odr.getPage === 'function' ? odr.getPage() : 0,
     searchable: typeof odr.search === 'function',
     // The canvas the renderer painted on the body, for the frame to wear on
     // the overscroll; see the viewer.

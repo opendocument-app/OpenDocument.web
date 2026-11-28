@@ -18,9 +18,9 @@ import Icon from '../Icon.astro';
   format; the chips under it choose. The viewer checks each format against
   the capability `create` of the engine on a click.
 
-  There is no presentation, because core 7.8.0 cannot create one: ODP and
-  PPTX open, edit and save, but they do not have `create`. Add the type here
-  when core can create it.
+  Core 7.9.0 creates all four: a presentation starts with one title slide on
+  a 16:9 page and six slide layouts to add slides from, and a drawing is one
+  blank A4 page that takes text boxes.
 */
 const types = [
   {
@@ -39,10 +39,35 @@ const types = [
       { ext: 'xlsx', app: 'Excel' },
     ],
   },
+  {
+    kind: 'slide',
+    label: 'Presentation',
+    formats: [
+      { ext: 'odp', app: 'OpenDocument' },
+      { ext: 'pptx', app: 'PowerPoint' },
+    ],
+  },
+  {
+    kind: 'draw',
+    label: 'Drawing',
+    formats: [{ ext: 'odg', app: 'OpenDocument' }],
+  },
 ] as const;
 
-const band = { text: 'bg-brand-text', sheet: 'bg-brand-sheet' } as const;
-const ink = { text: 'text-brand-text', sheet: 'text-brand-sheet' } as const;
+/* A drawing has no colour of its own in the brand, and the samples draw the
+   odg in the text colour. Here it sits beside the text tile, so it is grey. */
+const band = {
+  text: 'bg-brand-text',
+  sheet: 'bg-brand-sheet',
+  slide: 'bg-brand-slide',
+  draw: 'bg-on-surface-variant',
+} as const;
+const ink = {
+  text: 'text-brand-text',
+  sheet: 'text-brand-sheet',
+  slide: 'text-brand-slide',
+  draw: 'text-on-surface-variant',
+} as const;
 ---
 
 <div data-viewer-panel class="h-full">
@@ -118,14 +143,15 @@ const ink = { text: 'text-brand-text', sheet: 'text-brand-sheet' } as const;
                   >
                     <span class="relative block aspect-[4/5] w-full overflow-hidden rounded-xl border border-outline-variant bg-surface shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-primary group-hover:shadow-md motion-reduce:group-hover:translate-y-0">
                       <span class:list={['block h-1.5 w-full', band[t.kind]]} />
-                      {t.kind === 'text' ? (
+                      {t.kind === 'text' && (
                         <span class="flex flex-col gap-2 p-[14%]">
                           <span class="h-2 w-1/2 rounded bg-surface-variant" />
                           <span class="mt-1 h-1.5 w-full rounded bg-surface-variant/70" />
                           <span class="h-1.5 w-full rounded bg-surface-variant/70" />
                           <span class="h-1.5 w-4/5 rounded bg-surface-variant/70" />
                         </span>
-                      ) : (
+                      )}
+                      {t.kind === 'sheet' && (
                         <span class="grid grid-cols-3 gap-px p-[14%]">
                           {Array.from({ length: 12 }).map((_, i) => (
                             <span
@@ -135,6 +161,24 @@ const ink = { text: 'text-brand-text', sheet: 'text-brand-sheet' } as const;
                               ]}
                             />
                           ))}
+                        </span>
+                      )}
+                      {t.kind === 'slide' && (
+                        <span class="flex flex-col gap-2 p-[14%]">
+                          <span class="flex aspect-video w-full flex-col items-center justify-center gap-1.5 rounded-[3px] border border-outline-variant">
+                            <span class="h-1.5 w-1/2 rounded bg-brand-slide/40" />
+                            <span class="h-1 w-1/3 rounded bg-surface-variant" />
+                          </span>
+                          <span class="aspect-video w-full rounded-[3px] border border-outline-variant/60" />
+                        </span>
+                      )}
+                      {t.kind === 'draw' && (
+                        <span class="flex flex-col items-center gap-2 p-[14%]">
+                          <svg viewBox="0 0 40 32" class="mt-2 w-4/5 text-surface-variant" aria-hidden="true">
+                            <circle cx="12" cy="12" r="8" fill="currentColor" />
+                            <rect x="18" y="14" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+                          </svg>
+                          <span class="h-1.5 w-1/2 rounded bg-surface-variant/70" />
                         </span>
                       )}
                       <span class="absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-on-primary opacity-0 shadow transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
