@@ -41,28 +41,26 @@
   /*
     A `srcdoc` document resolves urls against the page that holds it, so a
     pdf's `#p2` points at the page's own url, and a click would navigate the
-    frame onto the homepage. This script scrolls a fragment in the frame. The
-    renderer removes the `href` of a relative link, and it gives an external
-    link `target="_blank"`, which the sandbox keeps inert because it has no
-    `allow-popups`.
+    frame away from the document. This script scrolls a fragment in the frame
+    instead. It listens on the document rather than on each link, because
+    links also come later: a lazy chunk, and the pages that pagination builds
+    from clones. The renderer removes the `href` of a relative link, and it
+    gives an external link `target="_blank"`, which the sandbox keeps inert
+    because it has no `allow-popups`.
   */
-  var anchors = document.querySelectorAll('a[href^="#"]');
-  for (var i = 0; i < anchors.length; ++i) {
-    var a = /** @type {HTMLAnchorElement} */ (anchors[i]);
-    var href = a.getAttribute('href') || '';
-    a.removeAttribute('href');
-    a.style.cursor = 'pointer';
-    a.addEventListener('click', onFragment(href.slice(1)));
-  }
-
-  /** @param {string} id */
-  function onFragment(id) {
-    return function (/** @type {Event} */ event) {
+  document.addEventListener(
+    'click',
+    function (event) {
+      var link = /** @type {Element} */ (event.target).closest('a[href^="#"]');
+      if (!link) return;
       event.preventDefault();
-      var target = document.getElementById(id);
+      // A click while editing places the caret; it does not follow the link.
+      if (editing && editing.isEnabled()) return;
+      var target = document.getElementById((link.getAttribute('href') || '').slice(1));
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-  }
+    },
+    true,
+  );
 
   /*
     Escape leaves whatever mode the pen turned on, unless something in the

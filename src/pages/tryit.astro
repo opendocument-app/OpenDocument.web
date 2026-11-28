@@ -13,7 +13,7 @@ import Chrome from '../components/viewer/Chrome.astro';
 
 <Base
   title="Open a document in your browser — OpenDocument Reader"
-  description="Open ODT, ODS, ODP, DOCX, XLSX, PPTX and PDF files right here, edit a text document or a spreadsheet, mark up a PDF, and save the result. The document is decoded and laid out inside your browser by the same engine the apps use — nothing is uploaded, and it works offline."
+  description="Open ODT, ODS, ODP, DOCX, XLSX, PPTX and PDF files right here, edit a text document, a spreadsheet or a presentation, mark up a PDF, and save the result. The document is decoded and laid out inside your browser by the same engine the apps use — nothing is uploaded, and it works offline."
   bodyClass="overflow-hidden"
 >
   <!-- `dvh`, not `vh`: mobile browser chrome collapses as you scroll, and `vh`
@@ -57,10 +57,9 @@ import Chrome from '../components/viewer/Chrome.astro';
   if (root) {
     mountViewer({
       root,
-      // Nothing to scroll to: the viewer is the page.
-      // A whole window is room enough to show a text document as the pages it
-      // was written as, which is what the apps do and what a reader expects of
-      // something calling itself full screen.
+      // No `scrollTarget`: the viewer is the page. A whole window is room
+      // enough to show a text document as pages, which is what the apps do and
+      // what a reader expects of something calling itself full screen.
       textDocumentMargin: true,
       textDocumentPagination: true,
     });

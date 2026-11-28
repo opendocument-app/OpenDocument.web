@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { primary } from '../data/links';
 
 interface Props {
   title: string;
@@ -10,6 +11,8 @@ interface Props {
 const { title, description, bodyClass = '' } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL('/og.png', Astro.site).href;
+// The banner offers the app the download buttons offer: the free edition.
+const appStoreId = /id(\d+)/.exec(primary.ios)![1];
 ---
 
 <!doctype html>
@@ -61,8 +64,8 @@ const ogImage = new URL('/og.png', Astro.site).href;
 
     <slot name="head" />
 
-    <!-- Smart App Banner on iOS Safari, carried over from the old site. -->
-    <meta name="apple-itunes-app" content="app-id=1452061743" />
+    <!-- Smart App Banner on iOS Safari. -->
+    <meta name="apple-itunes-app" content={`app-id=${appStoreId}`} />
 
     <script
       type="application/ld+json"

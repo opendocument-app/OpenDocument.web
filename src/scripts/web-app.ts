@@ -279,7 +279,7 @@ function keepHomeOutside() {
   `prefer_related_applications`.
 
   Chrome and Edge send `beforeinstallprompt` when the app can be installed,
-  and the button opens their dialog. Safari on macOS 17 and later can add the
+  and the button opens their dialog. Safari 17 and later on macOS can add the
   page to the Dock, but it sends no event, so the button there opens a hint.
   Firefox can do neither, so it shows no button.
 */

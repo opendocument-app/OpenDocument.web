@@ -89,8 +89,8 @@ Several things about it are deliberate and easy to undo by accident:
   `contentDocument` is null. So the one script of ours in the frame,
   `src/scripts/frame-bridge.js`, is appended to the markup before it mounts
   and talks to `viewer.ts` over `postMessage` in both directions. It takes
-  commands in — zoom, the editing mode, a format, a marking tool, a search, and the two
-  requests whose answers a save is made of. The renderer's `odr.on*` callbacks
+  commands in — zoom, the editing mode, a format, a slide gesture, a page to turn to, a
+  marking tool, a search, and the two requests whose answers a save is made of. The renderer's `odr.on*` callbacks
   do not pass through it. The viewer renders with
   `hostMessageHandler: 'odrHost.post'`, and core's `host-bridge.js` sends every
   callback to that function as one JSON `{type, detail}` string. The viewer
@@ -111,10 +111,11 @@ Several things about it are deliberate and easy to undo by accident:
   ordinary 40,000-cell XLSX is untouched and opens in well under a second.
   `sheetCut` says what was left out, and the demo says so above the frame. The
   apps have no such cap.
-- **Fragment links in the frame are rewired by the bridge.** A `srcdoc`
+- **Fragment links in the frame are taken by the bridge.** A `srcdoc`
   document resolves urls against *this page*, so a PDF's `#p2` pointed at
-  `https://opendocument.app/#p2` and a click replaced the document with the
-  homepage. Fragments scroll the frame from inside. Core removes
+  `https://opendocument.app/#p2`, and a click replaced the document with an
+  error page. One click listener on the document scrolls the frame instead,
+  also for the links that a lazy chunk or pagination adds later. Core removes
   the `href` of a relative link and loads no image that a document names
   outside itself, because the site leaves `allowExternalContent` off. An
   external link keeps `target="_blank"` and stays inert against the missing
@@ -355,7 +356,7 @@ computer.
   viewer does this only when it is mounted with `saveInPlace`, which only
   `/web` does. If the browser refuses the write, the save is a download again.
 - **Install.** The button in the bar shows only on a computer and only after
-  `beforeinstallprompt` (Chrome, Edge). Safari on macOS 17 and later gets an
+  `beforeinstallprompt` (Chrome, Edge). Safari 17 and later on macOS gets an
   "Add to Dock" hint. The manifest has `prefer_related_applications`, so Chrome
   on Android offers the Play Store app instead of the web app.
 - **The platform of the visitor.** An inline script in `Base.astro` puts
