@@ -295,7 +295,10 @@ it.
   the one at the top of the frame; the bridge works that out, because core
   takes only the selection. A drawing gets the text box alone, because its
   page has no slide templates. A text box goes in the upper middle of the
-  page, in centimetres from the page's own size.
+  page, in centimetres from the page's own size. Core 7.10.0 outlines every
+  text box in the editing mode, the one the caret is in solid, and gives an
+  empty one an "Add text" prompt; that is core's styling and default prompt,
+  so the page sets nothing.
 - **A workbook shows one sheet at a time, under tabs.** It is rendered with
   `pageLayout: single`, the tabs come from the engine's views (every view
   after the first is a sheet), a click sends `odr.setPage`, and the page's

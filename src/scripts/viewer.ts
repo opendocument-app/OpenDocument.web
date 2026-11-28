@@ -664,9 +664,9 @@ export function mountViewer({
           ? 'Type a value or a formula such as =SUM(B2:B4) into any cell, also past the end of the table. Ctrl+arrows jump; drag over cells, or click a header, to format them or to add and remove rows and columns.'
           : 'Type into a cell, also past the end of the table; Enter keeps the value, Escape drops it. Click a header to add and remove rows and columns. A csv has no styles.'
         : slideLayouts.length
-          ? 'Click into a text to type. The slide buttons act on the slide the caret is in, or else the one at the top.'
+          ? 'Click into an outlined text box to type. The slide buttons act on the slide the caret is in, or else the one at the top.'
           : textBoxes
-            ? 'Click into a text to type, or add a text box to the page.'
+            ? 'Click into an outlined text box to type, or add one to the page.'
             : canFormat
               ? 'Type into the document. Select some text for the buttons, or Ctrl+B, I and U.'
               : 'Type into the file. It is plain text, so it saves as UTF-8 with no styles.';
