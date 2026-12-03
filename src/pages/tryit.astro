@@ -57,11 +57,7 @@ import Chrome from '../components/viewer/Chrome.astro';
   if (root) {
     mountViewer({
       root,
-      // No `scrollTarget`: the viewer is the page. A whole window is room
-      // enough to show a text document as pages, which is what the apps do and
-      // what a reader expects of something calling itself full screen.
-      textDocumentMargin: true,
-      textDocumentPagination: true,
+      // No `scrollTarget`: the viewer is the page.
     });
   }
 </script>

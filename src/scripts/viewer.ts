@@ -17,6 +17,7 @@
   from.
 */
 import bridgeSource from './frame-bridge.js?raw';
+import { createReader } from './read-aloud';
 
 /*
   The renderer is ~2.2 MB gzipped, so it is never part of the page load: the
@@ -199,20 +200,6 @@ export interface ViewerOptions {
    *  of a longer page. */
   scrollTarget?: Element | null;
   /**
-   * Lay a text document out as the fixed-size pages it was written as, rather
-   * than reflowing it to the frame. Worth the room it costs only where there
-   * is room: the full-screen page shows pages on their canvas the way the
-   * apps do, while the demo's 32rem box would spend most of it on margins.
-   */
-  textDocumentMargin?: boolean;
-  /**
-   * Break a text document into pages in the browser, as a word processor
-   * does, rather than at the page breaks the file states. The page formats
-   * pages near the viewport as the reader scrolls, and keeps them while they
-   * edit. Same trade as the margin: only where there is room for a page.
-   */
-  textDocumentPagination?: boolean;
-  /**
    * Write a save back to the file it came from, where the browser gives the
    * page a handle to that file. Only the installable app at `/web` sets this.
    * The demo and `/tryit` keep the download, because a page in a tab must not
@@ -240,8 +227,6 @@ export interface Viewer {
 export function mountViewer({
   root,
   scrollTarget = null,
-  textDocumentMargin = false,
-  textDocumentPagination = false,
   saveInPlace = false,
   idleTitle = IDLE_TITLE,
   idleHint = IDLE_HINT,
@@ -326,6 +311,15 @@ export function mountViewer({
   const findPreviousBtn = need<HTMLButtonElement>('find-previous');
   const findNextBtn = need<HTMLButtonElement>('find-next');
   const findCloseBtn = need<HTMLButtonElement>('find-close');
+  const readOpenBtn = need<HTMLButtonElement>('read-open');
+  const readStrip = need('read');
+  const readPreviousBtn = need<HTMLButtonElement>('read-previous');
+  const readToggleBtn = need<HTMLButtonElement>('read-toggle');
+  const readPauseIcon = need('read-pause');
+  const readPlayIcon = need('read-play');
+  const readNextBtn = need<HTMLButtonElement>('read-next');
+  const readVoice = need<HTMLSelectElement>('read-voice');
+  const readCloseBtn = need<HTMLButtonElement>('read-close');
   /* Everything about the open document. Inside the hidden box on the demo, and
      the right-hand half of the page's only bar on `/tryit`, which has to empty
      itself when the document goes. */
@@ -373,6 +367,8 @@ export function mountViewer({
   let currentZoom = 1;
   /** Whether the page has `odr.search`, as the frame reports it. */
   let canFind = false;
+  /** Whether the page has `odr.readAloud`, as the frame reports it. */
+  let canRead = false;
 
   /** The layouts a new slide starts from, as the page names them, and
       whether its pages take a text box. A drawing has the box only. */
@@ -407,6 +403,19 @@ export function mountViewer({
   /** Answers the frame owes: a request id to what resolves it. */
   const asks = new Map<number, (payload: string | null) => void>();
   let nextAsk = 1;
+
+  const reader = createReader({
+    send,
+    onVoices: () => {
+      paintVoices();
+      paintChrome();
+    },
+    onPause: paintRead,
+    onEnd: (failed) => {
+      showRead(false);
+      if (failed) showAlert('The voice of this browser could not read the document.', 'warn');
+    },
+  });
 
   const dirty = () => editDirty || engineDirty || marks !== savedMarks;
 
@@ -602,6 +611,7 @@ export function mountViewer({
     penBtn.hidden = !changeable;
     saveBtn.hidden = !changeable;
     findOpenBtn.hidden = !canFind;
+    readOpenBtn.hidden = !(canRead && reader.voices().length);
     penEdit.hidden = canMark;
     penMark.hidden = !canMark;
     const penLabel = canMark
@@ -873,7 +883,7 @@ export function mountViewer({
 
     Both envelopes are json strings and stay strings: the binding underneath is
     a `std::string`, and an object throws `BindingError` there. A plain text
-    file takes the same calls, with a log of one `setContent`.
+    file takes the same calls.
 
     A sheet is recalculated before it is saved. `save()` would do that too,
     but only `recalculate()` names the formula cells it touched. The page
@@ -986,6 +996,8 @@ export function mountViewer({
     armedTool = null;
     discardArmed = false;
     canFind = false;
+    canRead = false;
+    showRead(false);
     slideLayouts = [];
     textBoxes = false;
     workbook = false;
@@ -1059,6 +1071,7 @@ export function mountViewer({
       // The file is saved already. The old frame stays, with its marks.
       return;
     }
+    showRead(false);
     editOnReady = modeOn;
     pageOnReady = page;
     modeOn = false;
@@ -1099,6 +1112,7 @@ export function mountViewer({
         canFormat = canEdit && !plainText && !(sheet && m.sheetStyles === false);
         canMark = canMark && m.annotatable === true;
         canFind = m.searchable === true;
+        canRead = m.readable === true;
         workbook = sheet && m.sheetStyles !== false;
         slideLayouts = Array.isArray(m.slideLayouts) ? m.slideLayouts.map(String) : [];
         textBoxes = m.textBoxes === true;
@@ -1128,6 +1142,7 @@ export function mountViewer({
         break;
       case 'escape':
         if (!findStrip.hidden) showFind(false);
+        else if (!readStrip.hidden) showRead(false);
         else if (modeOn) setMode(false);
         break;
       case 'find':
@@ -1173,6 +1188,8 @@ export function mountViewer({
         paintChrome();
         break;
       case 'pageChange':
+        // Only the sheet shown is read, so another tab ends the reading.
+        if (sheet && pageIndex !== (Number(detail?.page) || 0)) showRead(false);
         pageIndex = Number(detail?.page) || 0;
         removeArmed = null;
         paintChrome();
@@ -1188,6 +1205,10 @@ export function mountViewer({
         break;
       case 'searchChange':
         paintFind(detail ?? {});
+        break;
+      case 'readAloud':
+        // A message can still come after the strip was closed.
+        if (!readStrip.hidden) reader.take(detail ?? null);
         break;
       case 'annotationChange':
         // The count of pending marks after each change: a mark, a finished
@@ -1270,6 +1291,46 @@ export function mountViewer({
     send({ type: 'search', text: findText.value, step });
   }
 
+  /*
+    Reading aloud. The page walks its text and highlights the word, and
+    `read-aloud.ts` speaks it. The strip is open exactly while there is a
+    reading, so closing it is the stop.
+  */
+  function showRead(on: boolean) {
+    if (on === !readStrip.hidden) return;
+    readStrip.hidden = !on;
+    readOpenBtn.setAttribute('aria-expanded', String(on));
+    if (on) {
+      reader.unlock();
+      send({ type: 'read', call: 'start' });
+    } else {
+      reader.stop();
+      send({ type: 'read', call: 'stop' });
+    }
+    paintRead();
+  }
+
+  function paintRead() {
+    const paused = reader.isPaused();
+    readPauseIcon.hidden = paused;
+    readPlayIcon.hidden = !paused;
+    const label = paused ? 'Go on reading' : 'Pause';
+    readToggleBtn.title = label;
+    readToggleBtn.setAttribute('aria-label', label);
+  }
+
+  /* The document seldom states its language, so the voice is a choice. The
+     first option leaves it to the language of the document or the browser. */
+  function paintVoices() {
+    const picked = readVoice.value;
+    readVoice.replaceChildren(
+      new Option('Default voice', ''),
+      ...reader.voices().map((v) => new Option(`${v.lang} – ${v.name}`, v.voiceURI)),
+    );
+    readVoice.value = picked;
+    if (readVoice.selectedIndex < 0) readVoice.value = '';
+  }
+
   /* `bytes` null opens a blank document of the type that `name` says. */
   async function open(bytes: Uint8Array | null, name: string, handle: FileSystemFileHandle | null) {
     teardown();
@@ -1318,6 +1379,11 @@ export function mountViewer({
     // button to press while a selection stands. `pdfEnforcePermissions`: a
     // pdf that refuses a copy refuses it here too.
     //
+    // `textDocumentPagination`: the page breaks a text document into pages as
+    // a word processor does, near the viewport as the reader scrolls, and
+    // keeps them while they edit. `textDocumentMargin` is what shows while
+    // pagination steps aside, for a search or a print: pages too.
+    //
     // `lazyLayout`: the browser lays out only the lines, rows, pages and
     // slides near the viewport, so a long document shows its first frame
     // early. It is the default, but it is stated here because the search
@@ -1326,8 +1392,8 @@ export function mountViewer({
       lazyLayout: true,
       editable: editableFormat,
       spreadsheetCellLimit: SHEET_CELL_BUDGET,
-      textDocumentMargin,
-      textDocumentPagination,
+      textDocumentMargin: true,
+      textDocumentPagination: true,
       hostMessageHandler: HOST_HANDLER,
       pdfAnnotationMarkOnSelection: true,
       pdfEnforcePermissions: true,
@@ -1788,9 +1854,21 @@ export function mountViewer({
     }
   });
 
+  for (const b of [readOpenBtn, readPreviousBtn, readToggleBtn, readNextBtn, readCloseBtn]) {
+    b.addEventListener('mousedown', keepFocus);
+  }
+  readOpenBtn.addEventListener('click', () => showRead(readStrip.hidden === true));
+  readCloseBtn.addEventListener('click', () => showRead(false));
+  readPreviousBtn.addEventListener('click', () => send({ type: 'read', call: 'previous' }));
+  readNextBtn.addEventListener('click', () => send({ type: 'read', call: 'next' }));
+  readToggleBtn.addEventListener('click', () => reader.toggle());
+  readVoice.addEventListener('change', () => reader.pick(readVoice.value));
+
   zoomInBtn.addEventListener('click', () => nudgeZoom(ZOOM_STEP));
   zoomOutBtn.addEventListener('click', () => nudgeZoom(1 / ZOOM_STEP));
   zoomLabel.addEventListener('click', () => send({ type: 'resetZoom' }));
+
+  reader.readVoices();
 
   window.addEventListener('pagehide', teardown);
 

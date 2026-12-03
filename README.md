@@ -48,6 +48,7 @@ fine in `dev`; check the viewer with `npm run build && npm run preview`.
 | `src/components/StoreBadge.astro` | official Play / App Store / F-Droid / Obtainium artwork, aligned |
 | `src/data/links.ts` | every outbound URL, in one place |
 | `src/styles/global.css` | the design tokens |
+| `src/scripts/read-aloud.ts` | the voice that reads a document aloud |
 | `src/scripts/frame-bridge.js` | the one script of ours inside the frame; the viewer's other half |
 | `public/samples/` | one sample document per format, the same content saved as each |
 | `scripts/sync-odr.mjs` | vendors the wasm renderer into `public/odr/` |
@@ -151,21 +152,16 @@ can leave a control out rather than having to carry it. One viewer per page:
 the drop target is the window, so a second mount would open the same file
 twice.
 
-They differ in two deliberate ways:
+Every mount shows a text document as pages (`textDocumentPagination`, with
+`textDocumentMargin` for while pagination steps aside): the page breaks them as
+a word processor does, near the viewport as the reader scrolls, with the
+headers and footers of each, and reflows them while they type.
 
-- **`/tryit` asks for `textDocumentMargin` and `textDocumentPagination`.** A
-  text document then comes out as pages on the renderer's own canvas, instead
-  of reflowing to the frame, and the page breaks them as a word processor
-  does: it formats the pages near the viewport as the reader scrolls, with
-  the headers and footers of each, and reflows them while they type. That is
-  the right trade only where there is room — the demo's 32rem box would spend
-  most of it on margins, so the demo leaves both off and gets reflowed text.
-  `/web` asks for both as `/tryit` does.
-- **`/tryit` has no site header.** The bar the demo draws above a document is
-  the page's only furniture, with the mark on its left as the way back. So the
-  document half of that bar carries `data-viewer-open` and is toggled with the
-  frame; inside the demo, where the whole bar is hidden until something
-  renders, that costs nothing.
+**`/tryit` has no site header.** The bar the demo draws above a document is
+the page's only furniture, with the mark on its left as the way back. So the
+document half of that bar carries `data-viewer-open` and is toggled with the
+frame; inside the demo, where the whole bar is hidden until something
+renders, that costs nothing.
 
 The full-screen page starts empty on purpose: a navigation drops the wasm heap
 the document lives in, so the link out of the demo cannot carry it over and
@@ -219,8 +215,8 @@ it.
   `isAnnotatable()` answer for the document itself, and the bridge's `ready`
   message answers for the markup that was actually rendered. Any of them
   saying no is the same honest thing: no pen. A txt answers the same calls as
-  a document: its log is one `setContent` with the whole text, and `save()`
-  writes UTF-8.
+  a document: its log is `insertText` and `deleteText` at offsets into the whole text, and
+  `save()` writes UTF-8.
 - **The mode starts off, and the pen turns it on in the frame.** The rendered
   markup is not editable on sight — 7.0.0's `editable` writes scaffolding, and
   `odr.editing.enable()` is what writes `contenteditable`. The pen sends
@@ -260,7 +256,7 @@ it.
   meant for a console; `REFUSALS` in the viewer holds the wording a visitor
   sees, keyed by reason, because a host owns the wording.
 - **A sheet computes in the page.** An editable ods or xlsx page carries
-  core's formula module (about 540 KB more markup), so a commit, an undo, a
+  core's page module (about 760 KB more markup), so a commit, an undo, a
   redo and a row or column edit show the new results at once. A cell takes a
   typed formula such as `=SUM(B2:B4)`. The bridge calls
   `odr.editing.loadFormulas()` when the pen turns the mode on, so the first
@@ -278,6 +274,12 @@ it.
   that sends the text to `odr.search`, `searchNext` and `searchPrevious`
   through the bridge. The page marks the hits, and `onSearchChange` sends the
   count back as `searchChange`.
+- **Reading aloud is split in two.** `odr.readAloud` in the page picks the
+  next block and highlights the word; `src/scripts/read-aloud.ts` speaks it
+  with the `speechSynthesis` of the browser and reports where it is. It uses
+  only voices with `localService`, because the others of Chrome and Edge send
+  the text to a server. Without such a voice there is no speaker button. The
+  strip has a list of the voices, because few documents state a language.
 - **A save is two questions and a download.** `getOperations` or
   `getAnnotations` goes into the frame, the envelope comes back as a json
   string, and it goes into `edit()` + `save()` or into `annotate()` as that

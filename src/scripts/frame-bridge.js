@@ -94,6 +94,43 @@
     else odr.search(text);
   }
 
+  /*
+    The page picks what is read and highlights it; the viewer has the voice.
+    It starts at the selection, or else at the top of the view, and reads a
+    presentation to its end rather than a slide at a time.
+
+    Core finds the top of the view by the text nearest to a point, which can
+    miss a title, and on a sheet finds the letters of the column headers. So
+    a page that is not scrolled, and a sheet without a selected cell, are read
+    from their start.
+  */
+  function readFrom() {
+    if (odr.sheet) {
+      var pinned = (odr.sheets || []).some(function (/** @type {any} */ s) {
+        return s.pinned() !== null;
+      });
+      return pinned ? 'selection' : 'start';
+    }
+    var selection = window.getSelection();
+    if (selection && selection.rangeCount) return 'selection';
+    var shown = typeof odr.getPage === 'function' ? Number(odr.getPage()) : 0;
+    return window.scrollY < 1 && !shown ? 'start' : 'view';
+  }
+  /** @param {string} call */
+  function read(call) {
+    if (!odr.readAloud) return;
+    if (call === 'start') {
+      // Core 7.11.0 reads the letters and numbers of the empty grid around a
+      // sheet as its content, but passes over what is `aria-hidden`.
+      document.querySelectorAll('.odr-sheet-grid-ruler, .odr-sheet-grid-gutter').forEach(function (labels) {
+        labels.setAttribute('aria-hidden', 'true');
+      });
+      odr.readAloud.start(readFrom(), { continuous: true });
+    } else if (call === 'next') odr.readAloud.next();
+    else if (call === 'previous') odr.readAloud.previous();
+    else if (call === 'stop') odr.readAloud.stop();
+  }
+
   /* The zoom is the renderer's where its viewport script is present, and a
      bare `body{zoom}` where a view carries none. Then this script reports the
      zoom in the form `host-bridge.js` uses. */
@@ -243,6 +280,15 @@
       case 'search':
         search(String(m.text || ''), Number(m.step) || 0);
         break;
+      case 'read':
+        read(m.call);
+        break;
+      case 'readProgress':
+        if (odr.readAloud) odr.readAloud.progress(m.id, m.begin, m.end);
+        break;
+      case 'readDone':
+        if (odr.readAloud) odr.readAloud.done(m.id);
+        break;
       case 'undo':
         if (annotation) {
           annotation.undo();
@@ -303,6 +349,7 @@
     // The sheet or slide shown.
     page: typeof odr.getPage === 'function' ? odr.getPage() : 0,
     searchable: typeof odr.search === 'function',
+    readable: !!odr.readAloud,
     // The canvas the renderer painted on the body, for the frame to wear on
     // the overscroll; see the viewer.
     background: getComputedStyle(document.body).backgroundColor,
