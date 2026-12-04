@@ -341,8 +341,6 @@ export function mountViewer({
   let canEdit = false;
   let canFormat = false;
   let canMark = false;
-  /** A plain text file: it takes typing, but it has no styles to format. */
-  let plainText = false;
   /** A sheet: the format buttons act on the selected cells, which take a
       fill in place of a highlight and no justify. */
   let sheet = false;
@@ -375,22 +373,18 @@ export function mountViewer({
   let slideLayouts: string[] = [];
   let textBoxes = false;
 
-  /** A workbook with styles, so more than a csv: its sheets can be added,
-      removed and moved. Their names are the engine's views after the first. */
-  let workbook = false;
+  /** The page adds, removes and moves sheets: an editable workbook, no csv. */
+  let sheetEdits = false;
+  /** The names of the sheets: the engine's views after the first, and after
+      an edit what the page answers. */
   let sheetNames: string[] = [];
   /** The sheet or slide the page shows, from 0, as it reports it. */
   let pageIndex = 0;
   /** Turn to this page when the next frame reports in. */
   let pageOnReady: number | null = null;
-  /** Edits the engine holds and no file does yet: the page's log, handed
-      over before a sheet edit that renders the document again. */
+  /** Edits the engine holds and no file does yet: a save under way, or one
+      that failed. */
   let engineDirty = false;
-  /** The sheet whose removal was asked for once; the second press removes. */
-  let removeArmed: number | null = null;
-  /** A sheet edit is under way: a second click must not hand the page's log
-      to the engine twice. */
-  let sheetBusy = false;
 
   /** Settles the open password prompt: the password, or null for a cancel. */
   let passwordAnswer: ((password: string | null) => void) | null = null;
@@ -649,20 +643,19 @@ export function mountViewer({
     fillPick.hidden = !sheet;
     for (const b of alignBtns) b.hidden = sheet && b.dataset.viewerAlign === 'justify';
     structureGroup.hidden = !(canEdit && sheet);
-    sheetEditGroup.hidden = !(canEdit && workbook);
+    sheetEditGroup.hidden = !(canEdit && sheetEdits);
     for (const b of sheetBtns) {
       const call = b.dataset.viewerSheetCall;
+      const to = pageIndex + (Number(b.dataset.viewerSheetStep) || 0);
       b.disabled =
-        (call === 'remove' && sheetNames.length < 2) ||
-        (call === 'left' && pageIndex <= 0) ||
-        (call === 'right' && pageIndex >= sheetNames.length - 1);
+        (call === 'removeSheet' && sheetNames.length < 2) ||
+        (call === 'moveSheet' && (to < 0 || to >= sheetNames.length));
     }
     slidesGroup.hidden = !(canEdit && (slideLayouts.length > 0 || textBoxes));
     for (const el of slideOnly) el.hidden = slideLayouts.length === 0;
     paintTabs();
     markGroup.hidden = !canMark;
     undoBtn.disabled = canMark ? marks === 0 : !canUndo;
-    redoBtn.hidden = canMark;
     redoBtn.disabled = !canRedo;
     for (const b of toolBtns) {
       b.setAttribute('aria-pressed', String(b.dataset.viewerTool === armedTool));
@@ -689,7 +682,7 @@ export function mountViewer({
     search or a link turned to is pressed too. A csv has one sheet and no tab.
   */
   function paintTabs() {
-    sheetTabs.hidden = !(sheet && (sheetNames.length > 1 || (canEdit && workbook)));
+    sheetTabs.hidden = !(sheet && (sheetNames.length > 1 || (canEdit && sheetEdits)));
     if (sheetTabs.hidden) return;
     if (sheetTabs.childElementCount !== sheetNames.length) {
       sheetTabs.replaceChildren(
@@ -720,61 +713,6 @@ export function mountViewer({
     } catch {
       return [];
     }
-  }
-
-  /*
-    A sheet added, removed or moved. The page has no gesture for these, so the
-    engine makes the change and the document is rendered again. What the page
-    holds goes into the engine first, so nothing typed is lost, and the
-    engine then holds edits that no file has yet: the disc stays on until a
-    save. These are no step of the page's undo, so a removal asks twice.
-  */
-  async function editSheets(call: string) {
-    if (!currentDoc || !workbook || sheetBusy) return;
-    const at = pageIndex;
-    if (call === 'remove' && removeArmed !== at) {
-      removeArmed = at;
-      showAlert(
-        `Press delete again to remove the sheet ${sheetNames[at] ?? ''}. A formula that reads it shows #REF!, and undo cannot bring it back.`,
-        'warn',
-      );
-      return;
-    }
-    removeArmed = null;
-    showAlert(null);
-    let target = at;
-    sheetBusy = true;
-    try {
-      const payload = await ask('getOperations');
-      if (payload === null) throw new Error('The edits could not be read back.');
-      if (JSON.parse(payload).ops.length) {
-        currentDoc.edit(payload);
-        engineDirty = true;
-        // The engine holds the log now. If the sheet edit below is refused,
-        // the frame stays, and a save must not apply the log a second time.
-        send({ type: 'committed' });
-      }
-      const book = currentDoc.asSpreadsheet();
-      if (call === 'insert') {
-        book.insertSheet(at + 1);
-        target = at + 1;
-      } else if (call === 'remove') {
-        book.removeSheet(at);
-        target = Math.min(at, sheetNames.length - 2);
-      } else if (call === 'left' || call === 'right') {
-        target = at + (call === 'left' ? -1 : 1);
-        book.moveSheet(at, target);
-      }
-      engineDirty = true;
-    } catch (e: any) {
-      showAlert(`That sheet edit was not taken — ${e?.message || e?.name || 'unknown error.'}`, 'warn');
-      paintChrome();
-      return;
-    } finally {
-      sheetBusy = false;
-    }
-    sheetNames = readSheetNames();
-    renderAgain(target);
   }
 
   /* The buttons show what the selection has, as the page reports it: a key
@@ -888,9 +826,10 @@ export function mountViewer({
     A sheet is recalculated before it is saved. `save()` would do that too,
     but only `recalculate()` names the formula cells it touched. The page
     computes its formula cells itself, so it already shows those results.
-    Only if the page left some cells stale, and the recalculation names any
-    cell, is the sheet rendered again, so the page shows what the file now
-    holds. Otherwise the frame stays, with its scroll and its selection.
+    The sheet is rendered again only if the recalculation names any cell, and
+    the page left some cells stale or a sheet was removed: a formula that read
+    it keeps its old result in the page. Otherwise the frame stays, with its
+    scroll and its selection.
   */
   /*
     A new document in the installed app has no file yet. Its first save asks
@@ -933,18 +872,29 @@ export function mountViewer({
       if (canMark) {
         const payload = await ask('getAnnotations');
         if (!payload) throw new Error('The marks could not be read back.');
+        const count = marks;
         await writeBytes(currentDoc.annotate(payload), currentName);
-        savedMarks = marks;
+        savedMarks = count;
       } else {
         const payload = await ask('getOperations');
         if (!payload) throw new Error('The edits could not be read back.');
-        if (JSON.parse(payload).ops.length) currentDoc.edit(payload);
+        const ops: { op: string }[] = JSON.parse(payload).ops;
+        if (ops.length) {
+          currentDoc.edit(payload);
+          engineDirty = true;
+        }
+        // The engine holds the log now, so the page starts a new one: a second
+        // save must not apply it again, and what is typed meanwhile is kept.
+        send({ type: 'committed' });
+        editDirty = false;
+        const stale = staleCount;
         const recalc = sheet ? currentDoc.recalculate() : null;
         await writeBytes(encrypted ? currentDoc.save(savePassword ?? '') : currentDoc.save(), currentName);
         engineDirty = false;
-        // The page and the file agree now: its log resets, undo starts over.
-        send({ type: 'committed' });
-        if (staleCount && recalc && Object.values(recalc).some((cells: any) => cells.length)) {
+        const removed = ops.some((o) => o.op === 'removeSheet');
+        const named = recalc && Object.values(recalc).some((cells: any) => cells.length);
+        // Not over something typed while the file was written.
+        if ((stale || removed) && named && !editDirty) {
           renderAgain();
         }
         showUncomputed(recalc);
@@ -985,7 +935,6 @@ export function mountViewer({
     canEdit = false;
     canFormat = false;
     canMark = false;
-    plainText = false;
     sheet = false;
     editOnReady = false;
     editDirty = false;
@@ -1000,12 +949,11 @@ export function mountViewer({
     showRead(false);
     slideLayouts = [];
     textBoxes = false;
-    workbook = false;
+    sheetEdits = false;
     sheetNames = [];
     pageIndex = 0;
     pageOnReady = null;
     engineDirty = false;
-    removeArmed = null;
     layoutSelect.replaceChildren();
     showFind(false);
     paintChrome();
@@ -1109,11 +1057,11 @@ export function mountViewer({
         // answers for the markup it was actually given.
         canEdit = canEdit && m.editable === true;
         sheet = m.sheet === true;
-        canFormat = canEdit && !plainText && !(sheet && m.sheetStyles === false);
+        canFormat = canEdit && m.formats === true;
         canMark = canMark && m.annotatable === true;
         canFind = m.searchable === true;
         canRead = m.readable === true;
-        workbook = sheet && m.sheetStyles !== false;
+        sheetEdits = m.sheetEdits === true;
         slideLayouts = Array.isArray(m.slideLayouts) ? m.slideLayouts.map(String) : [];
         textBoxes = m.textBoxes === true;
         paintLayouts();
@@ -1136,8 +1084,11 @@ export function mountViewer({
       case 'page':
         onPage(m.message);
         break;
-      case 'tool':
-        armedTool = typeof m.armed === 'string' ? m.armed : null;
+      case 'sheets':
+        if (!Array.isArray(m.names) || !m.names.length) break;
+        // The sheet that is read can be the one that went.
+        if (m.names.length !== sheetNames.length) showRead(false);
+        sheetNames = m.names.map(String);
         paintChrome();
         break;
       case 'escape':
@@ -1185,13 +1136,14 @@ export function mountViewer({
         editDirty = detail?.dirty === true;
         canUndo = detail?.canUndo === true;
         canRedo = detail?.canRedo === true;
+        // An undo can bring back a sheet, or take one.
+        if (sheetEdits) send({ type: 'getSheets' });
         paintChrome();
         break;
       case 'pageChange':
         // Only the sheet shown is read, so another tab ends the reading.
         if (sheet && pageIndex !== (Number(detail?.page) || 0)) showRead(false);
         pageIndex = Number(detail?.page) || 0;
-        removeArmed = null;
         paintChrome();
         break;
       case 'editRefused':
@@ -1214,6 +1166,13 @@ export function mountViewer({
         // The count of pending marks after each change: a mark, a finished
         // stroke, an undo, a removal and a clear.
         marks = Number(detail?.count) || 0;
+        // A saved mark is gone, so the same count can be other marks.
+        if (marks < savedMarks) savedMarks = -1;
+        canRedo = detail?.canRedo === true;
+        paintChrome();
+        break;
+      case 'annotationToolChange':
+        armedTool = typeof detail?.tool === 'string' ? detail.tool : null;
         paintChrome();
         break;
       case 'error':
@@ -1368,7 +1327,6 @@ export function mountViewer({
     const markableFormat = Boolean(info?.capabilities?.annotate);
     currentMime = info?.mimeTypes?.[0] ?? 'application/octet-stream';
     currentName = name;
-    plainText = info?.category === odr.enums.FileCategory.text;
     const spreadsheet = info?.documentType === odr.enums.DocumentType?.spreadsheet;
 
     // No width: the renderer's viewport script measures the frame it lands in
@@ -1752,7 +1710,13 @@ export function mountViewer({
     );
   }
   for (const b of sheetBtns) {
-    b.addEventListener('click', () => void editSheets(b.dataset.viewerSheetCall ?? ''));
+    b.addEventListener('click', () =>
+      send({
+        type: 'sheet',
+        call: b.dataset.viewerSheetCall,
+        step: Number(b.dataset.viewerSheetStep) || 0,
+      }),
+    );
   }
   sizeSelect.addEventListener('change', () => {
     if (sizeSelect.value) send({ type: 'format', style: { size: sizeSelect.value } });
@@ -1762,7 +1726,7 @@ export function mountViewer({
     A tool button: with text selected in the frame it marks that selection
     once and leaves no tool armed; pressed while armed it disarms; otherwise it
     arms. The frame decides, because only it can see the selection: the
-    annotator's `press` does it, and the frame reports back what is armed.
+    annotator's `press` does it, and the page reports what is armed.
   */
   for (const b of toolBtns) {
     b.addEventListener('click', () => sendTool(b.dataset.viewerTool ?? 'highlight'));

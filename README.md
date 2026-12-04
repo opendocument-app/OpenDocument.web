@@ -112,15 +112,10 @@ Several things about it are deliberate and easy to undo by accident:
   ordinary 40,000-cell XLSX is untouched and opens in well under a second.
   `sheetCut` says what was left out, and the demo says so above the frame. The
   apps have no such cap.
-- **Fragment links in the frame are taken by the bridge.** A `srcdoc`
-  document resolves urls against *this page*, so a PDF's `#p2` pointed at
-  `https://opendocument.app/#p2`, and a click replaced the document with an
-  error page. One click listener on the document scrolls the frame instead,
-  also for the links that a lazy chunk or pagination adds later. Core removes
-  the `href` of a relative link and loads no image that a document names
-  outside itself, because the site leaves `allowExternalContent` off. An
-  external link keeps `target="_blank"` and stays inert against the missing
-  `allow-popups`.
+- **The document loads nothing from outside itself.** Core removes the `href`
+  of a relative link and loads no image that a document names outside itself,
+  because the site leaves `allowExternalContent` off. An external link keeps
+  `target="_blank"` and stays inert against the missing `allow-popups`.
 - **A format with no signature is asked for by name.** Everything else core
   detects from the bytes. Markdown is the exception — a `.md` is text and reads
   as text — so the demo maps the extension to the type for any format whose
@@ -238,14 +233,14 @@ it.
   to the alignment of their value type. A sheet also gets six row and column
   buttons, which call `odr.editing.insertRows`, `deleteRows`,
   `insertColumns` and `deleteColumns`, one undo step each. A csv gets those
-  and no format buttons, because a csv states no style: the bridge reads
-  `data-odr-sheet-styles` on the body and reports it as `sheetStyles`. For a pdf:
+  and no format buttons, because a csv states no style: the bridge asks
+  `odr.editing.supports("format")`. For a pdf:
   the five tools, each with a colour of its own. With text selected, a tool
   marks it once; without a selection, a press arms the tool and a second press
   disarms it. Core owns that logic: a button calls
   `odr.annotation.press`, and a new colour calls `odr.annotation.recolor`. A
   second press on a colour's arrow closes its picker. Undo and redo for both,
-  driven by `onEditChange`; a pdf has undo only. A txt gets a hint and no
+  driven by `onEditChange` and `onAnnotationChange`. A txt gets a hint and no
   format buttons, because plain text has no styles. An armed tool marks each
   selection as it is made, through `pdfAnnotationMarkOnSelection` in the
   config. The render sets `pdfEnforcePermissions`, so a pdf that refuses a
@@ -263,11 +258,11 @@ it.
   edit does not wait for the module. Only a cell that the evaluator has no
   answer for reaches `onCellsStale`, and it gets a persistent note.
 - **A sheet is recalculated when it is saved.** The save calls
-  `recalculate()` before `save()`. Only if the page left stale cells, and the
-  result names any cell, does the viewer render the document again and turn
-  the edit mode back on. Otherwise the frame stays as it is, because the page
-  already shows the results. A cell that core cannot compute gets a note that
-  a spreadsheet app computes it.
+  `recalculate()` before `save()`. Only if the result names any cell, and the
+  page left stale cells or a sheet was removed, does the viewer render the
+  document again and turn the edit mode back on. Otherwise the frame stays as
+  it is, because the page already shows the results. A cell that core cannot
+  compute gets a note that a spreadsheet app computes it.
 - **The search is the page's.** Core lays out only the parts of a document
   near the viewport (`lazyLayout`, on by default), so the find of the browser
   misses the rest. The search button and Ctrl+F in the frame open a strip
@@ -293,26 +288,18 @@ it.
   the select beside it (the document's own layouts, which the page lists as
   `odr.editing.slideLayouts()`), a text box, and the slide moved up, down or
   removed. Each is one gesture of `odr.editing` and one undo step. They act
-  on the slide the caret is in, or else on the one `odr.getPage()` reports,
-  the one at the top of the frame; the bridge works that out, because core
-  takes only the selection. A drawing gets the text box alone, because its
-  page has no slide templates. A text box goes in the upper middle of the
-  page, in centimetres from the page's own size. Core 7.10.0 outlines every
-  text box in the editing mode, the one the caret is in solid, and gives an
-  empty one an "Add text" prompt; that is core's styling and default prompt,
-  so the page sets nothing.
+  on the slide the caret is in, or else on the current one. A drawing gets the
+  text box alone, because its page has no slide templates. Core places the box
+  and outlines every text box in the editing mode, so the page sets nothing.
 - **A workbook shows one sheet at a time, under tabs.** It is rendered with
   `pageLayout: single`, the tabs come from the engine's views (every view
   after the first is a sheet), a click sends `odr.setPage`, and the page's
   `pageChange` is what presses a tab. The grid goes on past the content
   (`spreadsheetGrid`, on by default), so a cell anywhere can be typed into,
   and Ctrl with an arrow jumps as in a spreadsheet app.
-- **Sheets are added, moved and removed by the engine.** The page has no
-  gesture for a sheet, so the viewer asks the page for its log, applies it
-  with `edit()`, makes the change on `asSpreadsheet()`, and renders again at
-  the sheet it left. The engine then holds edits that no file has, so the
-  disc stays on until a save. These are no undo step, so a removal asks for
-  a second press.
+- **Sheets are added, moved and removed in the page.** Each button is one
+  gesture of `odr.editing` and one undo step. After each edit the viewer asks
+  for `odr.editing.sheetNames()`, because an undo changes the tabs too.
 - **Unsaved changes are warned about once.** Closing the document, or opening
   another, says so above the frame and lets the second attempt through. The
   page blocks on no dialog.

@@ -347,19 +347,19 @@ const marks = [
     </span>
   </div>
 
-  <!-- A workbook: the sheets themselves. The page has no gesture for these,
-       so the viewer makes the change in the engine and renders again. -->
+  <!-- A workbook: the sheets themselves. Each button acts on the sheet shown
+       and is one undo step. -->
   <div data-viewer-sheet-edit hidden class="flex items-center gap-0.5">
-    <button data-viewer-sheet-call="insert" type="button" title="New sheet after this one" aria-label="New sheet after this one" class={tool}>
+    <button data-viewer-sheet-call="insertSheet" type="button" title="New sheet after this one" aria-label="New sheet after this one" class={tool}>
       <Icon name="sheetAdd" class="h-4 w-4" />
     </button>
-    <button data-viewer-sheet-call="left" type="button" title="Move this sheet to the left" aria-label="Move this sheet to the left" class={tool}>
+    <button data-viewer-sheet-call="moveSheet" data-viewer-sheet-step="-1" type="button" title="Move this sheet to the left" aria-label="Move this sheet to the left" class={tool}>
       <Icon name="chevron" class="h-4 w-4 rotate-90" />
     </button>
-    <button data-viewer-sheet-call="right" type="button" title="Move this sheet to the right" aria-label="Move this sheet to the right" class={tool}>
+    <button data-viewer-sheet-call="moveSheet" data-viewer-sheet-step="1" type="button" title="Move this sheet to the right" aria-label="Move this sheet to the right" class={tool}>
       <Icon name="chevron" class="h-4 w-4 -rotate-90" />
     </button>
-    <button data-viewer-sheet-call="remove" type="button" title="Delete this sheet" aria-label="Delete this sheet" class={tool}>
+    <button data-viewer-sheet-call="removeSheet" type="button" title="Delete this sheet" aria-label="Delete this sheet" class={tool}>
       <Icon name="sheetDelete" class="h-4 w-4" />
     </button>
   </div>
