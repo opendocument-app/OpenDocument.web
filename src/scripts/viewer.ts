@@ -1666,6 +1666,7 @@ export function mountViewer({
     ...slideBtns,
     ...sheetBtns,
     ...toolBtns,
+    saveBtn,
     undoBtn,
     redoBtn,
   ]) {
