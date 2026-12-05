@@ -1,21 +1,60 @@
 ---
 import Icon from './Icon.astro';
 
+/*
+  The three edits get a card each, with a small picture of the edit in the
+  colour of its document kind. The rest of what the app does follows as a
+  plain grid.
+*/
+const edits = [
+  {
+    art: 'text',
+    icon: 'pencil',
+    title: 'Edit text documents',
+    body: 'Fix a typo, add a paragraph, set bold, colours, sizes and alignment. Every change can be undone.',
+    tone: 'from-brand-text/15 border-brand-text/30 [--tone:var(--brand-text)]',
+  },
+  {
+    art: 'sheet',
+    icon: 'rowBelow',
+    title: 'Work in spreadsheets',
+    body: 'Change cells, type formulas that recompute as you go, and insert or delete rows and columns.',
+    tone: 'from-brand-sheet/15 border-brand-sheet/30 [--tone:var(--brand-sheet)]',
+  },
+  {
+    art: 'pdf',
+    icon: 'highlighter',
+    title: 'Mark up PDFs',
+    body: 'Highlight, underline, strike out or draw on a PDF, and the marks are saved into the file.',
+    tone: 'from-brand-slide/15 border-brand-slide/30 [--tone:var(--brand-slide)]',
+  },
+] as const;
+
 const features = [
+  {
+    icon: 'save',
+    title: 'Saved in its own format',
+    body: 'An edited ODT stays an ODT and a DOCX a DOCX, written by the same engine that read it.',
+  },
   {
     icon: 'search',
     title: 'Search and highlight',
-    body: 'Find a keyword anywhere in the document and see every hit marked in place.',
-  },
-  {
-    icon: 'pencil',
-    title: 'Fix a typo on the go',
-    body: 'Basic editing for the last correction before you send it — no round trip to a desktop.',
+    body: 'Find a keyword anywhere in the document, however long, and see every hit marked in place.',
   },
   {
     icon: 'lock',
     title: 'Password-protected files',
-    body: 'Encrypted documents open the same way, with the password never leaving the device.',
+    body: 'ODF, Word, Excel, PowerPoint and iWork files open with their password, which never leaves the device.',
+  },
+  {
+    icon: 'speaker',
+    title: 'Read out loud',
+    body: 'Text-to-speech reads a document back to you, hands free, word by word.',
+  },
+  {
+    icon: 'textBox',
+    title: 'Pages, as they print',
+    body: 'Text documents show as pages, with their headers, footers and numbered headings.',
   },
   {
     icon: 'wifiOff',
@@ -26,11 +65,6 @@ const features = [
     icon: 'expand',
     title: 'Distraction-free reading',
     body: 'Full-screen mode for reading notes on the bus, with the interface out of the way.',
-  },
-  {
-    icon: 'speaker',
-    title: 'Read out loud',
-    body: 'Text-to-speech reads a document back to you, hands free.',
   },
   {
     icon: 'copy',
@@ -49,25 +83,128 @@ const features = [
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <div class="max-w-2xl">
       <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-        A reader, not a compromise
+        A reader, and an editor when you need one
       </h2>
       <p class="mt-4 text-lg leading-relaxed text-on-surface-variant">
         Complex formatting, embedded images, tables and charts survive the trip to
-        a small screen — and the parts you actually need on the move are one tap
-        away.
+        a small screen — and when something needs changing before you send it, you
+        change it right there.
       </p>
     </div>
 
+    <ul class="mt-12 grid gap-6 md:grid-cols-3">
+      {
+        edits.map((e) => (
+          <li
+            class:list={[
+              'reveal flex flex-col overflow-hidden rounded-3xl border bg-linear-to-b to-transparent',
+              e.tone,
+            ]}
+          >
+            {/* A sheet of paper, with the edit on it. Decoration only. */}
+            <div aria-hidden="true" class="px-6 pt-6">
+              <div class="h-40 rounded-t-xl border border-b-0 border-outline-variant/70 bg-surface p-4 shadow-sm">
+                {e.art === 'text' && (
+                  <div class="text-[11px] leading-relaxed text-on-surface-variant">
+                    <div class="mb-3 flex gap-1 text-on-surface">
+                      <span class="inline-flex h-5 w-5 items-center justify-center rounded bg-(--tone)/25 font-bold">B</span>
+                      <span class="inline-flex h-5 w-5 items-center justify-center rounded italic">I</span>
+                      <span class="inline-flex h-5 w-5 items-center justify-center rounded underline">U</span>
+                      <span class="mx-1 my-1 w-px bg-outline-variant" />
+                      <Icon name="alignLeft" class="h-5 w-5 p-0.5" />
+                      <Icon name="alignCenter" class="h-5 w-5 p-0.5" />
+                      <Icon name="undo" class="ml-auto h-5 w-5 p-0.5" />
+                    </div>
+                    <p class="font-semibold text-on-surface">Project update</p>
+                    <p class="mt-1">
+                      The review moves to{' '}
+                      <strong class="font-semibold text-on-surface">Thursday</strong><span class="ml-px inline-block h-3 w-0.5 translate-y-0.5 animate-[blink_1.1s_steps(1)_infinite] bg-primary" />,
+                      and the draft goes out with the minutes.
+                    </p>
+                    <div class="mt-3 space-y-2">
+                      <div class="h-1.5 w-full rounded bg-surface-variant" />
+                      <div class="h-1.5 w-4/5 rounded bg-surface-variant" />
+                    </div>
+                  </div>
+                )}
+                {e.art === 'sheet' && (
+                  <div class="font-mono text-[10px] text-on-surface-variant">
+                    <div class="mb-2 flex items-center gap-2 rounded border border-outline-variant bg-surface-container px-2 py-1">
+                      <span class="font-sans font-semibold italic text-brand-sheet">fx</span>
+                      <span class="text-on-surface">=SUM(B2:B4)</span>
+                    </div>
+                    <table class="w-full border-collapse">
+                      <tbody>
+                        {[
+                          ['Rent', '540.00'],
+                          ['Power', '120.00'],
+                          ['Internet', '230.00'],
+                          ['Total', '890.00'],
+                        ].map(([k, v], i) => (
+                          <tr>
+                            <td class:list={['border border-outline-variant px-1.5 py-0.5', i === 3 && 'font-semibold']}>{k}</td>
+                            <td
+                              class:list={[
+                                'border border-outline-variant px-1.5 py-0.5 text-right',
+                                i === 3 && 'bg-brand-sheet/15 font-semibold text-on-surface outline-2 -outline-offset-1 outline-brand-sheet',
+                              ]}
+                            >
+                              {v}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {e.art === 'pdf' && (
+                  <div class="space-y-1.5 font-serif text-[11px] leading-snug text-on-surface-variant">
+                    <p>
+                      Payment is due{' '}
+                      <span class="rounded-sm bg-brand-slide/40 px-0.5 text-on-surface">within 30 days</span> of
+                      the invoice date.
+                    </p>
+                    <p>
+                      Late payments carry{' '}
+                      <span class="underline decoration-brand-text decoration-2 underline-offset-2">interest</span> at
+                      the{' '}
+                      <span class="line-through decoration-red-500 decoration-2">statutory</span> agreed rate.
+                    </p>
+                    <svg viewBox="0 0 120 24" class="h-6 w-28 text-brand-sheet" fill="none">
+                      <path
+                        d="M2 16c10-12 18-12 22 0s14 6 20-4 14-6 18 4 12 8 20-2 14-10 20 0"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div class="border-t border-outline-variant/70 bg-surface p-6">
+              <div class="flex items-center gap-3">
+                <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-(--tone)/20 text-on-surface">
+                  <Icon name={e.icon} class="h-4.5 w-4.5" />
+                </span>
+                <h3 class="font-semibold">{e.title}</h3>
+              </div>
+              <p class="mt-3 text-sm leading-relaxed text-on-surface-variant">{e.body}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+
     {/*
-      One column on a phone, where a tile on its own line above two lines of
-      text leaves each entry floating in white space. There the icon sits beside
-      the heading instead; from `sm` up the grid is wide enough for the stack.
+      The icon sits beside the text rather than above it: a tile on its own line
+      over two lines of text leaves each entry floating in white space.
     */}
-    <ul class="mt-12 grid gap-x-8 gap-y-8 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-4">
+    <ul class="mt-16 grid gap-x-10 gap-y-8 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
       {
         features.map((f) => (
-          <li class="flex gap-4 sm:block">
-            <div class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary-container sm:mb-4">
+          <li class="reveal flex gap-4">
+            <div class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary-container">
               <Icon name={f.icon} class="h-5 w-5" />
             </div>
             <div>
@@ -80,7 +217,7 @@ const features = [
     </ul>
 
     <div
-      class="mt-14 flex flex-col items-start gap-4 rounded-2xl border border-outline-variant bg-surface-container/50 p-6 sm:flex-row sm:items-center sm:gap-6 sm:p-8"
+      class="reveal mt-14 flex flex-col items-start gap-4 rounded-2xl border border-outline-variant bg-surface-container/50 p-6 sm:flex-row sm:items-center sm:gap-6 sm:p-8"
     >
       <div class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-text/15 text-brand-text">
         <Icon name="bolt" class="h-6 w-6" />
@@ -89,8 +226,7 @@ const features = [
         <h3 class="font-semibold">Opens from wherever your documents already are</h3>
         <p class="mt-1.5 text-sm leading-relaxed text-on-surface-variant">
           Tap an attachment in Gmail, Drive, iCloud, OneDrive, Nextcloud, Dropbox or
-          Box and it opens here. Or browse your device with the built-in file
-          explorer.
+          Box and it opens here. Or pick one straight off your device.
         </p>
       </div>
     </div>

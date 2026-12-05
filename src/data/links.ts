@@ -1,8 +1,10 @@
 /*
   Every outbound URL the page uses, in one place.
 
-  Careful with the two editions: the free app has the full feature set and
-  carries advertisement, the paid one is the same app without ads. The store
+  Careful with the two editions: both open every format. The free app carries
+  advertisement and keeps the larger edits (formatting, formulas, rows and
+  columns, PDF marks past the highlighter) for Pro, after a 7-day trial of it;
+  a yearly pass unlocks them there. The paid one has every tool and no ads. The store
   identifiers do NOT line up across platforms — `at.tomtasche.reader` is the
   *free* app on Android and the *paid* app on iOS, because the two listings grew
   independently and neither can be renamed without losing its install base.

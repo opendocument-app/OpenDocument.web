@@ -31,8 +31,8 @@ import { primary } from '../data/links';
           <strong class="font-semibold text-on-surface"
             >Android's first OpenOffice and LibreOffice reader</strong
           >, shipping since 2010. Opens ODT, ODS, ODP, DOCX, XLSX, PPTX and PDF
-          on your phone, in complete privacy: offline, without an account, and
-          without uploading anything.
+          on your phone, and lets you edit them too, in complete privacy:
+          offline, without an account, and without uploading anything.
         </p>
 
         <div class="mt-8 flex flex-wrap items-center gap-6">
@@ -59,58 +59,97 @@ import { primary } from '../data/links';
         </p>
       </div>
 
-      <!-- The three document kinds, as the launcher icon stacks them. -->
-      <div class="relative mx-auto w-full max-w-md lg:mx-0">
+      <!--
+        The three document kinds, as the launcher icon stacks them, each caught
+        mid-edit: a text frame waiting on a slide, a formula on a selected cell,
+        a caret after a highlighted word. Each card floats on its own beat; the
+        rotation sits on the outer box so the float can own the transform.
+      -->
+      <div class="relative mx-auto w-full max-w-md lg:mx-0" aria-hidden="true">
         <div class="relative aspect-4/3">
-          <div
-            class="absolute left-2 top-10 h-56 w-44 rotate-[-8deg] rounded-2xl border border-outline-variant/50 bg-surface shadow-xl"
-          >
-            <div class="h-2 w-full rounded-t-2xl bg-brand-slide"></div>
-            <div class="space-y-2 p-4">
-              <div class="h-16 rounded-lg bg-brand-slide/20"></div>
-              <div class="h-2 w-3/4 rounded bg-surface-variant"></div>
-              <div class="h-2 w-1/2 rounded bg-surface-variant"></div>
-            </div>
-            <span class="absolute bottom-3 left-4 text-xs font-semibold text-brand-slide">ODP</span>
-          </div>
-
-          <div
-            class="absolute left-1/2 top-4 h-60 w-44 -translate-x-1/2 rotate-[3deg] rounded-2xl border border-outline-variant/50 bg-surface shadow-xl"
-          >
-            <div class="h-2 w-full rounded-t-2xl bg-brand-sheet"></div>
-            <div class="p-4">
-              <div
-                class="grid grid-cols-3 gap-px overflow-hidden rounded border border-outline-variant bg-outline-variant"
-              >
-                {
-                  Array.from({ length: 12 }).map((_, i) => (
-                    <div
-                      class:list={[
-                        'h-6 bg-surface',
-                        i < 3 && 'bg-brand-sheet/30',
-                        i >= 3 && i % 4 === 0 && 'bg-brand-sheet/15',
-                      ]}
-                    />
-                  ))
-                }
+          <div class="absolute left-2 top-10 rotate-[-8deg]">
+            <div
+              class="relative h-56 w-44 animate-[float_9s_ease-in-out_infinite] rounded-2xl border border-outline-variant/50 bg-surface shadow-xl [animation-delay:-3s]"
+            >
+              <div class="h-2 w-full rounded-t-2xl bg-brand-slide"></div>
+              <div class="space-y-2 p-4">
+                <div class="h-3 w-2/3 rounded bg-brand-slide/40"></div>
+                <div
+                  class="flex h-16 items-center justify-center rounded-md border border-dashed border-brand-slide/70 text-[10px] font-medium text-brand-slide"
+                >
+                  Add text
+                </div>
+                <div class="h-2 w-3/4 rounded bg-surface-variant"></div>
+                <div class="h-2 w-1/2 rounded bg-surface-variant"></div>
               </div>
+              <span class="absolute bottom-3 left-4 text-xs font-semibold text-brand-slide">ODP</span>
             </div>
-            <span class="absolute bottom-3 left-4 text-xs font-semibold text-brand-sheet">ODS</span>
           </div>
 
-          <div
-            class="absolute right-0 top-14 h-64 w-48 rotate-[9deg] rounded-2xl border border-outline-variant/50 bg-surface shadow-2xl"
-          >
-            <div class="h-2 w-full rounded-t-2xl bg-brand-text"></div>
-            <div class="space-y-2.5 p-4">
-              <div class="h-3 w-2/3 rounded bg-brand-text/40"></div>
-              <div class="h-2 w-full rounded bg-surface-variant"></div>
-              <div class="h-2 w-full rounded bg-surface-variant"></div>
-              <div class="h-2 w-4/5 rounded bg-surface-variant"></div>
-              <div class="h-2 w-full rounded bg-surface-variant"></div>
-              <div class="h-2 w-3/5 rounded bg-surface-variant"></div>
+          <div class="absolute left-1/2 top-2 -translate-x-1/2 rotate-[3deg]">
+            <div
+              class="relative h-60 w-44 animate-[float_8s_ease-in-out_infinite] rounded-2xl border border-outline-variant/50 bg-surface shadow-xl [animation-delay:-1s]"
+            >
+              <div class="h-2 w-full rounded-t-2xl bg-brand-sheet"></div>
+              <div class="p-4">
+                <div
+                  class="mb-2 flex items-center gap-1.5 rounded border border-outline-variant bg-surface-container px-1.5 py-1 font-mono text-[9px] text-on-surface-variant"
+                >
+                  <span class="font-sans font-semibold italic text-brand-sheet">fx</span>
+                  =SUM(B2:B4)
+                </div>
+                <div
+                  class="grid grid-cols-3 gap-px overflow-hidden rounded border border-outline-variant bg-outline-variant"
+                >
+                  {
+                    Array.from({ length: 12 }).map((_, i) => (
+                      <div
+                        class:list={[
+                          'flex h-6 items-center justify-end bg-surface px-1 font-mono text-[8px] text-on-surface-variant',
+                          i < 3 && 'bg-brand-sheet/30',
+                          i >= 3 && i % 3 === 0 && 'bg-brand-sheet/15',
+                          i === 10 && 'relative z-10 font-semibold text-on-surface outline-2 outline-brand-sheet',
+                        ]}
+                      >
+                        {[4, 7].includes(i) ? (i === 4 ? '340' : '550') : i === 10 ? '890' : ''}
+                      </div>
+                    ))
+                  }
+                </div>
+              </div>
+              <span class="absolute bottom-3 left-4 text-xs font-semibold text-brand-sheet">ODS</span>
             </div>
-            <span class="absolute bottom-3 left-4 text-xs font-semibold text-brand-text">ODT</span>
+          </div>
+
+          <div class="absolute right-0 top-14 rotate-[9deg]">
+            <div
+              class="relative h-64 w-48 animate-[float_10s_ease-in-out_infinite] rounded-2xl border border-outline-variant/50 bg-surface shadow-2xl"
+            >
+              <div class="h-2 w-full rounded-t-2xl bg-brand-text"></div>
+              <div class="space-y-2.5 p-4">
+                <div class="h-3 w-2/3 rounded bg-brand-text/40"></div>
+                <div class="h-2 w-full rounded bg-surface-variant"></div>
+                <div class="flex items-center gap-1">
+                  <div class="h-2 w-1/4 rounded bg-surface-variant"></div>
+                  <div class="h-3 w-1/3 rounded-sm bg-brand-slide/45"></div>
+                  <div class="h-3.5 w-0.5 animate-[blink_1.1s_steps(1)_infinite] bg-primary"></div>
+                </div>
+                <div class="h-2 w-4/5 rounded bg-surface-variant"></div>
+                <div class="h-2 w-full rounded bg-surface-variant"></div>
+                <div class="h-2 w-3/5 rounded bg-surface-variant"></div>
+              </div>
+              <span class="absolute bottom-3 left-4 text-xs font-semibold text-brand-text">ODT</span>
+            </div>
+          </div>
+
+          <!-- What the edit ends in: the file, in its own format. -->
+          <div
+            class="absolute -bottom-2 left-6 flex animate-[float_7s_ease-in-out_infinite] items-center gap-2 rounded-full border border-outline-variant bg-surface/90 py-1.5 pl-1.5 pr-3.5 text-xs font-medium shadow-lg backdrop-blur [animation-delay:-4s] sm:left-10"
+          >
+            <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary text-on-primary">
+              <Icon name="save" class="h-3.5 w-3.5" />
+            </span>
+            Saved as report.odt
           </div>
         </div>
       </div>

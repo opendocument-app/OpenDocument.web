@@ -109,6 +109,45 @@ html {
   }
 }
 
+/* The hero's cards drift, and the caret in the text card blinks. */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/*
+  Blocks marked .reveal rise into place as they scroll in. Only where the
+  browser ties an animation to scrolling, so nothing is hidden waiting on a
+  script, and never for a visitor who asked for less motion.
+*/
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
 body {
   background: var(--md-surface);
   color: var(--md-on-surface);
