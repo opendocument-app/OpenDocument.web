@@ -2041,6 +2041,10 @@ export function mountViewer({
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !palette.hidden) closePalette();
   });
+  // a click into the document is the frame's, which the page only sees as its own blur; and
+  // the palette stays where it opened, so a scroll closes it
+  window.addEventListener('blur', () => closePalette());
+  window.addEventListener('scroll', () => closePalette(), { capture: true, passive: true });
   // A tool's colour marks a selection once, or recolours the tool if it is
   // armed; the frame decides which.
   for (const input of toolColors) {
