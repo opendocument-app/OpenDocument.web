@@ -44,6 +44,9 @@
     window.parent.postMessage(message, '*');
   }
 
+  // A press in the document closes what the page has open over it, such as the palette.
+  document.addEventListener('pointerdown', function () { post({ type: 'press' }); }, true);
+
   /*
     Escape leaves whatever mode the pen turned on, unless something in the
     frame - a sheet's cell editor, say - took the key for itself first.
@@ -246,6 +249,13 @@
         break;
       case 'sheet':
         sheetCall(String(m.call), Number(m.step) || 0);
+        break;
+      case 'getColors':
+        // The colours the document states, for the palette.
+        post({
+          type: 'colors',
+          colors: editing && typeof editing.documentColors === 'function' ? editing.documentColors() : [],
+        });
         break;
       case 'getSheets':
         if (editing) post({ type: 'sheets', names: editing.sheetNames() });
