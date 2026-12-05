@@ -48,6 +48,9 @@
     Escape leaves whatever mode the pen turned on, unless something in the
     frame - a sheet's cell editor, say - took the key for itself first.
   */
+  // A press in the document closes what the page has open over it, such as the palette.
+  document.addEventListener('pointerdown', function () { post({ type: 'press' }); }, true);
+
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && !event.defaultPrevented) post({ type: 'escape' });
   });

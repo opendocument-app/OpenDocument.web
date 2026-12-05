@@ -1182,6 +1182,9 @@ export function mountViewer({
       case 'colors':
         showPageColours(m.colors);
         break;
+      case 'press':
+        closePalette();
+        break;
       case 'escape':
         if (!palette.hidden) closePalette();
         else if (!findStrip.hidden) showFind(false);
@@ -2041,9 +2044,8 @@ export function mountViewer({
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !palette.hidden) closePalette();
   });
-  // a click into the document is the frame's, which the page only sees as its own blur; and
-  // the palette stays where it opened, so a scroll closes it
-  window.addEventListener('blur', () => closePalette());
+  // a click into the document is the frame's, which reports it as `press`; and the palette
+  // stays where it opened, so a scroll closes it
   window.addEventListener('scroll', () => closePalette(), { capture: true, passive: true });
   // A tool's colour marks a selection once, or recolours the tool if it is
   // armed; the frame decides which.
