@@ -247,6 +247,13 @@
       case 'sheet':
         sheetCall(String(m.call), Number(m.step) || 0);
         break;
+      case 'getColors':
+        // The colours the document states, for the palette.
+        post({
+          type: 'colors',
+          colors: editing && typeof editing.documentColors === 'function' ? editing.documentColors() : [],
+        });
+        break;
       case 'getSheets':
         if (editing) post({ type: 'sheets', names: editing.sheetNames() });
         break;
