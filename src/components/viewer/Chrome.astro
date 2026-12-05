@@ -27,8 +27,6 @@ const {
   class: className = 'border-b border-outline-variant bg-surface-container px-4 py-2.5',
 } = Astro.props;
 
-const swatch =
-  'relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-surface';
 const chevron =
   'relative -ml-0.5 flex h-7 w-4 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface';
 const divider = 'mx-1.5 h-5 w-px shrink-0 bg-outline-variant';
@@ -304,7 +302,7 @@ const marks = [
       ><span class="line-through">S</span></button
     >
     <span data-viewer-in="text" class="ml-1 flex items-center">
-      <button data-viewer-wide data-viewer-size-step="-1" type="button" title="Smaller text" aria-label="Smaller text" class={tool}>&minus;</button>
+      <button data-viewer-wide data-viewer-size-step="-1" disabled type="button" title="Smaller text" aria-label="Smaller text" class={tool}>&minus;</button>
       <select
         data-viewer-size
         title="Text size"
@@ -314,7 +312,7 @@ const marks = [
         <option value="">&ndash;</option>
         {sizes.map((s) => <option value={`${s}pt`} aria-label={`${s} pt`}>{s}</option>)}
       </select>
-      <button data-viewer-wide data-viewer-size-step="1" type="button" title="Larger text" aria-label="Larger text" class={tool}>+</button>
+      <button data-viewer-wide data-viewer-size-step="1" disabled type="button" title="Larger text" aria-label="Larger text" class={tool}>+</button>
     </span>
     <!-- The alignment of the paragraphs or the cells the selection reaches.
          A cell takes no justify, so the viewer hides that one for a sheet,

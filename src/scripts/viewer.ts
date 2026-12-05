@@ -669,6 +669,7 @@ export function mountViewer({
 
     tools.hidden = !modeOn;
     history.hidden = !modeOn;
+    if (!modeOn) closePalette();
     formatGroup.hidden = !canFormat;
     // a sheet's fill takes the highlight's place
     highlightBtn.hidden = sheet;
@@ -712,7 +713,7 @@ export function mountViewer({
             ? 'Click into an outlined text box to type, or add one to the page.'
             : canFormat
               ? 'Type into the document. Select some text for the buttons, or Ctrl+B, I and U.'
-            : 'Type into the file. It is plain text, so it saves as UTF-8 with no styles.';
+              : 'Type into the file. It is plain text, so it saves as UTF-8 with no styles.';
   }
 
   /*
@@ -746,9 +747,16 @@ export function mountViewer({
     apply();
   }
 
-  function openStripGroup(group: string | null) {
+  function openStripGroup(group: string | null, fromKeyboard: boolean) {
+    const from = openGroup;
     openGroup = group;
     layoutStrip();
+    if (fromKeyboard) {
+      (group === null
+        ? [...groupBtns].find((b) => b.dataset.viewerGroup === from)
+        : backBtn
+      )?.focus();
+    }
   }
 
   /*
@@ -798,36 +806,36 @@ export function mountViewer({
     for (const b of styleBtns) {
       b.setAttribute('aria-pressed', String(style[b.dataset.viewerStyle ?? ''] === true));
     }
+    // the bars keep the colour picked last, which a press applies, as in the apps
     highlightBtn.setAttribute('aria-pressed', String(typeof style.highlight === 'string'));
-    if (typeof style.color === 'string' && /^#[0-9a-f]{6}$/i.test(style.color)) {
-      colorInput.value = style.color;
-    }
-    if (typeof style.highlight === 'string' && /^#[0-9a-f]{6}$/i.test(style.highlight)) {
-      highlightColorInput.value = style.highlight;
-    }
     fillBtn.setAttribute('aria-pressed', String(typeof style.fill === 'string'));
-    if (typeof style.fill === 'string' && /^#[0-9a-f]{6}$/i.test(style.fill)) {
-      fillColorInput.value = style.fill;
-    }
     for (const b of alignBtns) {
       b.setAttribute('aria-pressed', String(style.align === b.dataset.viewerAlign));
     }
-    paintBars();
     const size = typeof style.size === 'string' ? style.size : '';
     sizeSelect.value = [...sizeSelect.options].some((o) => o.value === size) ? size : '';
     selectedSize = parseFloat(size) || null;
-    for (const b of sizeStepBtns) b.disabled = selectedSize === null;
+    paintSizeSteps();
+  }
+
+  /* A step is there while the selection has one size and a next one that way. */
+  function paintSizeSteps() {
+    for (const b of sizeStepBtns) b.disabled = nextSize(Number(b.dataset.viewerSizeStep)) === undefined;
   }
 
   /** The size the selection has, in points; none where its runs differ. */
   let selectedSize: number | null = null;
 
   /** The next of the select's sizes above or below the selection's. */
-  function stepSize(step: number) {
-    if (selectedSize === null) return;
-    const sizes = [...sizeSelect.options].map((o) => parseFloat(o.value)).filter((n) => n > 0);
+  function nextSize(step: number) {
     const current = selectedSize;
-    const next = step > 0 ? sizes.find((n) => n > current) : sizes.reverse().find((n) => n < current);
+    if (current === null) return undefined;
+    const sizes = [...sizeSelect.options].map((o) => parseFloat(o.value)).filter((n) => n > 0);
+    return step > 0 ? sizes.find((n) => n > current) : sizes.findLast((n) => n < current);
+  }
+
+  function stepSize(step: number) {
+    const next = nextSize(step);
     if (next) send({ type: 'format', style: { size: `${next}pt` } });
   }
 
@@ -1033,6 +1041,9 @@ export function mountViewer({
     armedTool = null;
     discardArmed = false;
     canFind = false;
+    openGroup = null;
+    selectedSize = null;
+    paintSizeSteps();
     canRead = false;
     showRead(false);
     slideLayouts = [];
@@ -1775,14 +1786,6 @@ export function mountViewer({
   for (const b of styleBtns) {
     b.addEventListener('click', () => send({ type: 'toggle', property: b.dataset.viewerStyle }));
   }
-  highlightBtn.addEventListener('click', () => {
-    const on = highlightBtn.getAttribute('aria-pressed') === 'true';
-    send({ type: 'format', style: { highlight: on ? null : highlightColorInput.value } });
-  });
-  fillBtn.addEventListener('click', () => {
-    const on = fillBtn.getAttribute('aria-pressed') === 'true';
-    send({ type: 'format', style: { fill: on ? null : fillColorInput.value } });
-  });
   // On a sheet, a second press sets the cells back to the alignment of their
   // value: text to the start, a number or a date to the right.
   for (const b of alignBtns) {
@@ -1826,9 +1829,9 @@ export function mountViewer({
     b.addEventListener('click', () => stepSize(Number(b.dataset.viewerSizeStep)));
   }
   for (const b of groupBtns) {
-    b.addEventListener('click', () => openStripGroup(b.dataset.viewerGroup ?? null));
+    b.addEventListener('click', (e) => openStripGroup(b.dataset.viewerGroup ?? null, e.detail === 0));
   }
-  backBtn.addEventListener('click', () => openStripGroup(null));
+  backBtn.addEventListener('click', (e) => openStripGroup(null, e.detail === 0));
   new ResizeObserver(() => layoutStrip()).observe(tools);
 
   /*
@@ -1913,11 +1916,20 @@ export function mountViewer({
   }
 
   textColorBtn.addEventListener('click', () => applyColour('color', colorInput.value));
+  // the highlight and the fill come off where the selection has them
+  for (const [b, tool] of [
+    [highlightBtn, 'highlight'],
+    [fillBtn, 'fill'],
+  ] as const) {
+    b.addEventListener('click', () =>
+      applyColour(tool, b.getAttribute('aria-pressed') === 'true' ? null : colourTools[tool].input.value),
+    );
+  }
   for (const [tool, { input }] of Object.entries(colourTools)) {
     input.addEventListener('change', () => applyColour(tool as ColourTool, input.value));
   }
   for (const b of paletteOpenBtns) {
-    b.addEventListener('click', () => openPalette(b.dataset.viewerPaletteOpen as ColourTool, b));
+    b.addEventListener('click', (e) => openPalette(b.dataset.viewerPaletteOpen as ColourTool, b, e.detail === 0));
   }
 
   const RECENT_KEY = 'odr-recent-colors';
@@ -1948,7 +1960,10 @@ export function mountViewer({
   */
   let paletteTool: ColourTool | null = null;
 
-  function openPalette(tool: ColourTool, from: HTMLElement) {
+  /** The arrow that opened the palette, which the keyboard goes back to. */
+  let paletteOpener: HTMLElement | null = null;
+
+  function openPalette(tool: ColourTool, from: HTMLElement, fromKeyboard: boolean) {
     if (paletteTool === tool && !palette.hidden) {
       closePalette();
       return;
@@ -1979,6 +1994,9 @@ export function mountViewer({
     palette.hidden = false;
     palette.style.top = `${at.bottom + 4}px`;
     palette.style.left = `${Math.max(8, Math.min(at.left - 8, window.innerWidth - palette.offsetWidth - 8))}px`;
+    for (const b of paletteOpenBtns) b.setAttribute('aria-expanded', String(b === from));
+    paletteOpener = from;
+    if (fromKeyboard) palette.querySelector('button')?.focus();
     send({ type: 'getColors' });
   }
 
@@ -2031,8 +2049,12 @@ export function mountViewer({
   }
 
   function closePalette() {
+    if (palette.hidden) return;
+    const hadFocus = palette.contains(document.activeElement);
     palette.hidden = true;
     paletteTool = null;
+    for (const b of paletteOpenBtns) b.setAttribute('aria-expanded', 'false');
+    if (hadFocus) paletteOpener?.focus();
   }
 
   document.addEventListener('mousedown', (e) => {
