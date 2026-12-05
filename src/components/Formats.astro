@@ -50,7 +50,7 @@ const tones = {
     <div class="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4">
       {
         odf.map((f) => (
-          <div class:list={['reveal rounded-2xl border p-5', tones[f.tone]]}>
+          <div class:list={['rounded-2xl border p-5', tones[f.tone]]}>
             <p class="text-2xl font-bold tracking-tight">{f.ext}</p>
             <p class="mt-1 text-sm text-on-surface-variant">LibreOffice {f.app}</p>
           </div>
@@ -61,7 +61,7 @@ const tones = {
     <div class="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
       {
         groups.map((g) => (
-          <div class="reveal">
+          <div>
             <h3 class="text-sm font-semibold uppercase tracking-wide text-on-surface-variant">
               {g.title}
             </h3>

@@ -97,7 +97,7 @@ const features = [
         edits.map((e) => (
           <li
             class:list={[
-              'reveal flex flex-col overflow-hidden rounded-3xl border bg-linear-to-b to-transparent',
+              'flex flex-col overflow-hidden rounded-3xl border bg-linear-to-b to-transparent',
               e.tone,
             ]}
           >
@@ -118,7 +118,7 @@ const features = [
                     <p class="font-semibold text-on-surface">Project update</p>
                     <p class="mt-1">
                       The review moves to{' '}
-                      <strong class="font-semibold text-on-surface">Thursday</strong><span class="ml-px inline-block h-3 w-0.5 translate-y-0.5 animate-[blink_1.1s_steps(1)_infinite] bg-primary" />,
+                      <strong class="font-semibold text-on-surface">Thursday</strong><span class="ml-px inline-block h-3 w-0.5 translate-y-0.5 bg-primary" />,
                       and the draft goes out with the minutes.
                     </p>
                     <div class="mt-3 space-y-2">
@@ -203,7 +203,7 @@ const features = [
     <ul class="mt-16 grid gap-x-10 gap-y-8 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
       {
         features.map((f) => (
-          <li class="reveal flex gap-4">
+          <li class="flex gap-4">
             <div class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary-container">
               <Icon name={f.icon} class="h-5 w-5" />
             </div>
@@ -217,7 +217,7 @@ const features = [
     </ul>
 
     <div
-      class="reveal mt-14 flex flex-col items-start gap-4 rounded-2xl border border-outline-variant bg-surface-container/50 p-6 sm:flex-row sm:items-center sm:gap-6 sm:p-8"
+      class="mt-14 flex flex-col items-start gap-4 rounded-2xl border border-outline-variant bg-surface-container/50 p-6 sm:flex-row sm:items-center sm:gap-6 sm:p-8"
     >
       <div class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-text/15 text-brand-text">
         <Icon name="bolt" class="h-6 w-6" />
