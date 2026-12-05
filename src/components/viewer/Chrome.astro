@@ -30,6 +30,9 @@ const {
 const chevron =
   'relative -ml-0.5 flex h-7 w-4 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface';
 const divider = 'mx-1.5 h-5 w-px shrink-0 bg-outline-variant';
+/* The corner mark of a group button. */
+const corner =
+  'absolute bottom-1 right-1 h-1.5 w-1.5 bg-current opacity-60 [clip-path:polygon(100%_0,100%_100%,0_100%)]';
 const round =
   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-outline transition-colors hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent';
 const tool =
@@ -282,6 +285,7 @@ const marks = [
       </button>
       <input data-viewer-color type="color" value="#191c1e" tabindex="-1" aria-hidden="true" class="sr-only" />
     </span>
+    <span data-viewer-wide class={divider}></span>
     <button data-viewer-in="quick" data-viewer-style="bold" type="button" title="Bold (Ctrl+B)" aria-pressed="false" class={tool}
       ><span class="font-bold">B</span></button
     >
@@ -293,14 +297,12 @@ const marks = [
     >
     <button data-viewer-group="text" hidden type="button" title="More text tools" aria-label="More text tools" class={`${tool} relative`}>
       <span aria-hidden="true">Aa</span>
-      <!-- the corner mark of a group button -->
-      <span aria-hidden="true" class="absolute bottom-1 right-1 h-1.5 w-1.5 bg-current opacity-60 [clip-path:polygon(100%_0,100%_100%,0_100%)]"></span>
+      <span aria-hidden="true" class={corner}></span>
     </button>
-
-    <span data-viewer-wide class={divider}></span>
     <button data-viewer-in="text" data-viewer-style="strikethrough" type="button" title="Strikethrough" aria-pressed="false" class={tool}
       ><span class="line-through">S</span></button
     >
+    <span data-viewer-wide class={divider}></span>
     <span data-viewer-in="text" class="ml-1 flex items-center">
       <button data-viewer-wide data-viewer-size-step="-1" disabled type="button" title="Smaller text" aria-label="Smaller text" class={tool}>&minus;</button>
       <select
@@ -328,11 +330,13 @@ const marks = [
     </span>
   </div>
 
-  <button data-viewer-group="table" hidden type="button" title="Table" aria-label="Table" class={tool}>
+  <button data-viewer-group="table" hidden type="button" title="Table" aria-label="Table" class={`${tool} relative`}>
     <Icon name="table" class="h-4 w-4" />
+    <span aria-hidden="true" class={corner}></span>
   </button>
-  <button data-viewer-group="slide" hidden type="button" title="Slide" aria-label="Slide" class={tool}>
+  <button data-viewer-group="slide" hidden type="button" title="Slide" aria-label="Slide" class={`${tool} relative`}>
     <Icon name="slide" class="h-4 w-4" />
+    <span aria-hidden="true" class={corner}></span>
   </button>
 
   <!-- A sheet only: rows and columns, as many as the selection spans. Each
@@ -421,8 +425,8 @@ const marks = [
               <span data-viewer-tool-bar={m.tool} class="mt-0.5 h-1 w-4 rounded-sm" />
             </span>
           </button>
-          <label title={`${m.label} colour`} class={chevron}>
-            <span class="sr-only">{m.label} colour</span>
+          <label title={`${m.label} color`} class={chevron}>
+            <span class="sr-only">{m.label} color</span>
             <Icon name="chevron" class="h-3 w-3" />
             <input data-viewer-tool-color={m.tool} type="color" value={m.color} class="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
           </label>
