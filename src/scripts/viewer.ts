@@ -218,6 +218,13 @@ function withBridge(html: string) {
   return end < 0 ? html + script : html.slice(0, end) + script + html.slice(end);
 }
 
+/** A file as it was opened, to open it again. */
+interface Opened {
+  bytes: Uint8Array;
+  name: string;
+  handle: FileSystemFileHandle | null;
+}
+
 export interface ViewerOptions {
   /** Owns the viewer: every control is looked up inside it. */
   root: HTMLElement;
@@ -286,6 +293,7 @@ export function mountViewer({
   const result = need('result');
   const frameHost = need('frame-host');
   const filename = need('filename');
+  const upBtn = need<HTMLButtonElement>('up');
   const resetBtn = need<HTMLButtonElement>('reset');
   const zoomBar = need('zoom');
   const zoomOutBtn = need<HTMLButtonElement>('zoom-out');
@@ -367,6 +375,11 @@ export function mountViewer({
   /** The file on the disk that a save writes back to. Only with `saveInPlace`,
       and only where the browser gave the page a handle to the file. */
   let currentHandle: FileSystemFileHandle | null = null;
+  /** The open document where it is an archive, kept to open again on the way
+      back from one of its entries. */
+  let archive: Opened | null = null;
+  /** The archives the open document was opened from, the innermost last. */
+  let parents: Opened[] = [];
 
   /** What the open document takes, settled once the frame reports in. */
   let canEdit = false;
@@ -882,8 +895,8 @@ export function mountViewer({
     save out of the wasm heap into a buffer of its own, and a `Blob` takes no
     view that might be over a shared one.
   */
-  function saveBytes(bytes: Uint8Array<ArrayBuffer>, name: string) {
-    const url = URL.createObjectURL(new Blob([bytes], { type: currentMime }));
+  function saveBytes(bytes: Uint8Array<ArrayBuffer>, name: string, mime = currentMime) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
     const link = document.createElement('a');
     link.href = url;
     link.download = name;
@@ -1061,6 +1074,9 @@ export function mountViewer({
     currentDoc?.close();
     currentDoc = null;
     currentHandle = null;
+    archive = null;
+    parents = [];
+    upBtn.hidden = true;
     onDocument?.(null);
     frameHost.replaceChildren();
     currentFrame = null;
@@ -1204,6 +1220,9 @@ export function mountViewer({
         break;
       case 'find':
         if (canFind) showFind(true);
+        break;
+      case 'entry':
+        if (archive && typeof m.path === 'string' && m.path) void openEntry(m.path, m.save === true);
         break;
       case 'operations':
       case 'annotations': {
@@ -1396,10 +1415,17 @@ export function mountViewer({
     if (readVoice.selectedIndex < 0) readVoice.value = '';
   }
 
-  /* `bytes` null opens a blank document of the type that `name` says. */
-  async function open(bytes: Uint8Array | null, name: string, handle: FileSystemFileHandle | null) {
+  /* `bytes` null opens a blank document of the type that `name` says.
+     `trail` is the archives it comes from, the innermost last. */
+  async function open(
+    bytes: Uint8Array | null,
+    name: string,
+    handle: FileSystemFileHandle | null,
+    trail: Opened[] = [],
+  ) {
     teardown();
     currentHandle = saveInPlace ? handle : null;
+    parents = trail;
     setBusy('Loading the renderer…');
 
     let odr;
@@ -1564,10 +1590,53 @@ export function mountViewer({
     }
 
     filename.textContent = name;
+    if (bytes && info?.category === odr.enums.FileCategory?.archive) archive = { bytes, name, handle };
+    const up = parents.at(-1);
+    upBtn.hidden = !up;
+    if (up) {
+      upBtn.title = `Back to ${up.name}`;
+      upBtn.setAttribute('aria-label', upBtn.title);
+    }
 
     showResult(true);
     mountFrame(html);
     onDocument?.({ name, handle: currentHandle });
+  }
+
+  /*
+    An entry of the open archive, by its path in the archive: opened as the
+    file itself, with the archive one step back, or saved as a download. An
+    entry the engine cannot show stays in the list, so the error panel does
+    not take the way back.
+  */
+  async function openEntry(path: string, save: boolean) {
+    if (!archive) return;
+    const name = path.slice(path.lastIndexOf('/') + 1) || path;
+    let entry: { bytes: Uint8Array; mimeType: string };
+    try {
+      entry = currentDoc.read(path);
+    } catch (e: any) {
+      showAlert(`${name} could not be read from ${archive.name} — ${e?.message || e?.name || 'Unknown error.'}`);
+      return;
+    }
+    if (save) {
+      saveBytes(new Uint8Array(entry.bytes), name, entry.mimeType || 'application/octet-stream');
+      return;
+    }
+    const odr = await loadOdr();
+    const info = typeInfo(odr, askedType(odr, name) ?? detectedType(odr, entry.bytes));
+    if (!info?.capabilities?.translateHtml) {
+      showAlert(`${name} cannot be shown here. The ↓ beside it saves it.`, 'warn');
+      return;
+    }
+    await openSafely(entry.bytes, name, null, [...parents, archive]);
+  }
+
+  /* Back to the archive the open document came from. */
+  function openParent() {
+    const up = parents.at(-1);
+    if (!up || wouldDiscard()) return;
+    void openSafely(up.bytes, up.name, up.handle, parents.slice(0, -1));
   }
 
   function answers(question: () => boolean) {
@@ -1588,9 +1657,10 @@ export function mountViewer({
     bytes: Uint8Array | null,
     name: string,
     handle: FileSystemFileHandle | null = null,
+    trail: Opened[] = [],
   ) {
     try {
-      await open(bytes, name, handle);
+      await open(bytes, name, handle, trail);
     } catch (e: any) {
       teardown();
       showResult(false);
@@ -1689,6 +1759,8 @@ export function mountViewer({
   passwordInput.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') cancelPassword();
   });
+
+  upBtn.addEventListener('click', openParent);
 
   resetBtn.addEventListener('click', () => {
     if (wouldDiscard()) return;
