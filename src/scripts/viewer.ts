@@ -218,6 +218,20 @@ function withBridge(html: string) {
   return end < 0 ? html + script : html.slice(0, end) + script + html.slice(end);
 }
 
+/*
+  An archive entry the listing carries inline, as a base64 `data:` url. The
+  listing does so for an entry whose path has no place beside it, such as one
+  that climbs out with `..`.
+*/
+function inlineEntry(url: string): { bytes: Uint8Array; mimeType: string } {
+  const match = /^data:([^;,]*)[^,]*;base64,(.*)$/s.exec(url);
+  if (!match) throw new Error('The entry is not readable.');
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; ++i) bytes[i] = binary.charCodeAt(i);
+  return { bytes, mimeType: match[1] };
+}
+
 /** A file as it was opened, to open it again. */
 interface Opened {
   bytes: Uint8Array;
@@ -1222,7 +1236,9 @@ export function mountViewer({
         if (canFind) showFind(true);
         break;
       case 'entry':
-        if (archive && typeof m.path === 'string' && m.path) void openEntry(m.path, m.save === true);
+        if (archive && typeof m.path === 'string' && m.path) {
+          void openEntry(m.path, m.save === true, typeof m.name === 'string' ? m.name : '');
+        }
         break;
       case 'operations':
       case 'annotations': {
@@ -1609,12 +1625,13 @@ export function mountViewer({
     entry the engine cannot show stays in the list, so the error panel does
     not take the way back.
   */
-  async function openEntry(path: string, save: boolean) {
+  async function openEntry(path: string, save: boolean, label: string) {
     if (!archive) return;
-    const name = path.slice(path.lastIndexOf('/') + 1) || path;
+    const inline = path.startsWith('data:');
+    const name = inline ? label || 'download' : path.slice(path.lastIndexOf('/') + 1) || path;
     let entry: { bytes: Uint8Array; mimeType: string };
     try {
-      entry = currentDoc.read(path);
+      entry = inline ? inlineEntry(path) : currentDoc.read(path);
     } catch (e: any) {
       showAlert(`${name} could not be read from ${archive.name} — ${e?.message || e?.name || 'Unknown error.'}`);
       return;

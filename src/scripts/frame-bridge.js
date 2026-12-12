@@ -48,14 +48,20 @@
     An archive lists each entry as a link to its path in the archive, and the
     entry's ↓ link carries `download`. In a `srcdoc` frame that path resolves
     against the page, so the viewer reads the entry out of the archive instead.
-    The `href` is the path as the archive spells it, not a url.
+    The `href` is the path as the archive spells it, not a url, or a `data:`
+    url for an entry the listing carries inline; `download` names that one.
   */
   document.addEventListener('click', function (event) {
     var target = /** @type {Element | null} */ (event.target);
     var link = target && target.closest ? target.closest('.odr-files a[href]') : null;
     if (!link) return;
     event.preventDefault();
-    post({ type: 'entry', path: link.getAttribute('href') || '', save: link.hasAttribute('download') });
+    post({
+      type: 'entry',
+      path: link.getAttribute('href') || '',
+      save: link.hasAttribute('download'),
+      name: link.getAttribute('download') || '',
+    });
   });
 
   // A press in the document closes what the page has open over it, such as the palette.
