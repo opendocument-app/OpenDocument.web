@@ -553,6 +553,8 @@ export function mountViewer({
     replaces this one. `wrong` is true after a password that did not decrypt.
   */
   function askPassword(name: string, wrong: boolean): Promise<string | null> {
+    // An archive entry asks while the archive's result is still up.
+    showResult(false);
     spinner.hidden = true;
     idleIcon.hidden = false;
     actions.hidden = true;
