@@ -270,6 +270,9 @@ export interface Viewer {
   /** Opens a file, as a drop or a pick does. A `handle` lets a save write back
    *  to the file, where `saveInPlace` is on. */
   openFile(file: File, handle?: FileSystemFileHandle | null): Promise<void>;
+  /** True where the page should stand down, because changes nobody saved
+   *  would be lost: the viewer says so once, and a second try goes through. */
+  wouldDiscard(): boolean;
 }
 
 export function mountViewer({
@@ -2232,5 +2235,5 @@ export function mountViewer({
 
   window.addEventListener('pagehide', teardown);
 
-  return { openFile };
+  return { openFile, wouldDiscard };
 }

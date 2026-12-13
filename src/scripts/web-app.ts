@@ -26,7 +26,8 @@ function find<T extends HTMLElement>(selector: string) {
 export function startWebApp() {
   keepHomeOutside();
   offerInstall();
-  if (import.meta.env.PROD) void startWorker();
+  let mounted: Viewer | null = null;
+  if (import.meta.env.PROD) void startWorker(() => mounted);
   const recent = startRecent();
 
   return {
@@ -36,6 +37,7 @@ export function startWebApp() {
       if (doc?.handle) void recent.add(doc.handle);
     },
     attach(viewer: Viewer) {
+      mounted = viewer;
       recent.attach(viewer);
       takeLaunchedFiles(viewer);
       takeShortcut();
@@ -321,9 +323,10 @@ function offerInstall() {
   scripts and the renderer, together. A new version installs next to the old
   one and waits. The notice lets the user restart into it now. If the user
   does not, the new version starts the next time the app opens. A restart
-  reloads the page, so an open document closes, and the button says so.
+  reloads the page, so an open document closes, and the button says so. Changes
+  that were never saved stop the first click, as they stop opening another file.
 */
-async function startWorker() {
+async function startWorker(viewer: () => Viewer | null) {
   if (!('serviceWorker' in navigator)) return;
   let registration: ServiceWorkerRegistration;
   try {
@@ -353,6 +356,7 @@ async function startWorker() {
 
   let restarting = false;
   nowBtn.addEventListener('click', () => {
+    if (viewer()?.wouldDiscard()) return;
     restarting = true;
     registration.waiting?.postMessage({ type: 'skipWaiting' });
   });
