@@ -64,6 +64,19 @@
     });
   });
 
+  /* The focus goes to the entry the viewer came back from. */
+  /** @param {string} path */
+  function focusEntry(path) {
+    var links = document.querySelectorAll('.odr-files a[href]:not([download])');
+    for (var i = 0; i < links.length; i++) {
+      var link = /** @type {HTMLElement} */ (links[i]);
+      if (link.getAttribute('href') !== path) continue;
+      link.focus({ preventScroll: true });
+      link.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+  }
+
   // A press in the document closes what the page has open over it, such as the palette.
   document.addEventListener('pointerdown', function () { post({ type: 'press' }); }, true);
 
@@ -279,6 +292,9 @@
         break;
       case 'getSheets':
         if (editing) post({ type: 'sheets', names: editing.sheetNames() });
+        break;
+      case 'focusEntry':
+        focusEntry(String(m.path || ''));
         break;
       case 'setPage':
         if (typeof odr.setPage === 'function') odr.setPage(Number(m.page) || 0);

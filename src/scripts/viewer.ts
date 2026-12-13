@@ -237,6 +237,8 @@ interface Opened {
   bytes: Uint8Array;
   name: string;
   handle: FileSystemFileHandle | null;
+  /** In an archive the open document came from: the path of that entry. */
+  entry?: string;
 }
 
 export interface ViewerOptions {
@@ -440,6 +442,8 @@ export function mountViewer({
   let pageIndex = 0;
   /** Turn to this page when the next frame reports in. */
   let pageOnReady: number | null = null;
+  /** The archive entry that takes the focus once the frame reports in. */
+  let entryOnReady: string | null = null;
   /** Edits the engine holds and no file does yet: a save under way, or one
       that failed. */
   let engineDirty = false;
@@ -1079,6 +1083,7 @@ export function mountViewer({
     sheetNames = [];
     pageIndex = 0;
     pageOnReady = null;
+    entryOnReady = null;
     engineDirty = false;
     layoutSelect.replaceChildren();
     showFind(false);
@@ -1209,6 +1214,11 @@ export function mountViewer({
         paintChrome();
         if (editOnReady && canEdit) setMode(true);
         editOnReady = false;
+        if (entryOnReady !== null) {
+          currentFrame.focus();
+          send({ type: 'focusEntry', path: entryOnReady });
+          entryOnReady = null;
+        }
         break;
       case 'page':
         onPage(m.message);
@@ -1449,12 +1459,10 @@ export function mountViewer({
       odr = await loadOdr();
     } catch (e: any) {
       const detail = [e?.name, e?.message].filter(Boolean).join(': ');
-      setIdle(
+      return failed(
         'The renderer could not be loaded',
         detail || 'Check your connection and try again.',
-        true,
       );
-      return;
     }
 
     setBusy(`Opening ${name}…`);
@@ -1522,8 +1530,7 @@ export function mountViewer({
       }
     } catch (e) {
       const [msg, detail] = friendlyError(e, name);
-      setIdle(msg, detail, true);
-      return;
+      return failed(msg, detail);
     }
 
     /*
@@ -1550,9 +1557,7 @@ export function mountViewer({
         } catch (e: any) {
           if (e?.name !== 'WrongPassword') {
             const [msg, detail] = friendlyError(e, name);
-            teardown();
-            setIdle(msg, detail, true);
-            return;
+            return failed(msg, detail);
           }
           wrong = true;
         }
@@ -1600,9 +1605,7 @@ export function mountViewer({
       html = currentDoc.render(0).html;
     } catch (e) {
       const [msg, detail] = friendlyError(e, name);
-      teardown();
-      setIdle(msg, detail, true);
-      return;
+      return failed(msg, detail);
     }
 
     filename.textContent = name;
@@ -1646,14 +1649,36 @@ export function mountViewer({
       showAlert(`${name} cannot be shown here. The ↓ beside it saves it.`, 'warn');
       return;
     }
-    await openSafely(entry.bytes, name, null, [...parents, archive]);
+    await openSafely(entry.bytes, name, null, [...parents, { ...archive, entry: path }]);
   }
 
   /* Back to the archive the open document came from. */
   function openParent() {
+    if (!parents.length || wouldDiscard()) return;
+    void backToArchive();
+  }
+
+  /* Opens the archive the open document came from again, with the focus on
+     the entry, and says `error` there. */
+  async function backToArchive(error?: string) {
     const up = parents.at(-1);
-    if (!up || wouldDiscard()) return;
-    void openSafely(up.bytes, up.name, up.handle, parents.slice(0, -1));
+    if (!up) return;
+    await openSafely(up.bytes, up.name, up.handle, parents.slice(0, -1));
+    if (!archive || archive.bytes !== up.bytes) return;
+    entryOnReady = up.entry ?? null;
+    if (error) showAlert(error);
+  }
+
+  /* A document that does not open says why on the idle panel. One from an
+     archive goes back to the archive and says it there. */
+  async function failed(message: string, detail: string) {
+    if (parents.length) {
+      await backToArchive(`${message} — ${detail}`);
+      return;
+    }
+    teardown();
+    showResult(false);
+    setIdle(message, detail, true);
   }
 
   function answers(question: () => boolean) {
@@ -1679,12 +1704,9 @@ export function mountViewer({
     try {
       await open(bytes, name, handle, trail);
     } catch (e: any) {
-      teardown();
-      showResult(false);
-      setIdle(
+      await failed(
         `${name} could not be opened`,
         e?.message ? String(e.message) : 'Something went wrong inside the viewer.',
-        true,
       );
     }
   }
@@ -1768,6 +1790,10 @@ export function mountViewer({
   });
 
   function cancelPassword() {
+    if (parents.length) {
+      void backToArchive();
+      return;
+    }
     teardown();
     setIdle(idleTitle, idleHint);
   }
