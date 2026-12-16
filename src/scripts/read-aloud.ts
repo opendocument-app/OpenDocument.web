@@ -19,8 +19,10 @@ interface Utterance {
 }
 
 export interface ReaderOptions {
-  /** To the frame: where the voice is, and what it has finished. */
-  send(message: Record<string, unknown>): void;
+  /** To the page: the voice is at `begin` to `end` of this block. */
+  progress(id: string, begin: number, end: number): void;
+  /** To the page: the voice has finished this block. */
+  done(id: string): void;
   /** The list of voices changed. */
   onVoices(): void;
   /** The reading paused or went on. */
@@ -29,7 +31,7 @@ export interface ReaderOptions {
   onEnd(failed: boolean): void;
 }
 
-export function createReader({ send, onVoices, onPause, onEnd }: ReaderOptions) {
+export function createReader({ progress, done, onVoices, onPause, onEnd }: ReaderOptions) {
   const synth: SpeechSynthesis | undefined = window.speechSynthesis;
   let voices: SpeechSynthesisVoice[] = [];
   /** The voice picked in the strip; null follows the document's language. */
@@ -84,12 +86,12 @@ export function createReader({ send, onVoices, onPause, onEnd }: ReaderOptions) 
       // Safari states no length.
       const length = e.charLength || /^\S*/.exec(text.slice(begin))![0].length;
       entry.at = begin;
-      send({ type: 'readProgress', id, begin, end: begin + length });
+      progress(id, begin, begin + length);
     };
     speech.onend = () => {
       if (!live.delete(speech)) return;
       queue = queue.filter((e) => e !== entry);
-      send({ type: 'readDone', id });
+      done(id);
     };
     speech.onerror = () => {
       if (live.has(speech)) fail();

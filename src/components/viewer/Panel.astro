@@ -44,7 +44,7 @@ const samples: { ext: string; tone: 'text' | 'sheet' | 'slide' | 'plain'; does: 
   { ext: 'pages', tone: 'text', does: 'read' },
   { ext: 'numbers', tone: 'sheet', does: 'read' },
   { ext: 'key', tone: 'slide', does: 'read' },
-  { ext: 'md', tone: 'plain', does: 'read' },
+  { ext: 'md', tone: 'plain', does: 'edit' },
 ];
 
 /* The types `odr.create` makes, in the order of the samples. The viewer
@@ -61,7 +61,7 @@ const blanks: { ext: string; tone: 'text' | 'sheet' | 'slide' }[] = [
 
 const titles: Record<Does, string> = {
   edit: 'Opens, edits and saves',
-  mark: 'Opens, takes marks and saves',
+  mark: 'Opens, takes marks and page changes, and saves',
   read: 'Opens — this format is read here, not written',
 };
 

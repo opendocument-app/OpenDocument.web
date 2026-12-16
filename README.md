@@ -27,7 +27,7 @@ registered in a build.
 |---|---|
 | `src/pages/` | `index` (homepage), `privacy`, `tryit` (full-window viewer), `web` (the PWA) |
 | `src/scripts/viewer.ts` | the viewer, shared by every page that shows it |
-| `src/scripts/frame-bridge.js` | the script injected into the document frame; talks to `viewer.ts` over `postMessage` |
+| `src/scripts/frame-bridge.js` | the script injected into the document frame; tells `viewer.ts` what core does not |
 | `src/scripts/web-app.ts` | PWA features: launched files, install button, updates, recent files |
 | `src/components/viewer/` | viewer markup shared by the pages |
 | `src/data/links.ts` | every outbound URL |
@@ -47,8 +47,10 @@ registered in a build.
 - **The document frame is sandboxed with `allow-scripts` and no
   `allow-same-origin`.** A dropped file's scripts run in an opaque origin and
   cannot reach the page. The page cannot reach into the frame either, so
-  everything goes through `frame-bridge.js`. That script is inlined as a
-  string and must never contain a closing `</script>` tag.
+  everything goes over `postMessage`. The viewer renders with core's
+  `hostOrigin`, which lets it call `odr.*` in the frame and hear its callbacks.
+  `frame-bridge.js` adds what core does not report. That script is inlined as
+  a string and must never contain a closing `</script>` tag.
 - **The CSP in `firebase.json` needs `'wasm-unsafe-eval'` and
   `'unsafe-inline'`.** The renderer writes its editor scripts inline into the
   frame, and a frame with an opaque origin cannot load hashed or `'self'`

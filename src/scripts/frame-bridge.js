@@ -1,41 +1,28 @@
 // @ts-check
 /*
   Runs inside the rendered document, appended by the viewer after the
-  renderer's own scripts, and is the only thing in the frame that knows there
-  is a page around it. The frame is sandboxed with `allow-scripts` and without
-  `allow-same-origin`, so it has an opaque origin: the page cannot reach into
-  it, and nothing in it - a `javascript:` link in a dropped document included -
-  can reach the page. What crosses is `postMessage`, in both directions, and
-  this script is one end of it. `viewer.ts` is the other.
+  renderer's own scripts. The frame is sandboxed with `allow-scripts` and
+  without `allow-same-origin`, so it has an opaque origin: the page cannot
+  reach into it, and nothing in it - a `javascript:` link in a dropped document
+  included - can reach the page. What crosses is `postMessage`.
+
+  The renderer speaks for itself there. The viewer renders with `hostOrigin`,
+  so it calls `odr.*` and hears every `odr.on*` callback without this script.
+  Only what the renderer does not tell a host is here: the keys and presses
+  the viewer takes, the entries of an archive, whether the caret is in a table,
+  the page of a pdf its buttons act on, and the colour of the canvas.
 
   Plain javascript rather than typescript because it is inlined verbatim: the
   viewer imports it as a string and writes it into the markup before mounting.
   Nothing here may spell a closing script tag, which would end the inline
   block early.
-
-  The page's own callbacks do not pass through here. The viewer renders with
-  `hostMessageHandler: 'odrHost.post'`, and the renderer's `host-bridge.js`
-  sends every `odr.on*` callback to that function as one JSON string. The
-  viewer writes `odrHost` into the head, so it exists before the renderer's
-  scripts run, and no callback is lost before this script runs.
 */
 (function () {
   'use strict';
 
   /** @type {any} */
   var odr = /** @type {any} */ (window).odr || {};
-  var editing = odr.editing || null;
-  var annotation = odr.annotation || null;
   var root = document.documentElement;
-
-  /* The row and column edits of a sheet, in the names `odr.editing` takes. */
-  var STRUCTURE = ['insertRows', 'deleteRows', 'insertColumns', 'deleteColumns'];
-
-  /** Whether the page takes a gesture of `odr.editing`, by its name.
-      @param {string} gesture */
-  function supports(gesture) {
-    return editing ? editing.supports(gesture) === true : false;
-  }
 
   /** @param {Record<string, unknown>} message */
   function post(message) {
@@ -77,6 +64,62 @@
     }
   }
 
+  /*
+    The page of a pdf that the page buttons act on. `odr.getPage` names the
+    first one that reaches into the view, be it by a sliver. Here it is the one
+    pressed or edited last while it is in view, until the reader scrolls on,
+    and else the one that fills most of the view. Of several shown in full, it
+    is the last at the end of the document, the first at its start, and the one
+    in the middle between.
+  */
+  /** @type {Element | null} */
+  var picked = null;
+  function pages() {
+    return Array.prototype.slice.call(document.getElementsByClassName('odr-page'));
+  }
+  /** @param {Element} page */
+  function heightInView(page) {
+    var box = page.getBoundingClientRect();
+    return Math.max(0, Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0));
+  }
+  function targetPage() {
+    var all = pages();
+    if (picked && all.indexOf(picked) >= 0 && heightInView(picked) > 0) return all.indexOf(picked);
+    var heights = all.map(heightInView);
+    var most = Math.max.apply(null, heights);
+    var atEnd = window.scrollY + window.innerHeight >= root.scrollHeight - 2;
+    var middle = window.scrollY <= 2 ? 0 : atEnd ? window.innerHeight : window.innerHeight / 2;
+    var found = 0;
+    var nearest = Infinity;
+    all.forEach(function (/** @type {Element} */ page, /** @type {number} */ i) {
+      if (heights[i] < most - 1) return;
+      var box = page.getBoundingClientRect();
+      var away = Math.abs((box.top + box.bottom) / 2 - middle);
+      if (away >= nearest) return;
+      nearest = away;
+      found = i;
+    });
+    return found;
+  }
+  if (odr.annotation) {
+    document.addEventListener('pointerdown', function (event) {
+      var target = /** @type {Element | null} */ (event.target);
+      picked = target && target.closest ? target.closest('.odr-page') : null;
+    }, true);
+    ['wheel', 'touchmove', 'keydown'].forEach(function (type) {
+      document.addEventListener(type, function () { picked = null; }, { capture: true, passive: true });
+    });
+  }
+
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent) return;
+    var m = event.data;
+    if (!m || m.odrViewer !== true) return;
+    if (m.type === 'focusEntry') focusEntry(String(m.path || ''));
+    else if (m.type === 'pickPage') picked = pages()[m.page] || null;
+    else if (m.type === 'targetPage') post({ type: 'answer', id: m.id, value: targetPage() });
+  });
+
   // A press in the document closes what the page has open over it, such as the palette.
   document.addEventListener('pointerdown', function () { post({ type: 'press' }); }, true);
 
@@ -101,242 +144,23 @@
     }
   });
 
-  /* A step goes to the next or the previous hit of the same text, and searches
-     first if the text changed. The count comes back as `searchChange`. */
-  /** @param {string} text @param {number} step */
-  function search(text, step) {
-    if (typeof odr.search !== 'function') return;
-    if (!text) odr.resetSearch();
-    else if (step > 0) odr.searchNext(text);
-    else if (step < 0) odr.searchPrevious(text);
-    else odr.search(text);
-  }
-
-  /*
-    The page picks what is read and highlights it; the viewer has the voice.
-    It starts at the selection, or else at the top of the view, and reads a
-    presentation to its end rather than a slide at a time.
-  */
-  /** @param {string} call */
-  function read(call) {
-    if (!odr.readAloud) return;
-    if (call === 'start') odr.readAloud.start('selection', { continuous: true });
-    else if (call === 'next') odr.readAloud.next();
-    else if (call === 'previous') odr.readAloud.previous();
-    else if (call === 'stop') odr.readAloud.stop();
-  }
-
-  /* The zoom is the renderer's where its viewport script is present, and a
-     bare `body{zoom}` where a view carries none. Then this script reports the
-     zoom in the form `host-bridge.js` uses. */
-  /** @param {number} value */
-  function setZoom(value) {
-    if (typeof odr.setZoom === 'function') {
-      odr.setZoom(value);
-      return;
-    }
-    document.body.style.zoom = String(value);
-    root.style.setProperty('--odr-zoom', String(value));
-    var host = /** @type {any} */ (window).odrHost;
-    if (host) host.post(JSON.stringify({ type: 'zoomChange', detail: { zoom: value, followsFit: false } }));
-  }
-  function resetZoom() {
-    if (typeof odr.resetZoom === 'function') {
-      odr.resetZoom();
-      return;
-    }
-    setZoom(1);
-  }
-
-  /*
-    A tool button does one of three things, and only the frame can tell which,
-    because only the frame can see the selection. The annotator's `press`
-    decides: with text selected, the tool marks that selection once, and then
-    no tool stays armed. Without a selection, a press arms the tool, and a
-    second press disarms it. An armed tool marks every selection as it is
-    made. The pen sends `null`, so it disarms outright.
-
-    A new colour for a tool goes to `recolor`, which acts as the document
-    editor's highlight colour does: it marks a selection once, and it
-    recolours the tool if the tool is armed. Otherwise the page only keeps the
-    colour.
-  */
-  /** @param {number[] | null} rgb */
-  function setTool(
-    /** @type {string | null} */ tool,
-    rgb,
-    /** @type {number} */ width,
-    /** @type {boolean} */ recolor
-  ) {
-    if (!annotation) return;
-    /** @type {{color?: number[], width?: number}} */
-    var style = {};
-    if (rgb) style.color = rgb;
-    if (width) style.width = width;
-    if (recolor) annotation.recolor(tool, style);
-    else if (tool) annotation.press(tool, style);
-    else annotation.setTool(null);
-  }
-
-  /*
-    Core takes the slide the caret is in, or else the current one. A move needs
-    the number of that slide here, because core counts where it goes from the
-    start and the buttons go one up or down.
-  */
-  function slides() {
-    return Array.prototype.slice.call(document.querySelectorAll('.odr-pages > [data-odr-page]'));
-  }
-  function currentSlide() {
-    var all = slides();
+  /* The row and column buttons of a text act on the table the caret is in, so
+     the viewer is told when it goes into one and out. */
+  var inTable = false;
+  function reportTable() {
     var selection = window.getSelection();
-    if (selection && selection.rangeCount) {
-      var node = selection.getRangeAt(0).startContainer;
-      var element = node.nodeType === 1 ? /** @type {Element} */ (node) : node.parentElement;
-      var page = element && element.closest('[data-odr-page]');
-      var at = page ? all.indexOf(page) : -1;
-      if (at >= 0) return at;
-    }
-    var current = typeof odr.getPage === 'function' ? Number(odr.getPage()) : 0;
-    return Math.max(0, Math.min(all.length - 1, current || 0));
+    var node = selection && selection.anchorNode;
+    var element = node && (node.nodeType === 1 ? /** @type {Element} */ (node) : node.parentElement);
+    var now = !!(element && element.closest('td'));
+    if (now === inTable) return;
+    inTable = now;
+    post({ type: 'table', inside: now });
+  }
+  if (odr.editing && odr.editing.supports('insertTable')) {
+    document.addEventListener('selectionchange', reportTable);
   }
 
-  /** @param {string} call @param {number} layout @param {number} step */
-  function slideCall(call, layout, step) {
-    if (!editing) return;
-    if (call === 'insertSlide') editing.insertSlide({ layout: layout });
-    else if (call === 'insertTextBox') editing.insertTextBox({});
-    else if (call === 'removeSlide') editing.removeSlide({});
-    else if (call === 'moveSlide') {
-      var at = currentSlide();
-      var to = at + step;
-      // Past either end is no move, and no refusal either.
-      if (to >= 0 && to < slides().length) editing.moveSlide({ page: at, index: to });
-    }
-  }
-
-  /* The sheet calls act on the sheet shown. */
-  /** @param {string} call @param {number} step */
-  function sheetCall(call, step) {
-    if (!editing) return;
-    if (call === 'insertSheet') editing.insertSheet({});
-    else if (call === 'removeSheet') editing.removeSheet({});
-    else if (call === 'moveSheet') {
-      var to = Number(odr.getPage()) + step;
-      if (to >= 0 && to < editing.sheetNames().length) editing.moveSheet({ index: to });
-    }
-  }
-
-  window.addEventListener('message', function (event) {
-    if (event.source !== window.parent) return;
-    var m = event.data;
-    if (!m || m.odrViewer !== true) return;
-    switch (m.type) {
-      case 'setZoom':
-        setZoom(m.value);
-        break;
-      case 'resetZoom':
-        resetZoom();
-        break;
-      case 'edit':
-        if (editing) m.on ? editing.enable() : editing.disable();
-        // A sheet computes its formula cells in the page. The module loads
-        // now, so that the first edit does not wait for it.
-        if (editing && m.on && typeof editing.loadFormulas === 'function') editing.loadFormulas();
-        break;
-      case 'search':
-        search(String(m.text || ''), Number(m.step) || 0);
-        break;
-      case 'read':
-        read(m.call);
-        break;
-      case 'readProgress':
-        if (odr.readAloud) odr.readAloud.progress(m.id, m.begin, m.end);
-        break;
-      case 'readDone':
-        if (odr.readAloud) odr.readAloud.done(m.id);
-        break;
-      case 'undo':
-        if (annotation) {
-          annotation.undo();
-        } else if (editing) {
-          editing.undo();
-        }
-        break;
-      case 'redo':
-        if (annotation) annotation.redo();
-        else if (editing) editing.redo();
-        break;
-      case 'format':
-        if (editing) editing.format(m.style);
-        break;
-      case 'toggle':
-        if (editing) editing.toggle(m.property);
-        break;
-      case 'structure':
-        // Only the four row and column calls. The page refuses a call that
-        // the open document does not have, so a text document says why.
-        if (editing && STRUCTURE.indexOf(m.call) >= 0) editing[m.call](m.where || undefined);
-        break;
-      case 'slide':
-        slideCall(String(m.call), Number(m.layout) || 0, Number(m.step) || 0);
-        break;
-      case 'sheet':
-        sheetCall(String(m.call), Number(m.step) || 0);
-        break;
-      case 'getColors':
-        // The colours the document states, for the palette.
-        post({
-          type: 'colors',
-          colors: editing && typeof editing.documentColors === 'function' ? editing.documentColors() : [],
-        });
-        break;
-      case 'getSheets':
-        if (editing) post({ type: 'sheets', names: editing.sheetNames() });
-        break;
-      case 'focusEntry':
-        focusEntry(String(m.path || ''));
-        break;
-      case 'setPage':
-        if (typeof odr.setPage === 'function') odr.setPage(Number(m.page) || 0);
-        break;
-      case 'getOperations':
-        post({ type: 'operations', id: m.id, payload: editing ? editing.getOperations() : null });
-        break;
-      case 'committed':
-        if (editing) editing.committed();
-        break;
-      case 'tool':
-        setTool(m.tool || null, m.color, m.width, m.recolor === true);
-        break;
-      case 'getAnnotations':
-        post({
-          type: 'annotations',
-          id: m.id,
-          payload: annotation ? annotation.getAnnotations() : null,
-        });
-        break;
-    }
-  });
-
-  post({
-    type: 'ready',
-    editable: editing ? editing.isEditable() === true : false,
-    sheet: !!odr.sheet,
-    // Not a txt or a csv, which state no style.
-    formats: supports('format'),
-    // A csv is one sheet and stays one.
-    sheetEdits: supports('insertSheet'),
-    annotatable: !!annotation,
-    // The layouts a new slide starts from.
-    slideLayouts: editing && typeof editing.slideLayouts === 'function' ? editing.slideLayouts() : [],
-    textBoxes: supports('insertTextBox'),
-    // The sheet or slide shown.
-    page: typeof odr.getPage === 'function' ? odr.getPage() : 0,
-    searchable: typeof odr.search === 'function',
-    readable: !!odr.readAloud,
-    // The canvas the renderer painted on the body, for the frame to wear on
-    // the overscroll; see the viewer.
-    background: getComputedStyle(document.body).backgroundColor,
-    zoom: typeof odr.getZoom === 'function' ? odr.getZoom() : 1,
-  });
+  // The canvas the renderer painted on the body, for the frame to wear on the
+  // overscroll; see the viewer.
+  post({ type: 'background', color: getComputedStyle(document.body).backgroundColor });
 })();
