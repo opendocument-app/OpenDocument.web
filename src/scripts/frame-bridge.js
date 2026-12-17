@@ -144,6 +144,63 @@
     }
   });
 
+  /*
+    The usual zoom, of the document and not of the browser's page: Ctrl or
+    Cmd with + - 0 go to the viewer, which steps as its buttons do, and with
+    Alt they step the text size instead. `code`, because Alt changes `key` on
+    a Mac. Ctrl with the wheel, which is also what a trackpad's pinch sends,
+    zooms here, around the pointer. Safari on a Mac pinches with gesture
+    events; on a touch screen they are the browser's own pinch, left as it is.
+    The page reports each zoom to the viewer itself.
+  */
+  if (typeof odr.adjustZoom === 'function') {
+    /** @type {Record<string, string>} */
+    var zoomKeys = {
+      Equal: 'in', NumpadAdd: 'in', BracketRight: 'in',
+      Minus: 'out', NumpadSubtract: 'out', Slash: 'out',
+      Digit0: 'fit', Numpad0: 'fit',
+    };
+    document.addEventListener('keydown', function (event) {
+      if (!(event.ctrlKey || event.metaKey) || event.defaultPrevented) return;
+      // AltGr is Ctrl with Alt on Windows, and types a character such as } or \
+      if (event.getModifierState('AltGraph')) return;
+      // `BracketRight` and `Slash` are where + and - sit on a German keyboard.
+      var what = zoomKeys[event.code];
+      if (!what) return;
+      if ((event.code === 'BracketRight' || event.code === 'Slash') && event.key !== '+' && event.key !== '-') return;
+      event.preventDefault();
+      post({ type: 'zoomKey', what: what, text: event.altKey });
+    });
+    window.addEventListener(
+      'wheel',
+      function (event) {
+        if (!event.ctrlKey) return;
+        event.preventDefault();
+        // A line of a mouse wheel is about 40 pixels of a trackpad. A notch,
+        // some 100 pixels, is about the step of the buttons; a pinch sends
+        // many small deltas.
+        var delta = event.deltaMode === 1 ? event.deltaY * 40 : event.deltaY;
+        odr.adjustZoom(Math.exp(-Math.max(-60, Math.min(60, delta)) / 250), event);
+      },
+      { passive: false },
+    );
+    var gestureScale = 1;
+    var touch = navigator.maxTouchPoints > 0;
+    document.addEventListener('gesturestart', function (event) {
+      if (touch) return;
+      event.preventDefault();
+      gestureScale = 1;
+    });
+    document.addEventListener('gesturechange', function (event) {
+      if (touch) return;
+      event.preventDefault();
+      var scale = /** @type {any} */ (event).scale;
+      if (!(scale > 0)) return;
+      odr.adjustZoom(scale / gestureScale, event);
+      gestureScale = scale;
+    });
+  }
+
   /* The row and column buttons of a text act on the table the caret is in, so
      the viewer is told when it goes into one and out. */
   var inTable = false;

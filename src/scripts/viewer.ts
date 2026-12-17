@@ -429,10 +429,9 @@ export function mountViewer({
   const presentBtn = need<HTMLButtonElement>('present');
   const presentStopBtn = need<HTMLButtonElement>('present-stop');
   const scaleOpenBtn = need<HTMLButtonElement>('scale-open');
-  const scaleStrip = need('scale');
+  const scalePopup = need('scale');
   const scaleStepBtns = all<HTMLButtonElement>('scale-step');
   const scaleLevel = need<HTMLButtonElement>('scale-level');
-  const scaleCloseBtn = need<HTMLButtonElement>('scale-close');
   const slidesGroup = need('slides');
   const slideOnly = all('slide-only');
   const slideBtns = all<HTMLButtonElement>('slide-call');
@@ -1244,9 +1243,15 @@ export function mountViewer({
     if (!on && document.fullscreenElement === frameHost) void document.exitFullscreen().catch(() => {});
   }
 
+  /* The text size is a popup under its button, at the button's right edge
+     and inside the window, as the palette is under its arrow. */
   function showScale(on: boolean) {
-    scaleStrip.hidden = !on;
+    scalePopup.hidden = !on;
     scaleOpenBtn.setAttribute('aria-expanded', String(on));
+    if (!on) return;
+    const at = scaleOpenBtn.getBoundingClientRect();
+    scalePopup.style.top = `${at.bottom + 4}px`;
+    scalePopup.style.left = `${Math.max(8, Math.min(at.right - scalePopup.offsetWidth, window.innerWidth - scalePopup.offsetWidth - 8))}px`;
   }
 
   function paintScale() {
@@ -1476,6 +1481,7 @@ export function mountViewer({
     marks = 0;
     savedMarks = 0;
     armedTool = null;
+    signToast.hidden = true;
     discardArmed = false;
     canFind = false;
     openGroup = null;
@@ -1620,6 +1626,7 @@ export function mountViewer({
         break;
       case 'press':
         closePalette();
+        if (!scalePopup.hidden) showScale(false);
         break;
       case 'table':
         inTable = m.inside === true;
@@ -1629,12 +1636,24 @@ export function mountViewer({
         if (!palette.hidden) closePalette();
         else if (!commentForm.hidden) showComment(false);
         else if (!findStrip.hidden) showFind(false);
-        else if (!scaleStrip.hidden) showScale(false);
+        else if (!scalePopup.hidden) showScale(false);
         else if (!readStrip.hidden) showRead(false);
         else if (modeOn) setMode(false);
         break;
       case 'find':
         if (canFind) showFind(true);
+        break;
+      case 'zoomKey':
+        // With Alt, the text size, where the document has one; the page
+        // zoom otherwise, as the browser's own keys would.
+        if (m.text === true && textScale !== null) {
+          const next = m.what === 'fit' ? 1 : scaleStep(textScale, m.what === 'in' ? 1 : -1);
+          if (next !== null) setScale(next);
+        } else if (m.what === 'fit') {
+          call('resetZoom');
+        } else {
+          nudgeZoom(m.what === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP);
+        }
         break;
       case 'entry':
         if (archive && typeof m.path === 'string' && m.path) {
@@ -1817,8 +1836,11 @@ export function mountViewer({
     zoomInBtn.disabled = zoom >= ZOOM_MAX;
   }
 
+  /* The label follows at once, so quick presses each take a step; the
+     page's `zoomChange` confirms it. */
   function nudgeZoom(factor: number) {
     const value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, currentZoom * factor));
+    paintZoom(value);
     call('setZoom', value);
   }
 
@@ -2557,8 +2579,21 @@ export function mountViewer({
     if (!document.fullscreenElement && presenting) present(false);
   });
 
-  scaleOpenBtn.addEventListener('click', () => showScale(scaleStrip.hidden === true));
-  scaleCloseBtn.addEventListener('click', () => showScale(false));
+  scaleOpenBtn.addEventListener('click', () => showScale(scalePopup.hidden === true));
+  // A press outside closes it, in the page here or in the document, which
+  // reports it as `press`; so do Escape and a scroll, as for the palette.
+  document.addEventListener('mousedown', (e) => {
+    const target = e.target as Node;
+    if (!scalePopup.hidden && !scalePopup.contains(target) && !scaleOpenBtn.contains(target)) showScale(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !scalePopup.hidden) {
+      showScale(false);
+      scaleOpenBtn.focus();
+    }
+  });
+  window.addEventListener('scroll', () => showScale(false), { capture: true, passive: true });
+  window.addEventListener('resize', () => showScale(false));
   for (const b of scaleStepBtns) {
     b.addEventListener('click', () => {
       const next = scaleStep(textScale ?? 1, Number(b.dataset.viewerScaleStep));
