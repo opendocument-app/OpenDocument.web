@@ -266,21 +266,23 @@ const marks = [
 </div>
 
 <!-- What the text size button opens. It changes what is shown here, never the
-     sizes in the file. -->
+     sizes in the file. Ten steps from 75% to 300%, as in the apps; the size
+     is kept in this browser for the next text document. -->
 <div
   data-viewer-scale
   hidden
   class="flex shrink-0 items-center gap-2 border-b border-outline-variant bg-surface-container px-4 py-1.5"
 >
   <p class="min-w-0 flex-1 truncate text-xs text-on-surface-variant">Text size for reading. The file keeps its own.</p>
-  <button data-viewer-scale-step="-1" type="button" title="Smaller" aria-label="Smaller" class={round}>&minus;</button>
+  <button data-viewer-scale-step="-1" type="button" title="Smaller text" aria-label="Smaller text" class={round}>&minus;</button>
   <button
     data-viewer-scale-level
     type="button"
-    title="The size the document states"
+    title="Reset to 100%"
+    aria-label="Reset to 100%"
     class="min-w-[3.25rem] rounded-full px-1 py-1 text-xs font-medium tabular-nums transition-colors hover:bg-surface"
   >100%</button>
-  <button data-viewer-scale-step="1" type="button" title="Larger" aria-label="Larger" class={round}>+</button>
+  <button data-viewer-scale-step="1" type="button" title="Larger text" aria-label="Larger text" class={round}>+</button>
   <button data-viewer-scale-close type="button" title="Close" aria-label="Close the text size" class={round}>
     <Icon name="close" class="h-4 w-4" />
   </button>
@@ -574,12 +576,13 @@ const marks = [
       ))
     }
     <!-- A signature drawn once and placed with a tap. It is ink on the page,
-         not a certificate. The arrow draws it again. -->
+         not a certificate. The arrow, a long press or a right click draws a
+         new one. -->
     <span class="flex items-center">
       <button data-viewer-tool="stamp" type="button" title="Place your signature" aria-label="Place your signature" aria-pressed="false" class={tool}>
         <Icon name="signature" class="h-4 w-4" />
       </button>
-      <button data-viewer-sign-open type="button" title="Draw your signature" aria-label="Draw your signature" aria-haspopup="dialog" class={chevron}>
+      <button data-viewer-sign-open type="button" title="Draw a new signature" aria-label="Draw a new signature" aria-haspopup="dialog" class={chevron}>
         <Icon name="chevron" class="h-3 w-3" />
       </button>
     </span>
@@ -643,12 +646,22 @@ const marks = [
     <input data-viewer-sign-keep type="checkbox" />
     Keep it in this browser for next time
   </label>
+  <p class="mt-2 text-xs text-on-surface-variant">Ink on the page, not a digital signature.</p>
   <div class="mt-4 flex justify-end gap-2 text-sm font-medium">
     <button data-viewer-sign-clear type="button" class="mr-auto rounded-full px-3 py-1.5 transition-colors hover:bg-surface-container">Clear</button>
     <button data-viewer-sign-cancel type="button" class="rounded-full px-3 py-1.5 transition-colors hover:bg-surface-container">Cancel</button>
-    <button data-viewer-sign-use disabled type="button" class="rounded-full bg-primary px-4 py-1.5 text-on-primary transition-opacity hover:opacity-90 disabled:opacity-40">Use</button>
+    <button data-viewer-sign-done disabled type="button" class="rounded-full bg-primary px-4 py-1.5 text-on-primary transition-opacity hover:opacity-90 disabled:opacity-40">Done</button>
   </div>
 </dialog>
+
+<!-- While the signature tool is armed. It lets go once the signature is
+     placed, and this goes with it. -->
+<p
+  data-viewer-sign-toast
+  hidden
+  role="status"
+  class="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-md bg-on-surface px-4 py-2.5 text-sm text-surface shadow-lg"
+>Tap where the signature goes.</p>
 
 <!-- The way out of a slide show where the browser has no full screen for a
      page, as on an iPhone, which has no Escape key either. -->
