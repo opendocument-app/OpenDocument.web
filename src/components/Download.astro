@@ -1,7 +1,9 @@
 ---
 import StoreBadge from './StoreBadge.astro';
 import Icon from './Icon.astro';
-import { primary, stores } from '../data/links';
+import { pageContext, rich } from '../i18n';
+
+const { t, links: primary } = pageContext(Astro.url);
 ---
 
 <section id="download" class="border-t border-outline-variant/60 py-20">
@@ -16,10 +18,9 @@ import { primary, stores } from '../data/links';
       </div>
 
       <div class="relative">
-        <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Get OpenDocument Reader</h2>
+        <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">{t('download.title')}</h2>
         <p class="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-on-surface-variant">
-          Free on Android and iOS, and on F-Droid or Obtainium for a build with no
-          proprietary dependencies at all. On a computer, it runs in your browser.
+          {t('download.intro')}
         </p>
 
         <div class="mt-9 flex flex-wrap items-center justify-center gap-6">
@@ -35,16 +36,15 @@ import { primary, stores } from '../data/links';
           class="mx-auto mt-10 flex max-w-lg flex-col items-center gap-4 rounded-2xl border border-outline-variant bg-surface p-5 sm:flex-row sm:text-left in-data-[platform=desktop]:border-primary"
         >
           <Icon name="monitor" class="h-5 w-5 shrink-0 text-primary" />
-          <p class="text-sm leading-relaxed text-on-surface-variant">
-            <span class="font-medium text-on-surface">On a computer</span>, open it in your
-            browser. Chrome and Edge can also install it as an app that opens your documents
-            from the desktop, also without a connection.
-          </p>
+          <p
+            class="text-sm leading-relaxed text-on-surface-variant"
+            set:html={rich(t('download.computer'), { strong: '<span class="font-medium text-on-surface">' })}
+          />
           <a
             href={primary.desktop}
             class="shrink-0 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
           >
-            Open the web app
+            {t('download.openWebApp')}
           </a>
         </div>
 
@@ -53,17 +53,18 @@ import { primary, stores } from '../data/links';
         >
           <Icon name="heart" class="h-5 w-5 shrink-0 text-primary" />
           <p class="text-sm leading-relaxed text-on-surface-variant">
-            Prefer it without ads? <span class="font-medium text-on-surface">Pro</span> has none,
-            paid once:{' '}
+            <Fragment
+              set:html={rich(t('download.pro'), { strong: '<span class="font-medium text-on-surface">' })}
+            />{' '}
             <a
-              href={stores.android.paid}
+              href={primary.androidPaid}
               target="_blank"
               rel="noopener"
               class="font-medium text-primary underline-offset-4 hover:underline">Google Play</a
             >
             ·
             <a
-              href={stores.ios.paid}
+              href={primary.iosPaid}
               target="_blank"
               rel="noopener"
               class="font-medium text-primary underline-offset-4 hover:underline">App Store</a

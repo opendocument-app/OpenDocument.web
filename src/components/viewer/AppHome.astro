@@ -11,6 +11,9 @@
   `data-web-recent` from the handles it keeps.
 */
 import Icon from '../Icon.astro';
+import { pageContext } from '../../i18n';
+
+const { t } = pageContext(Astro.url);
 
 /*
   The new documents, by type. Each type has the formats `odr.create` can make
@@ -25,7 +28,8 @@ import Icon from '../Icon.astro';
 const types = [
   {
     kind: 'text',
-    label: 'Text document',
+    say: 'textDocument',
+    label: t('web.textDocument'),
     formats: [
       { ext: 'odt', app: 'OpenDocument' },
       { ext: 'docx', app: 'Word' },
@@ -33,7 +37,8 @@ const types = [
   },
   {
     kind: 'sheet',
-    label: 'Spreadsheet',
+    say: 'spreadsheet',
+    label: t('web.spreadsheet'),
     formats: [
       { ext: 'ods', app: 'OpenDocument' },
       { ext: 'xlsx', app: 'Excel' },
@@ -41,7 +46,8 @@ const types = [
   },
   {
     kind: 'slide',
-    label: 'Presentation',
+    say: 'presentation',
+    label: t('web.presentation'),
     formats: [
       { ext: 'odp', app: 'OpenDocument' },
       { ext: 'pptx', app: 'PowerPoint' },
@@ -49,10 +55,19 @@ const types = [
   },
   {
     kind: 'draw',
-    label: 'Drawing',
+    say: 'drawing',
+    label: t('web.drawing'),
     formats: [{ ext: 'odg', app: 'OpenDocument' }],
   },
 ] as const;
+
+/* The key of each type's tooltip. */
+const newKey = {
+  textDocument: 'newTextDocument',
+  spreadsheet: 'newSpreadsheet',
+  presentation: 'newPresentation',
+  drawing: 'newDrawing',
+} as const;
 
 /* A drawing has no colour of its own in the brand, and the samples draw the
    odg in the text colour. Here it sits beside the text tile, so it is grey. */
@@ -95,20 +110,20 @@ const ink = {
           </span>
         </div>
         <div class="min-w-0">
-          <h1 data-viewer-status class="text-2xl font-semibold tracking-tight">Start</h1>
+          <h1 data-viewer-status class="text-2xl font-semibold tracking-tight">{t('web.start')}</h1>
           <p data-viewer-hint class="mt-1 text-sm text-on-surface-variant"></p>
         </div>
       </div>
 
       <form data-viewer-password hidden class="mt-6 flex w-full max-w-sm flex-col gap-3">
-        <label class="sr-only" for="viewer-password">Password</label>
+        <label class="sr-only" for="viewer-password">{t('viewer.password')}</label>
         <input
           data-viewer-password-input
           id="viewer-password"
           type="password"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Password"
+          placeholder={t('viewer.password')}
           class="w-full rounded-full border border-outline-variant bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
         />
         <div class="flex items-center gap-3">
@@ -116,34 +131,35 @@ const ink = {
             type="submit"
             class="rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
           >
-            Open
+            {t('viewer.open')}
           </button>
           <button
             data-viewer-password-cancel
             type="button"
             class="rounded-full border border-outline-variant px-5 py-2.5 text-sm font-medium transition-colors hover:bg-surface-container"
           >
-            Cancel
+            {t('viewer.cancel')}
           </button>
         </div>
       </form>
 
       <div data-viewer-actions class="mt-10 flex flex-col gap-10">
         <section aria-labelledby="home-new">
-          <h2 id="home-new" class="mb-4 text-sm font-medium text-on-surface-variant">New</h2>
+          <h2 id="home-new" class="mb-4 text-sm font-medium text-on-surface-variant">{t('web.new')}</h2>
           <div class="grid max-w-2xl grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
             {
-              types.map((t) => (
+              types.map((ty) => (
                 <div class="flex flex-col gap-2.5">
                   <button
-                    data-viewer-blank={t.formats[0].ext}
+                    data-viewer-blank={ty.formats[0].ext}
                     type="button"
-                    title={`A new ${t.label.toLowerCase()} (${t.formats[0].ext.toUpperCase()})`}
+                    title={t(`web.${newKey[ty.say]}`, { ext: ty.formats[0].ext.toUpperCase() })}
+                    data-t={JSON.stringify({ title: [`web.${newKey[ty.say]}`, { ext: ty.formats[0].ext.toUpperCase() }] })}
                     class="group rounded-xl text-left outline-offset-4"
                   >
                     <span class="relative block aspect-[4/5] w-full overflow-hidden rounded-xl border border-outline-variant bg-surface shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-primary group-hover:shadow-md motion-reduce:group-hover:translate-y-0">
-                      <span class:list={['block h-1.5 w-full', band[t.kind]]} />
-                      {t.kind === 'text' && (
+                      <span class:list={['block h-1.5 w-full', band[ty.kind]]} />
+                      {ty.kind === 'text' && (
                         <span class="flex flex-col gap-2 p-[14%]">
                           <span class="h-2 w-1/2 rounded bg-surface-variant" />
                           <span class="mt-1 h-1.5 w-full rounded bg-surface-variant/70" />
@@ -151,7 +167,7 @@ const ink = {
                           <span class="h-1.5 w-4/5 rounded bg-surface-variant/70" />
                         </span>
                       )}
-                      {t.kind === 'sheet' && (
+                      {ty.kind === 'sheet' && (
                         <span class="grid grid-cols-3 gap-px p-[14%]">
                           {Array.from({ length: 12 }).map((_, i) => (
                             <span
@@ -163,7 +179,7 @@ const ink = {
                           ))}
                         </span>
                       )}
-                      {t.kind === 'slide' && (
+                      {ty.kind === 'slide' && (
                         <span class="flex flex-col gap-2 p-[14%]">
                           <span class="flex aspect-video w-full flex-col items-center justify-center gap-1.5 rounded-[3px] border border-outline-variant">
                             <span class="h-1.5 w-1/2 rounded bg-brand-slide/40" />
@@ -172,7 +188,7 @@ const ink = {
                           <span class="aspect-video w-full rounded-[3px] border border-outline-variant/60" />
                         </span>
                       )}
-                      {t.kind === 'draw' && (
+                      {ty.kind === 'draw' && (
                         <span class="flex flex-col items-center gap-2 p-[14%]">
                           <svg viewBox="0 0 40 32" class="mt-2 w-4/5 text-surface-variant" aria-hidden="true">
                             <circle cx="12" cy="12" r="8" fill="currentColor" />
@@ -187,16 +203,17 @@ const ink = {
                     </span>
                   </button>
                   <div class="px-0.5">
-                    <p class="text-sm font-medium">{t.label}</p>
+                    <p class="text-sm font-medium">{ty.label}</p>
                     <div class="mt-1.5 flex flex-wrap gap-1.5">
-                      {t.formats.map((f) => (
+                      {ty.formats.map((f) => (
                         <button
                           data-viewer-blank={f.ext}
                           type="button"
-                          title={`A new ${t.label.toLowerCase()} for ${f.app} (${f.ext.toUpperCase()})`}
+                          title={t(`web.${newKey[ty.say]}For`, { app: f.app, ext: f.ext.toUpperCase() })}
+                          data-t={JSON.stringify({ title: [`web.${newKey[ty.say]}For`, { app: f.app, ext: f.ext.toUpperCase() }] })}
                           class:list={[
                             'rounded-full border border-outline-variant px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide transition-colors hover:border-current hover:bg-surface-container',
-                            ink[t.kind],
+                            ink[ty.kind],
                           ]}
                         >
                           {f.ext}
@@ -211,7 +228,7 @@ const ink = {
         </section>
 
         <section aria-labelledby="home-open">
-          <h2 id="home-open" class="mb-4 text-sm font-medium text-on-surface-variant">Open</h2>
+          <h2 id="home-open" class="mb-4 text-sm font-medium text-on-surface-variant">{t('web.open')}</h2>
           <div
             class="flex flex-col items-start gap-4 rounded-2xl border border-outline-variant bg-surface-container/50 p-5 sm:flex-row sm:items-center"
           >
@@ -221,10 +238,10 @@ const ink = {
               class="flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
             >
               <Icon name="folder" class="h-4 w-4" />
-              Open a file…
+              {t('web.openFile')}
             </button>
             <p data-web-open-hint class="text-sm leading-relaxed text-on-surface-variant">
-              ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF and more. The file stays on this device.
+              {t('web.openHint')}
             </p>
           </div>
         </section>
@@ -232,7 +249,7 @@ const ink = {
         <!-- Filled by `web-app.ts`. Shown only where the browser can keep a
              handle to a file, which is Chromium. -->
         <section data-web-recent hidden aria-labelledby="home-recent">
-          <h2 id="home-recent" class="mb-4 text-sm font-medium text-on-surface-variant">Recent</h2>
+          <h2 id="home-recent" class="mb-4 text-sm font-medium text-on-surface-variant">{t('web.recent')}</h2>
           <p data-web-recent-note hidden class="mb-3 text-sm text-on-surface-variant"></p>
           <ul
             data-web-recent-list

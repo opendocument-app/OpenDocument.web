@@ -4,6 +4,10 @@
   capability rather than a wall of extensions. The three ODF entries carry the
   launcher icon's colours.
 */
+import { pageContext } from '../i18n';
+
+const { t } = pageContext(Astro.url);
+
 const odf = [
   { ext: 'ODT', app: 'Writer', tone: 'text' },
   { ext: 'ODS', app: 'Calc', tone: 'sheet' },
@@ -19,12 +23,12 @@ const groups = [
   {
     title: 'Apple iWork',
     items: ['PAGES', 'NUMBERS', 'KEY'],
-    note: 'Text, tables and slide contents so far — not yet the styling around them.',
+    note: t('formats.iworkNote'),
   },
-  { title: 'PDF and plain formats', items: ['PDF', 'RTF', 'TXT', 'MD', 'CSV'] },
-  { title: 'Images', items: ['JPG', 'PNG', 'GIF', 'WEBP', 'TIFF', 'BMP', 'SVG'] },
-  { title: 'Media', items: ['MP4', 'WEBM', 'MP3', 'OGG'] },
-  { title: 'And the awkward ones', items: ['ZIP', 'RAR', 'TAR', 'GZIP', 'XML', 'SVM'] },
+  { title: t('formats.plain'), items: ['PDF', 'RTF', 'TXT', 'MD', 'CSV'] },
+  { title: t('formats.images'), items: ['JPG', 'PNG', 'GIF', 'WEBP', 'TIFF', 'BMP', 'SVG'] },
+  { title: t('formats.media'), items: ['MP4', 'WEBM', 'MP3', 'OGG'] },
+  { title: t('formats.awkward'), items: ['ZIP', 'RAR', 'TAR', 'GZIP', 'XML', 'SVM'] },
 ] as const;
 
 const tones = {
@@ -38,12 +42,10 @@ const tones = {
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <div class="max-w-2xl">
       <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-        Built for ODF. Fluent in the rest.
+        {t('formats.title')}
       </h2>
       <p class="mt-4 text-lg leading-relaxed text-on-surface-variant">
-        The Open Document Format is what LibreOffice and OpenOffice write, and
-        it is what this reader was built around. Everything else it learned
-        because you get sent those too.
+        {t('formats.intro')}
       </p>
     </div>
 
@@ -79,11 +81,7 @@ const tones = {
     </div>
 
     <p class="mt-10 max-w-2xl text-sm leading-relaxed text-on-surface-variant">
-      ODF is also the format behind NeoOffice, StarOffice, Collabora, OnlyOffice,
-      IBM Lotus Symphony, WPS Office, AndrOpen Office and a long tail of others —
-      if a suite exports ODT, ODS or ODP, this opens it. It also opens the
-      single-file flavours a suite offers as "flat XML", FODT, FODS, FODP and
-      FODG, and the templates: OTT, OTS, OTP and OTG.
+      {t('formats.outro')}
     </p>
   </div>
 </section>

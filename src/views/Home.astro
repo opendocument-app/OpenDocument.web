@@ -1,0 +1,30 @@
+---
+/* The homepage, in the language of its path: `/` and `/<lang>`. */
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import Hero from '../components/Hero.astro';
+import Demo from '../components/Demo.astro';
+import Features from '../components/Features.astro';
+import Formats from '../components/Formats.astro';
+import Openness from '../components/Openness.astro';
+import Developers from '../components/Developers.astro';
+import Download from '../components/Download.astro';
+import Footer from '../components/Footer.astro';
+import { pageContext } from '../i18n';
+
+const { t } = pageContext(Astro.url);
+---
+
+<Base title={t('meta.homeTitle')} description={t('meta.homeDescription')} page="home" viewer>
+  <Nav />
+  <main id="main">
+    <Hero />
+    <Demo />
+    <Features />
+    <Formats />
+    <Openness />
+    <Developers />
+    <Download />
+  </main>
+  <Footer page="home" />
+</Base>

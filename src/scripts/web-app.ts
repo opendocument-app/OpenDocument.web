@@ -5,6 +5,7 @@
   and the notice of a new version.
 */
 import type { Viewer } from './viewer';
+import { lang as pageLang, t } from './strings';
 
 /** True when the page runs as the installed app, not in a browser tab. */
 function standalone() {
@@ -135,15 +136,16 @@ function toneOf(name: string) {
 }
 
 function ago(time: number) {
-  const words = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  const lang = pageLang();
+  const words = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
   const minutes = Math.round((time - Date.now()) / 60000);
-  if (minutes > -1) return 'just now';
+  if (minutes > -1) return t('web.justNow');
   if (minutes > -60) return words.format(minutes, 'minute');
   const hours = Math.round(minutes / 60);
   if (hours > -24) return words.format(hours, 'hour');
   const days = Math.round(hours / 24);
   if (days > -30) return words.format(days, 'day');
-  return `on ${new Date(time).toLocaleDateString()}`;
+  return t('web.onDate', { date: new Date(time).toLocaleDateString(lang) });
 }
 
 function startRecent() {
@@ -175,7 +177,7 @@ function startRecent() {
     const open = document.createElement('button');
     open.type = 'button';
     open.className = 'flex min-w-0 flex-1 items-center gap-4 px-4 py-3 text-left';
-    open.title = `Open ${entry.name}`;
+    open.title = t('web.openName', { name: entry.name });
     const badge = document.createElement('span');
     badge.className = `flex h-10 w-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 text-[9px] font-bold uppercase tracking-wide ${toneOf(entry.name)}`;
     badge.textContent = ext.slice(0, 4);
@@ -186,7 +188,7 @@ function startRecent() {
     nameEl.textContent = entry.name;
     const whenEl = document.createElement('span');
     whenEl.className = 'block text-xs text-on-surface-variant';
-    whenEl.textContent = `Opened ${ago(entry.opened)}`;
+    whenEl.textContent = t('web.opened', { when: ago(entry.opened) });
     text.append(nameEl, whenEl);
     open.append(badge, text);
     open.addEventListener('click', () => void reopen(entry));
@@ -195,8 +197,8 @@ function startRecent() {
     remove.type = 'button';
     remove.className =
       'mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-on-surface-variant opacity-0 transition hover:bg-surface group-hover:opacity-100 focus-visible:opacity-100';
-    remove.title = 'Remove from the list';
-    remove.setAttribute('aria-label', `Remove ${entry.name} from the list`);
+    remove.title = t('web.removeFromList');
+    remove.setAttribute('aria-label', t('web.removeNameFromList', { name: entry.name }));
     remove.innerHTML =
       '<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
     remove.addEventListener('click', () => void forget(entry.handle));
@@ -223,10 +225,10 @@ function startRecent() {
       await viewer?.openFile(file, entry.handle);
     } catch (e: any) {
       if (e?.name === 'NotFoundError') {
-        say(`${entry.name} is no longer where it was, so it is off the list now.`);
+        say(t('web.goneFromList', { name: entry.name }));
         await forget(entry.handle);
       } else {
-        say(`${entry.name} could not be opened. ${e?.message ?? ''}`.trim());
+        say(t('web.couldNotOpen', { name: entry.name, detail: e?.message ?? '' }).trim());
       }
     }
   }
@@ -272,7 +274,7 @@ function keepHomeOutside() {
   if (!home || !standalone()) return;
   home.target = '_blank';
   home.rel = 'noopener';
-  home.title = 'Open opendocument.app in your browser';
+  home.title = t('web.openSiteInBrowser');
 }
 
 /*

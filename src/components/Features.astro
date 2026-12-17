@@ -1,5 +1,8 @@
 ---
 import Icon from './Icon.astro';
+import { pageContext, rich } from '../i18n';
+
+const { t } = pageContext(Astro.url);
 
 /*
   The three edits get a card each, with a small picture of the edit in the
@@ -10,22 +13,22 @@ const edits = [
   {
     art: 'text',
     icon: 'pencil',
-    title: 'Edit text documents',
-    body: 'Fix a typo, add a paragraph, set bold, colours, sizes and alignment. Every change can be undone.',
+    title: t('features.editTextTitle'),
+    body: t('features.editTextBody'),
     tone: 'from-brand-text/15 border-brand-text/30 [--tone:var(--brand-text)]',
   },
   {
     art: 'sheet',
     icon: 'rowBelow',
-    title: 'Work in spreadsheets',
-    body: 'Change cells, type formulas that recompute as you go, and insert or delete rows and columns.',
+    title: t('features.sheetsTitle'),
+    body: t('features.sheetsBody'),
     tone: 'from-brand-sheet/15 border-brand-sheet/30 [--tone:var(--brand-sheet)]',
   },
   {
     art: 'pdf',
     icon: 'highlighter',
-    title: 'Mark up PDFs',
-    body: 'Highlight, underline, strike out or draw on a PDF, and the marks are saved into the file.',
+    title: t('features.pdfTitle'),
+    body: t('features.pdfBody'),
     tone: 'from-brand-slide/15 border-brand-slide/30 [--tone:var(--brand-slide)]',
   },
 ] as const;
@@ -33,48 +36,48 @@ const edits = [
 const features = [
   {
     icon: 'save',
-    title: 'Saved in its own format',
-    body: 'An edited ODT stays an ODT and a DOCX a DOCX, written by the same engine that read it.',
+    title: t('features.ownFormatTitle'),
+    body: t('features.ownFormatBody'),
   },
   {
     icon: 'search',
-    title: 'Search and highlight',
-    body: 'Find a keyword anywhere in the document, however long, and see every hit marked in place.',
+    title: t('features.searchTitle'),
+    body: t('features.searchBody'),
   },
   {
     icon: 'lock',
-    title: 'Password-protected files',
-    body: 'ODF, Word, Excel, PowerPoint and iWork files open with their password, which never leaves the device.',
+    title: t('features.passwordTitle'),
+    body: t('features.passwordBody'),
   },
   {
     icon: 'speaker',
-    title: 'Read out loud',
-    body: 'Text-to-speech reads a document back to you, hands free, word by word.',
+    title: t('features.readAloudTitle'),
+    body: t('features.readAloudBody'),
   },
   {
     icon: 'textBox',
-    title: 'Pages, as they print',
-    body: 'Text documents show as pages, with their headers, footers and numbered headings.',
+    title: t('features.pagesTitle'),
+    body: t('features.pagesBody'),
   },
   {
     icon: 'wifiOff',
-    title: 'Works offline',
-    body: 'Everything is decoded on your device, so a tunnel or a plane changes nothing.',
+    title: t('features.offlineTitle'),
+    body: t('features.offlineBody'),
   },
   {
     icon: 'expand',
-    title: 'Distraction-free reading',
-    body: 'Full-screen mode for reading notes on the bus, with the interface out of the way.',
+    title: t('features.fullScreenTitle'),
+    body: t('features.fullScreenBody'),
   },
   {
     icon: 'copy',
-    title: 'Select and copy text',
-    body: 'Pull a paragraph out of a document and paste it wherever you need it.',
+    title: t('features.copyTitle'),
+    body: t('features.copyBody'),
   },
   {
     icon: 'printer',
-    title: 'Print',
-    body: 'Send a document straight to any printer your device can reach.',
+    title: t('features.printTitle'),
+    body: t('features.printBody'),
   },
 ] as const;
 ---
@@ -83,12 +86,10 @@ const features = [
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <div class="max-w-2xl">
       <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-        A reader, and an editor when you need one
+        {t('features.title')}
       </h2>
       <p class="mt-4 text-lg leading-relaxed text-on-surface-variant">
-        Complex formatting, embedded images, tables and charts survive the trip to
-        a small screen — and when something needs changing before you send it, you
-        change it right there.
+        {t('features.intro')}
       </p>
     </div>
 
@@ -115,12 +116,14 @@ const features = [
                       <Icon name="alignCenter" class="h-5 w-5 p-0.5" />
                       <Icon name="undo" class="ml-auto h-5 w-5 p-0.5" />
                     </div>
-                    <p class="font-semibold text-on-surface">Project update</p>
-                    <p class="mt-1">
-                      The review moves to{' '}
-                      <strong class="font-semibold text-on-surface">Thursday</strong><span class="ml-px inline-block h-3 w-0.5 translate-y-0.5 bg-primary" />,
-                      and the draft goes out with the minutes.
-                    </p>
+                    <p class="font-semibold text-on-surface">{t('features.artTextHeading')}</p>
+                    <p
+                      class="mt-1"
+                      set:html={rich(t('features.artTextBody'), {
+                        strong: '<strong class="font-semibold text-on-surface">',
+                        caret: '<span class="ml-px inline-block h-3 w-0.5 translate-y-0.5 bg-primary">',
+                      })}
+                    />
                     <div class="mt-3 space-y-2">
                       <div class="h-1.5 w-full rounded bg-surface-variant" />
                       <div class="h-1.5 w-4/5 rounded bg-surface-variant" />
@@ -136,10 +139,10 @@ const features = [
                     <table class="w-full border-collapse">
                       <tbody>
                         {[
-                          ['Rent', '540.00'],
-                          ['Power', '120.00'],
-                          ['Internet', '230.00'],
-                          ['Total', '890.00'],
+                          [t('features.artRent'), '540.00'],
+                          [t('features.artPower'), '120.00'],
+                          [t('features.artInternet'), '230.00'],
+                          [t('features.artTotal'), '890.00'],
                         ].map(([k, v], i) => (
                           <tr>
                             <td class:list={['border border-outline-variant px-1.5 py-0.5', i === 3 && 'font-semibold']}>{k}</td>
@@ -159,17 +162,17 @@ const features = [
                 )}
                 {e.art === 'pdf' && (
                   <div class="space-y-1.5 font-serif text-[11px] leading-snug text-on-surface-variant">
-                    <p>
-                      Payment is due{' '}
-                      <span class="rounded-sm bg-brand-slide/40 px-0.5 text-on-surface">within 30 days</span> of
-                      the invoice date.
-                    </p>
-                    <p>
-                      Late payments carry{' '}
-                      <span class="underline decoration-brand-text decoration-2 underline-offset-2">interest</span> at
-                      the{' '}
-                      <span class="line-through decoration-red-500 decoration-2">statutory</span> agreed rate.
-                    </p>
+                    <p
+                      set:html={rich(t('features.artPdfLine1'), {
+                        mark: '<span class="rounded-sm bg-brand-slide/40 px-0.5 text-on-surface">',
+                      })}
+                    />
+                    <p
+                      set:html={rich(t('features.artPdfLine2'), {
+                        u: '<span class="underline decoration-brand-text decoration-2 underline-offset-2">',
+                        s: '<span class="line-through decoration-red-500 decoration-2">',
+                      })}
+                    />
                     <svg viewBox="0 0 120 24" class="h-6 w-28 text-brand-sheet" fill="none">
                       <path
                         d="M2 16c10-12 18-12 22 0s14 6 20-4 14-6 18 4 12 8 20-2 14-10 20 0"
@@ -223,10 +226,9 @@ const features = [
         <Icon name="bolt" class="h-6 w-6" />
       </div>
       <div>
-        <h3 class="font-semibold">Opens from wherever your documents already are</h3>
+        <h3 class="font-semibold">{t('features.opensFromTitle')}</h3>
         <p class="mt-1.5 text-sm leading-relaxed text-on-surface-variant">
-          Tap an attachment in Gmail, Drive, iCloud, OneDrive, Nextcloud, Dropbox or
-          Box and it opens here. Or pick one straight off your device.
+          {t('features.opensFromBody')}
         </p>
       </div>
     </div>

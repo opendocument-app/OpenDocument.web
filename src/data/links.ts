@@ -36,29 +36,58 @@ export const stores = {
     'https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22at.tomtasche.reader.foss%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fopendocument-app%2FOpenDocument.droid%22%2C%22author%22%3A%22opendocument-app%22%2C%22name%22%3A%22OpenDocument%20Reader%22%7D',
 } as const;
 
-/** What the download buttons point at. Both platforms show the free edition. */
-export const primary = {
-  android: stores.android.free,
-  ios: stores.ios.free,
-  fdroid: stores.fdroid,
-  obtainium: stores.obtainium,
-  /* A computer gets the web app, until there is a desktop app. When it ships,
-     point this at its download, and change the words in `getApp` below. */
-  desktop: '/web',
-} as const;
+/*
+  The store links of a page, tagged with where the visit came from, so the
+  stores can count installs per page and language. Google Play reads the
+  `referrer` (UTM, url-encoded) and shows its page in `hl`. The App Store
+  counts `ct` under the provider token `pt` in App Store Connect, Analytics,
+  Campaigns. It has no reliable language parameter: `l=` is dropped or
+  rewritten by its redirect, so the App Store shows its page in the language
+  of the visitor's storefront.
+*/
+export function tagged(url: string, campaign: string, store: string) {
+  if (url.startsWith('https://play.google.com/')) {
+    const referrer = `utm_source=opendocument.app&utm_medium=website&utm_campaign=${campaign}`;
+    return `${url}&hl=${store}&referrer=${encodeURIComponent(referrer)}`;
+  }
+  if (url.startsWith('https://apps.apple.com/')) {
+    return `${url}?pt=119707915&ct=${encodeURIComponent(campaign)}`;
+  }
+  return url;
+}
+
+/**
+ * What the download buttons point at. Both platforms show the free edition.
+ * `campaign` is `<page>-<language>`, `store` the language for Google Play.
+ */
+export function primaryFor(campaign: string, store: string) {
+  return {
+    android: tagged(stores.android.free, campaign, store),
+    ios: tagged(stores.ios.free, campaign, store),
+    androidPaid: tagged(stores.android.paid, campaign, store),
+    iosPaid: tagged(stores.ios.paid, campaign, store),
+    fdroid: stores.fdroid,
+    obtainium: stores.obtainium,
+    /* A computer gets the web app, until there is a desktop app. When it ships,
+       point this at its download, and change the words of `nav.openWebApp`. */
+    desktop: '/web',
+  } as const;
+}
 
 /*
   The one "get the app" button, per platform. `Base.astro` puts the platform
   of the visitor on <html> as `data-platform`, and the button for that
   platform shows. `fallback` is for a visitor without JavaScript, and for a
-  phone that is neither Android nor iOS.
+  phone that is neither Android nor iOS. `label` is a key of the strings.
 */
-export const getApp = [
-  { platform: 'android', href: primary.android, label: 'Get the app', external: true },
-  { platform: 'ios', href: primary.ios, label: 'Get the app', external: true },
-  { platform: 'desktop', href: primary.desktop, label: 'Open the web app', external: false },
-  { platform: 'fallback', href: '/#download', label: 'Get the app', external: false },
-] as const;
+export function getAppFor(links: ReturnType<typeof primaryFor>, download: string) {
+  return [
+    { platform: 'android', href: links.android, label: 'nav.getApp', external: true },
+    { platform: 'ios', href: links.ios, label: 'nav.getApp', external: true },
+    { platform: 'desktop', href: links.desktop, label: 'nav.openWebApp', external: false },
+    { platform: 'fallback', href: download, label: 'nav.getApp', external: false },
+  ] as const;
+}
 
 export const packages = {
   npm: 'https://www.npmjs.com/package/@opendocument/odr-core',

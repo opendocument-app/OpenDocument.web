@@ -1,9 +1,13 @@
 ---
 import Logo from './Logo.astro';
 import Icon from './Icon.astro';
-import { getApp, repos } from '../data/links';
+import { getAppFor, repos } from '../data/links';
+import { pageContext } from '../i18n';
 
-/* Only the button for the platform of the visitor shows; see `getApp`. The
+const { t, links, anchor } = pageContext(Astro.url);
+const getApp = getAppFor(links, anchor('download'));
+
+/* Only the button for the platform of the visitor shows; see `getAppFor`. The
    class names are written out in full, because Tailwind finds them in the
    source. */
 const show = {
@@ -14,11 +18,11 @@ const show = {
 } as const;
 
 const sections = [
-  { href: '/#try', label: 'Try it' },
-  { href: '/#features', label: 'Features' },
-  { href: '/#formats', label: 'Formats' },
-  { href: '/#privacy', label: 'Privacy' },
-  { href: '/#developers', label: 'Developers' },
+  { href: anchor('try'), label: t('nav.tryIt') },
+  { href: anchor('features'), label: t('nav.features') },
+  { href: anchor('formats'), label: t('nav.formats') },
+  { href: anchor('privacy'), label: t('nav.privacy') },
+  { href: anchor('developers'), label: t('nav.developers') },
 ];
 ---
 
@@ -27,9 +31,9 @@ const sections = [
 >
   <nav
     class="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6"
-    aria-label="Main"
+    aria-label={t('nav.label')}
   >
-    <a href="/#top" class="flex shrink-0 items-center gap-2.5 font-semibold tracking-tight">
+    <a href={anchor('top')} class="flex shrink-0 items-center gap-2.5 font-semibold tracking-tight">
       <Logo class="h-8 w-8" title="OpenDocument Reader" />
       <span class="hidden sm:inline">OpenDocument&nbsp;Reader</span>
       <span class="sm:hidden">ODR</span>
@@ -55,7 +59,7 @@ const sections = [
       target="_blank"
       rel="noopener"
       class="ml-auto shrink-0 rounded-lg p-2 text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface lg:ml-1"
-      aria-label="OpenDocument Reader on GitHub"
+      aria-label={t('nav.github')}
     >
       <Icon name="github" class="h-5 w-5" />
     </a>
@@ -71,7 +75,7 @@ const sections = [
             show[b.platform],
           ]}
         >
-          {b.label}
+          {t(b.label)}
         </a>
       ))
     }

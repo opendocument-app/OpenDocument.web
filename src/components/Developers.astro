@@ -1,6 +1,11 @@
 ---
 import Icon from './Icon.astro';
 import { funding, packages, repos } from '../data/links';
+import { pageContext, rich } from '../i18n';
+
+const { t } = pageContext(Astro.url);
+const link = 'font-medium text-primary underline-offset-4 hover:underline';
+const code = 'rounded bg-surface px-1.5 py-0.5 font-mono text-xs';
 
 const distributions = [
   {
@@ -9,7 +14,7 @@ const distributions = [
     registry: 'npm',
     href: packages.npm,
     install: 'npm i @opendocument/odr-core',
-    body: 'The engine as WebAssembly. Render documents to HTML in a browser or in Node, with no server — it is what the demo above runs on.',
+    body: t('developers.npmBody'),
     accent: 'text-[#cb3837]',
   },
   {
@@ -18,7 +23,7 @@ const distributions = [
     registry: 'PyPI',
     href: packages.pypi,
     install: 'pip install pyodr',
-    body: 'Python bindings to the same C++ library, for batch conversion, indexing pipelines and anything that needs documents as text.',
+    body: t('developers.pypiBody'),
     accent: 'text-[#3776ab]',
   },
   {
@@ -27,7 +32,7 @@ const distributions = [
     registry: 'GitHub',
     href: repos.org,
     install: 'git clone OpenDocument.core',
-    body: 'The C++ engine, the Android and iOS apps, the rendering test corpus and the packaging recipes. Issues and pull requests welcome.',
+    body: t('developers.githubBody'),
     accent: '',
   },
 ] as const;
@@ -36,16 +41,13 @@ const distributions = [
 <section id="developers" class="border-t border-outline-variant/60 py-20">
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <div class="max-w-2xl">
-      <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Use the engine yourself</h2>
-      <p class="mt-4 text-lg leading-relaxed text-on-surface-variant">
-        The part that reads the documents is a C++ library called{' '}
-        <a
-          href={repos.core}
-          target="_blank"
-          rel="noopener"
-          class="font-medium text-primary underline-offset-4 hover:underline">OpenDocument.core</a
-        >. It is published for the web and for Python, under the MPL-2.0.
-      </p>
+      <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">{t('developers.title')}</h2>
+      <p
+        class="mt-4 text-lg leading-relaxed text-on-surface-variant"
+        set:html={rich(t('developers.intro'), {
+          a: `<a href="${repos.core}" target="_blank" rel="noopener" class="${link}">`,
+        })}
+      />
     </div>
 
     <div class="mt-12 grid gap-6 lg:grid-cols-3">
@@ -85,29 +87,22 @@ const distributions = [
       class="mt-8 flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface-container/50 p-6 sm:flex-row sm:items-center"
     >
       <Icon name="code" class="h-6 w-6 shrink-0 text-primary" />
-      <p class="text-sm leading-relaxed text-on-surface-variant">
-        Both apps compile no native code of their own — Android pulls an{' '}
-        <code class="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">odr-core-android</code> AAR
-        from Maven Central and iOS a{' '}
-        <code class="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">OdrCoreObjC</code> Swift package,
-        so every platform reads documents through exactly the same code.
-      </p>
+      <p
+        class="text-sm leading-relaxed text-on-surface-variant"
+        set:html={rich(t('developers.native'), { code: `<code class="${code}">` })}
+      />
     </div>
 
     <div
       class="mt-4 flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface-container/50 p-6 sm:flex-row sm:items-center"
     >
       <Icon name="heart" class="h-6 w-6 shrink-0 text-primary" />
-      <p class="text-sm leading-relaxed text-on-surface-variant">
-        The engine is maintained in the open and paid for by the apps. If it
-        saves you work, you can{' '}
-        <a
-          href={funding.sponsors}
-          target="_blank"
-          rel="noopener"
-          class="font-medium text-primary underline-offset-4 hover:underline">sponsor it on GitHub</a
-        >.
-      </p>
+      <p
+        class="text-sm leading-relaxed text-on-surface-variant"
+        set:html={rich(t('developers.sponsor'), {
+          a: `<a href="${funding.sponsors}" target="_blank" rel="noopener" class="${link}">`,
+        })}
+      />
     </div>
   </div>
 </section>

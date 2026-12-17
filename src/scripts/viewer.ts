@@ -18,6 +18,7 @@
 */
 import bridgeSource from './frame-bridge.js?raw';
 import { createReader } from './read-aloud';
+import { num, t } from './strings';
 
 /*
   The renderer is ~2.2 MB gzipped, so it is never part of the page load: the
@@ -60,8 +61,9 @@ const DROP_ACTIVE = ['border-primary', 'bg-primary-container/30'];
 /* Touch devices have no drag and drop, so "drop a document here" describes an
    action the visitor cannot perform. */
 const CAN_DROP = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-const IDLE_TITLE = CAN_DROP ? 'Drop a document here' : 'Open a document';
-const IDLE_HINT = 'ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF and more — it stays on your device';
+/* Words are looked up when a viewer mounts, not when this module loads:
+   `/web` loads the strings of its language in between. */
+const idleTitleOf = () => (CAN_DROP ? t('viewer.dropHere') : t('viewer.openDocument'));
 
 /* The width of a line the Draw tool makes. The colour of each tool is on its
    own colour input, in `#rrggbb`; the annotator takes it as 0..1 rgb. */
@@ -109,7 +111,7 @@ const PICTURE_SIDE = 12;
   The apps' forty colours: eight hues, each from very light to very dark, laid
   out a hue to a column. Named as the apps read them out.
 */
-const PALETTE = (() => {
+const palette40 = () => {
   const hues: [string, string[]][] = [
     ['gray', ['#ffffff', '#bdbdbd', '#757575', '#424242', '#000000']],
     ['red', ['#ffcdd2', '#ef9a9a', '#e53935', '#c62828', '#7f0000']],
@@ -120,37 +122,38 @@ const PALETTE = (() => {
     ['purple', ['#e1bee7', '#ce93d8', '#8e24aa', '#6a1b9a', '#38006b']],
     ['pink', ['#f8bbd0', '#f48fb1', '#d81b60', '#ad1457', '#6a0032']],
   ];
-  const shades = ['Very light ', 'Light ', '', 'Dark ', 'Very dark '];
-  const name = (hue: string, shade: number, hex: string) =>
-    hex === '#ffffff'
-      ? 'White'
-      : hex === '#000000'
-        ? 'Black'
-        : `${shades[shade]}${shade === 2 ? hue[0].toUpperCase() + hue.slice(1) : hue}`;
+  const shades = ['VeryLight', 'Light', 'Normal', 'Dark', 'VeryDark'];
+  const hueKey = (hue: string) => `viewer.hue${hue[0].toUpperCase()}${hue.slice(1)}`;
+  const name = (hue: string, shade: number, hex: string) => {
+    if (hex === '#ffffff') return t('viewer.white');
+    if (hex === '#000000') return t('viewer.black');
+    const named = t(`viewer.shade${shades[shade]}`, { hue: t(hueKey(hue)) });
+    return named[0].toUpperCase() + named.slice(1);
+  };
   return shades.flatMap((_, shade) => hues.map(([hue, hexes]) => ({ hex: hexes[shade], name: name(hue, shade, hexes[shade]) })));
-})();
+};
 
 /*
   What a refused edit says here. The page reports a reason and an English
   message meant for a console; the wording a visitor sees is the host's, and
   this is the host.
 */
-const REFUSALS: Record<string, string> = {
-  newLine: 'A line break inside a paragraph is more than an edit can hand back.',
-  formula: 'That cell holds a formula that is shared with other cells, so it stays as it is.',
-  formulaInput: 'This page cannot take a formula; a number or some text it can.',
-  formulaInvalid: 'That formula does not parse, so the cell keeps what it had.',
-  array: 'That cell is part of an array formula, so it stays as it is, and rows and columns cannot be added or removed through it.',
-  rich: 'That cell holds more than plain text, so it stays as it is.',
-  shapes: 'That cell holds a drawing, so it stays as it is.',
-  readOnly: 'This document cannot be edited.',
-  unsupportedEdit: 'That kind of edit is not supported here.',
-  range: 'Click into the text first, or select less: an edit cannot reach over a picture or a table.',
-  unnameableEdit: 'That edit landed where the engine cannot name it, so it was not taken.',
-  outOfScope: 'That edit reaches past what this page offers.',
-  sheetCut: 'That part of the sheet is past what this preview builds, so it cannot be edited here.',
-  lastPage: 'A presentation keeps at least one slide.',
-};
+const refusals = (): Record<string, string | undefined> => ({
+  newLine: t('viewer.refusedNewLine'),
+  formula: t('viewer.refusedFormula'),
+  formulaInput: t('viewer.refusedFormulaInput'),
+  formulaInvalid: t('viewer.refusedFormulaInvalid'),
+  array: t('viewer.refusedArray'),
+  rich: t('viewer.refusedRich'),
+  shapes: t('viewer.refusedShapes'),
+  readOnly: t('viewer.refusedReadOnly'),
+  unsupportedEdit: t('viewer.refusedUnsupported'),
+  range: t('viewer.refusedRange'),
+  unnameableEdit: t('viewer.refusedUnnameable'),
+  outOfScope: t('viewer.refusedOutOfScope'),
+  sheetCut: t('viewer.refusedSheetCut'),
+  lastPage: t('viewer.refusedLastSlide'),
+});
 
 /* What can go in at the caret, and the call of `odr.editing` that puts it
    there. A text takes all three, a slide only the picture. */
@@ -334,8 +337,8 @@ export function mountViewer({
   root,
   scrollTarget = null,
   saveInPlace = false,
-  idleTitle = IDLE_TITLE,
-  idleHint = IDLE_HINT,
+  idleTitle = idleTitleOf(),
+  idleHint = t('viewer.idleHint'),
   onDocument,
 }: ViewerOptions): Viewer {
   const find = <T extends HTMLElement>(name: string) =>
@@ -576,7 +579,7 @@ export function mountViewer({
     onPause: paintRead,
     onEnd: (failed) => {
       showRead(false);
-      if (failed) showAlert('The voice of this browser could not read the document.', 'warn');
+      if (failed) showAlert(t('viewer.voiceFailed'), 'warn');
     },
   });
 
@@ -690,10 +693,8 @@ export function mountViewer({
     idleIcon.hidden = false;
     actions.hidden = true;
     hint.hidden = false;
-    status.textContent = wrong ? 'That password is not correct' : `${name} is password-protected`;
-    hint.textContent = wrong
-      ? `Type the password of ${name} again.`
-      : 'Type its password. The document is decrypted on this device, and the password stays here.';
+    status.textContent = wrong ? t('viewer.wrongPassword') : t('viewer.isEncrypted', { name });
+    hint.textContent = wrong ? t('viewer.typePasswordAgain', { name }) : t('viewer.typePassword');
     status.classList.toggle('text-red-600', wrong);
     status.classList.toggle('dark:text-red-400', wrong);
     uploadIcon.hidden = true;
@@ -710,14 +711,14 @@ export function mountViewer({
     switch (e?.name) {
       case 'UnsupportedFileType':
       case 'UnknownFileType':
-        return [`${name} is not a format we can open`, 'Try an ODT, DOCX, XLSX, PPTX or PDF file.'];
+        return [t('viewer.notAFormat', { name }), t('viewer.tryFormats')];
       case 'FileEncrypted':
-        return [`${name} is password-protected`, 'Open it again, and type its password.'];
+        return [t('viewer.isEncrypted', { name }), t('viewer.openAgainWithPassword')];
       case 'FileNotFound':
       case 'NoDocumentFile':
-        return [`${name} could not be read`, 'The file looks empty or truncated.'];
+        return [t('viewer.couldNotRead', { name }), t('viewer.emptyOrTruncated')];
       default:
-        return [`${name} could not be opened`, e?.message ? String(e.message) : 'Unknown error.'];
+        return [t('viewer.couldNotOpen', { name }), e?.message ? String(e.message) : t('viewer.unknownError')];
     }
   }
 
@@ -732,19 +733,24 @@ export function mountViewer({
       cutNote.hidden = true;
       return;
     }
-    const n = (value: number) => value.toLocaleString();
-    const parts: string[] = [];
-    if (cut.renderedRows < cut.contentRows) {
-      parts.push(`the first ${n(cut.renderedRows)} of ${n(cut.contentRows)} rows`);
-    }
-    if (cut.renderedColumns < cut.contentColumns) {
-      parts.push(`the first ${n(cut.renderedColumns)} of ${n(cut.contentColumns)} columns`);
-    }
-    if (!parts.length) {
+    const n = num;
+    const rows = cut.renderedRows < cut.contentRows;
+    const columns = cut.renderedColumns < cut.contentColumns;
+    if (!rows && !columns) {
       cutNote.hidden = true;
       return;
     }
-    cutNote.textContent = `This preview keeps ${parts.join(' and ')} — the demo caps how much of a sheet it builds in one page. The apps open the whole thing.`;
+    cutNote.textContent =
+      rows && columns
+        ? t('viewer.cutBoth', {
+            rowsShown: n(cut.renderedRows),
+            rowsTotal: n(cut.contentRows),
+            columnsShown: n(cut.renderedColumns),
+            columnsTotal: n(cut.contentColumns),
+          })
+        : rows
+          ? t('viewer.cutRows', { shown: n(cut.renderedRows), total: n(cut.contentRows) })
+          : t('viewer.cutColumns', { shown: n(cut.renderedColumns), total: n(cut.contentColumns) });
     cutNote.hidden = false;
   }
 
@@ -782,7 +788,7 @@ export function mountViewer({
       staleNote.hidden = true;
       return;
     }
-    staleNote.textContent = `${count} formula ${count === 1 ? 'cell shows a result' : 'cells show results'} that this page could not compute after your edit. A save computes ${count === 1 ? 'it' : 'them'} again.`;
+    staleNote.textContent = t('viewer.staleAfterEdit', { count: num(count) });
     staleNote.hidden = false;
   }
 
@@ -793,7 +799,7 @@ export function mountViewer({
   function showUncomputed(recalc: any) {
     const count = (recalc?.unevaluated?.length ?? 0) + (recalc?.circular?.length ?? 0);
     if (!count) return;
-    staleNote.textContent = `${count} formula ${count === 1 ? 'cell' : 'cells'} could not be computed here. A spreadsheet app computes ${count === 1 ? 'it' : 'them'} when it opens the saved file.`;
+    staleNote.textContent = t('viewer.staleOnOpen', { count: num(count) });
     staleNote.hidden = false;
   }
 
@@ -808,13 +814,13 @@ export function mountViewer({
     penMark.hidden = !canMark;
     const penLabel = canMark
       ? modeOn
-        ? 'Put the marker down'
+        ? t('viewer.putMarkerDown')
         : canArrange
-          ? 'Mark up this PDF, or change its pages'
-          : 'Mark up this PDF'
+          ? t('viewer.markOrArrange')
+          : t('viewer.markUp')
       : modeOn
-        ? 'Stop editing'
-        : 'Edit this document';
+        ? t('viewer.stopEditing')
+        : t('viewer.edit');
     // what to do with the frame, where the strip has no room to say it
     penBtn.title = modeOn ? `${penLabel}. ${editHint()}` : penLabel;
     penBtn.setAttribute('aria-label', penLabel);
@@ -829,8 +835,10 @@ export function mountViewer({
 
     saveBtn.disabled = !dirty();
     const saveLabel = currentHandle
-      ? `Save your changes to ${currentName}`
-      : `Save this ${canMark ? 'PDF' : 'document'} with your changes`;
+      ? t('viewer.saveTo', { name: currentName })
+      : canMark
+        ? t('viewer.savePdf')
+        : t('viewer.saveDocument');
     saveBtn.title = saveLabel;
     saveBtn.setAttribute('aria-label', saveLabel);
 
@@ -888,20 +896,20 @@ export function mountViewer({
   /* What to do with the frame below while the pen is down. */
   function editHint() {
     return canMark
-      ? `Select text, then a tool, to mark it once. A pressed tool marks every selection; Draw draws on the page, and a tap places your signature.${canArrange ? ' The page buttons act on the page shown.' : ''}`
+      ? `${t('viewer.hintMark')}${canArrange ? ` ${t('viewer.hintMarkPages')}` : ''}`
       : sheet
         ? canFormat
-          ? 'Type a value or a formula such as =SUM(B2:B4) into any cell, also past the end of the table. Ctrl+arrows jump; drag over cells, or click a header, to format them or to add and remove rows and columns.'
-          : 'Type into a cell, also past the end of the table; Enter keeps the value, Escape drops it. Click a header to add and remove rows and columns. A csv has no styles.'
+          ? t('viewer.hintSheetFormat')
+          : t('viewer.hintSheetPlain')
         : slideLayouts.length
-          ? 'Click into an outlined text box to type. The slide buttons act on the slide the caret is in, or else the one at the top.'
+          ? t('viewer.hintSlides')
           : textBoxes
-            ? 'Click into an outlined text box to type, or add one to the page.'
+            ? t('viewer.hintTextBoxes')
             : canFormat
               ? takes('underline')
-                ? 'Type into the document. Select some text for the buttons, or Ctrl+B, I and U. "- " or "1. " starts a list.'
-                : 'Type into the document. Select some text for the buttons, or Ctrl+B and I. "- " or "1. " starts a list. A block this editor cannot write back whole stays as it is.'
-              : 'Type into the file. It is plain text, so it saves as UTF-8 with no styles.';
+                ? t('viewer.hintTextUnderline')
+                : t('viewer.hintText')
+              : t('viewer.hintPlain');
   }
 
   /** Whether the selection can be given this property. */
@@ -1303,8 +1311,8 @@ export function mountViewer({
     } catch (e) {
       showAlert(
         e instanceof RangeError
-          ? `${file.name} is larger than 10 MB, so it cannot go into the document.`
-          : `${file.name} is not a picture this browser can read.`,
+          ? t('viewer.pictureTooLarge', { name: file.name })
+          : t('viewer.notAPicture', { name: file.name }),
         'warn',
       );
     }
@@ -1439,8 +1447,8 @@ export function mountViewer({
       }
       discardArmed = false;
     } catch (e: any) {
-      const detail = e?.message || e?.name || 'Unknown error.';
-      showAlert(`${currentName} could not be saved — ${detail} Your changes are still here.`);
+      const detail = e?.message || e?.name || t('viewer.unknownError');
+      showAlert(t('viewer.couldNotSave', { name: currentName, detail }));
     } finally {
       paintChrome();
     }
@@ -1455,9 +1463,7 @@ export function mountViewer({
   function wouldDiscard() {
     if (!dirty() || discardArmed) return false;
     discardArmed = true;
-    showAlert(
-      'This document has changes that were never saved. The disc writes them out — or repeat what you just did to drop them.',
-    );
+    showAlert(t('viewer.unsavedWarning'));
     return true;
   }
 
@@ -1547,7 +1553,7 @@ export function mountViewer({
   */
   function mountFrame(html: string) {
     const frame = document.createElement('iframe');
-    frame.title = 'Rendered document';
+    frame.title = t('viewer.renderedDocument');
     // `allow-scripts` without `allow-same-origin`: the renderer's own scripts
     // run - they are the editor, the cell overlay, the annotator and the zoom
     // - and the document gets an opaque origin, so a `javascript:` link in it
@@ -1747,7 +1753,7 @@ export function mountViewer({
         break;
       case 'editModeChange':
         modeOn = detail?.editing === true;
-        if (detail?.reason) showAlert(REFUSALS[detail.reason] ?? detail.message, 'warn');
+        if (detail?.reason) showAlert(refusals()[detail.reason] ?? detail.message, 'warn');
         paintChrome();
         break;
       case 'editChange':
@@ -1765,10 +1771,10 @@ export function mountViewer({
         paintChrome();
         break;
       case 'editRefused':
-        showAlert(REFUSALS[detail?.reason] ?? detail?.message ?? 'That edit was not taken.', 'warn');
+        showAlert(refusals()[detail?.reason] ?? detail?.message ?? t('viewer.refused'), 'warn');
         break;
       case 'annotationRefused':
-        showAlert('A PDF keeps at least one of its own pages.', 'warn');
+        showAlert(t('viewer.refusedLastPage'), 'warn');
         break;
       case 'cellsStale':
         showStale(Array.isArray(detail?.cells) ? detail.cells.length : 0);
@@ -1873,8 +1879,11 @@ export function mountViewer({
     findPreviousBtn.disabled = count === 0;
     findNextBtn.disabled = count === 0;
     if (!findText.value) findCount.textContent = '';
-    else if (count === 0) findCount.textContent = more ? 'Searching…' : 'No hits';
-    else findCount.textContent = `${(state.current ?? 0) + 1} of ${count.toLocaleString()}${more ? '…' : ''}`;
+    else if (count === 0) findCount.textContent = more ? t('viewer.searching') : t('viewer.noHits');
+    else {
+      const at = t('viewer.hitOf', { current: num((state.current ?? 0) + 1), count: num(count) });
+      findCount.textContent = more ? `${at}…` : at;
+    }
   }
 
   function search(step: number) {
@@ -1909,7 +1918,7 @@ export function mountViewer({
     const paused = reader.isPaused();
     readPauseIcon.hidden = paused;
     readPlayIcon.hidden = !paused;
-    const label = paused ? 'Go on reading' : 'Pause';
+    const label = paused ? t('viewer.goOnReading') : t('viewer.pause');
     readToggleBtn.title = label;
     readToggleBtn.setAttribute('aria-label', label);
   }
@@ -1919,7 +1928,7 @@ export function mountViewer({
   function paintVoices() {
     const picked = readVoice.value;
     readVoice.replaceChildren(
-      new Option('Default voice', ''),
+      new Option(t('viewer.defaultVoice'), ''),
       ...reader.voices().map((v) => new Option(`${v.lang} – ${v.name}`, v.voiceURI)),
     );
     readVoice.value = picked;
@@ -1937,7 +1946,7 @@ export function mountViewer({
     teardown();
     currentHandle = saveInPlace ? handle : null;
     parents = trail;
-    setBusy('Loading the renderer…');
+    setBusy(t('viewer.loadingRenderer'));
 
     let odr;
     try {
@@ -1945,12 +1954,12 @@ export function mountViewer({
     } catch (e: any) {
       const detail = [e?.name, e?.message].filter(Boolean).join(': ');
       return failed(
-        'The renderer could not be loaded',
-        detail || 'Check your connection and try again.',
+        t('viewer.rendererFailed'),
+        detail || t('viewer.checkConnection'),
       );
     }
 
-    setBusy(`Opening ${name}…`);
+    setBusy(t('viewer.opening', { name }));
     await nextFrame();
 
     const blank = bytes ? undefined : blankType(odr, name);
@@ -2014,7 +2023,7 @@ export function mountViewer({
         // A blank page is there to be typed into.
         editOnReady = true;
       } else {
-        throw new Error('This engine cannot make that type of document.');
+        throw new Error(t('viewer.cannotCreate'));
       }
     } catch (e) {
       const [msg, detail] = friendlyError(e, name);
@@ -2036,7 +2045,7 @@ export function mountViewer({
       for (;;) {
         password = await askPassword(name, wrong);
         if (password === null || currentDoc !== doc) return;
-        setBusy(`Decrypting ${name}…`);
+        setBusy(t('viewer.decrypting', { name }));
         await nextFrame();
         if (currentDoc !== doc) return;
         try {
@@ -2090,7 +2099,7 @@ export function mountViewer({
     showCut(currentDoc.listViews()[0]?.sheetCut);
     sheetNames = spreadsheet ? readSheetNames() : [];
 
-    setBusy(`Rendering ${name}…`);
+    setBusy(t('viewer.rendering', { name }));
     await nextFrame();
 
     // View 0 is the document itself. A spreadsheet's further views are its
@@ -2110,7 +2119,7 @@ export function mountViewer({
     const up = parents.at(-1);
     upBtn.hidden = !up;
     if (up) {
-      upBtn.title = `Back to ${up.name}`;
+      upBtn.title = t('viewer.backTo', { name: up.name });
       upBtn.setAttribute('aria-label', upBtn.title);
     }
 
@@ -2133,7 +2142,13 @@ export function mountViewer({
     try {
       entry = inline ? inlineEntry(path) : currentDoc.read(path);
     } catch (e: any) {
-      showAlert(`${name} could not be read from ${archive.name} — ${e?.message || e?.name || 'Unknown error.'}`);
+      showAlert(
+        t('viewer.couldNotReadEntry', {
+          name,
+          archive: archive.name,
+          detail: e?.message || e?.name || t('viewer.unknownError'),
+        }),
+      );
       return;
     }
     if (save) {
@@ -2143,7 +2158,7 @@ export function mountViewer({
     const odr = await loadOdr();
     const info = typeInfo(odr, detectedType(odr, entry.bytes, name));
     if (!info?.capabilities?.translateHtml) {
-      showAlert(`${name} cannot be shown here. The ↓ beside it saves it.`, 'warn');
+      showAlert(t('viewer.cannotShowEntry', { name }), 'warn');
       return;
     }
     await openSafely(entry.bytes, name, null, [...parents, { ...archive, entry: path }]);
@@ -2203,7 +2218,7 @@ export function mountViewer({
     } catch (e: any) {
       await failed(
         `${name} could not be opened`,
-        e?.message ? String(e.message) : 'Something went wrong inside the viewer.',
+        e?.message ? String(e.message) : t('viewer.viewerFailed'),
       );
     }
   }
@@ -2212,7 +2227,7 @@ export function mountViewer({
     if (wouldDiscard()) return;
     scrollTarget?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     showResult(false);
-    setBusy(`Reading ${file.name}…`);
+    setBusy(t('viewer.reading', { name: file.name }));
     await openSafely(new Uint8Array(await file.arrayBuffer()), file.name, handle);
   }
 
@@ -2249,7 +2264,7 @@ export function mountViewer({
       if (wouldDiscard()) return;
       const path = btn.dataset.viewerSample ?? '';
       const name = path.slice(path.lastIndexOf('/') + 1) || 'sample';
-      setBusy(`Fetching ${name}…`);
+      setBusy(t('viewer.fetching', { name }));
 
       // Only the fetch is inside this: opening the bytes can fail for reasons
       // that have nothing to do with the network, and saying "could not be
@@ -2260,7 +2275,7 @@ export function mountViewer({
         if (!response.ok) throw new Error(String(response.status));
         bytes = new Uint8Array(await response.arrayBuffer());
       } catch {
-        setIdle('The sample could not be fetched', 'Check your connection and try again.', true);
+        setIdle(t('viewer.sampleFailed'), t('viewer.checkConnection'), true);
         return;
       }
 
@@ -2273,7 +2288,7 @@ export function mountViewer({
   for (const btn of blankBtns) {
     btn.addEventListener('click', () => {
       if (wouldDiscard()) return;
-      void openSafely(null, `Untitled.${btn.dataset.viewerBlank}`);
+      void openSafely(null, `${t('viewer.untitled')}.${btn.dataset.viewerBlank}`);
     });
   }
 
@@ -2314,7 +2329,7 @@ export function mountViewer({
      document lives in, so there is nothing to hand over. Saying so beats a
      visitor watching their document disappear. */
   for (const link of expandLinks) {
-    link.title = 'Open the full-screen viewer — it starts empty, so pick the file again there.';
+    link.title = t('viewer.expandEmpty');
   }
 
   /* Dropping anywhere on the page works; the zone is what lights up. A counter,
@@ -2473,7 +2488,7 @@ export function mountViewer({
     } else if (edit === 'removePage') {
       // Which one went is not always plain to see.
       if (await ask('annotation.removePage', at)) {
-        showAlert(`Page ${at + 1} was deleted. Undo brings it back.`, 'warn');
+        showAlert(t('viewer.pageDeleted', { page: num(at + 1) }), 'warn');
       }
     } else if (edit === 'insertPage') {
       call('annotation.insertPage', at + 1);
@@ -2719,9 +2734,9 @@ export function mountViewer({
     palette, whose Other color... is the browser's picker in the input.
   */
   const colourTools = {
-    color: { input: colorInput, bar: colorBar, none: 'Automatic' },
-    highlight: { input: highlightColorInput, bar: highlightBar, none: 'No highlight' },
-    fill: { input: fillColorInput, bar: fillBar, none: 'No fill' },
+    color: { input: colorInput, bar: colorBar, none: t('viewer.automatic') },
+    highlight: { input: highlightColorInput, bar: highlightBar, none: t('viewer.noHighlight') },
+    fill: { input: fillColorInput, bar: fillBar, none: t('viewer.noFill') },
   } as const;
   type ColourTool = keyof typeof colourTools;
 
@@ -2803,10 +2818,12 @@ export function mountViewer({
     };
     const recent = recentColours();
     palette.replaceChildren(
-      ...(recent.length ? [paletteSection('Recent colors', recent.map((hex) => ({ hex, name: hex })))] : []),
-      paletteSection('Colors', PALETTE),
+      ...(recent.length
+        ? [paletteSection('recent', t('viewer.recentColors'), recent.map((hex) => ({ hex, name: hex })))]
+        : []),
+      paletteSection('all', t('viewer.colors'), palette40()),
       row(colourTools[tool].none, () => pickColour(null)),
-      row('Other color…', () => {
+      row(t('viewer.otherColor'), () => {
         closePalette();
         const input = colourTools[tool].input;
         if (typeof input.showPicker === 'function') input.showPicker();
@@ -2831,15 +2848,15 @@ export function mountViewer({
       .map((c) => String(c).toLowerCase())
       .filter((c) => /^#[0-9a-f]{6}$/.test(c) && !seen.has(c) && seen.add(c))
       .slice(0, 32);
-    if (!hexes.length || palette.querySelector('[data-palette-section="Colors on this page"]')) return;
+    if (!hexes.length || palette.querySelector('[data-palette-section="page"]')) return;
     palette
-      .querySelector('[data-palette-section="Colors"]')
-      ?.before(paletteSection('Colors on this page', hexes.map((hex) => ({ hex, name: hex }))));
+      .querySelector('[data-palette-section="all"]')
+      ?.before(paletteSection('page', t('viewer.pageColors'), hexes.map((hex) => ({ hex, name: hex }))));
   }
 
-  function paletteSection(title: string, colours: { hex: string; name: string }[]) {
+  function paletteSection(id: string, title: string, colours: { hex: string; name: string }[]) {
     const box = document.createElement('div');
-    box.dataset.paletteSection = title;
+    box.dataset.paletteSection = id;
     const heading = document.createElement('p');
     heading.textContent = title;
     heading.className = 'mb-1.5 text-xs text-on-surface-variant';
