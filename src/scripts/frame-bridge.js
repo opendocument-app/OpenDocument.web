@@ -10,7 +10,8 @@
   so it calls `odr.*` and hears every `odr.on*` callback without this script.
   Only what the renderer does not tell a host is here: the keys and presses
   the viewer takes, the entries of an archive, whether the caret is in a table,
-  the page of a pdf its buttons act on, and the colour of the canvas.
+  the page of a pdf its buttons act on, a swipe that turns a page, and the
+  colour of the canvas.
 
   Plain javascript rather than typescript because it is inlined verbatim: the
   viewer imports it as a string and writes it into the markup before mounting.
@@ -199,6 +200,43 @@
       odr.adjustZoom(scale / gestureScale, event);
       gestureScale = scale;
     });
+  }
+
+  /*
+    While one page shows at a time, a swipe sideways on a touch screen turns
+    the page, as the arrow keys do. Not where the finger scrolled the page
+    sideways, which a zoomed page needs; not over a selection; and not while
+    the document is edited or a marking tool is armed, where a finger types,
+    selects or draws.
+  */
+  if (typeof odr.setPage === 'function') {
+    /** @type {{ x: number, y: number, at: number, scrollX: number } | null} */
+    var swipe = null;
+    document.addEventListener('touchstart', function (event) {
+      var touch = event.touches[0];
+      swipe = event.touches.length === 1
+        ? { x: touch.clientX, y: touch.clientY, at: Date.now(), scrollX: window.scrollX }
+        : null;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (event) {
+      if (event.touches.length > 1) swipe = null;
+    }, { passive: true });
+    document.addEventListener('touchend', function (event) {
+      var start = swipe;
+      swipe = null;
+      if (!start || event.touches.length) return;
+      if (document.body.getAttribute('data-odr-page-layout') !== 'single') return;
+      if (odr.editing && odr.editing.isEnabled && odr.editing.isEnabled()) return;
+      if (odr.annotation && odr.annotation.getTool && odr.annotation.getTool()) return;
+      var selection = window.getSelection();
+      if (selection && !selection.isCollapsed) return;
+      if (Math.abs(window.scrollX - start.scrollX) > 1 || root.scrollWidth > root.clientWidth + 1) return;
+      var touch = event.changedTouches[0];
+      var dx = touch.clientX - start.x;
+      var dy = touch.clientY - start.y;
+      if (Date.now() - start.at > 800 || Math.abs(dx) < 50 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+      odr.setPage(odr.getPage() + (dx < 0 ? 1 : -1));
+    }, { passive: true });
   }
 
   /* The row and column buttons of a text act on the table the caret is in, so
