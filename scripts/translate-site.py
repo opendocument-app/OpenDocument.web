@@ -322,7 +322,10 @@ def translate(language, english, wanted, model, attempts, review):
         except RuntimeError:
             continue
         return {key: good.get(key, kept[key]) for key in every}
-    raise RuntimeError("the review never came back as a JSON object")
+    # The draft passed its checks, so it ships rather than being lost; run
+    # with --all --languages to review it again.
+    print(f"{language}: the review never came back, keeping the draft", file=sys.stderr)
+    return kept
 
 
 def main(argv=None):
