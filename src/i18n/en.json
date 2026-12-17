@@ -368,7 +368,12 @@
     "drawNewSignature": "Draw a new signature",
     "signatureNote": "Ink on the page, not a digital signature.",
     "done": "Done",
-    "signatureToast": "Tap where the signature goes."
+    "signatureToast": "Tap where the signature goes.",
+    "entryUnreadable": "The entry is not readable.",
+    "noAnswer": "The document did not answer.",
+    "marksUnreadable": "The marks could not be read back.",
+    "editsUnreadable": "The edits could not be read back.",
+    "documentClosed": "The document was closed."
   },
   "web": {
     "title": "OpenDocument Reader for the web",

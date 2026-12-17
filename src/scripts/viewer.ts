@@ -283,7 +283,7 @@ function withBridge(html: string) {
 */
 function inlineEntry(url: string): { bytes: Uint8Array; mimeType: string } {
   const match = /^data:([^;,]*)[^,]*;base64,(.*)$/s.exec(url);
-  if (!match) throw new Error('The entry is not readable.');
+  if (!match) throw new Error(t('viewer.entryUnreadable'));
   const binary = atob(match[2]);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; ++i) bytes[i] = binary.charCodeAt(i);
@@ -606,7 +606,7 @@ export function mountViewer({
       const id = nextAsk++;
       const timer = window.setTimeout(() => {
         asks.delete(id);
-        reject(new Error('The document did not answer.'));
+        reject(new Error(t('viewer.noAnswer')));
       }, 5000);
       asks.set(id, ({ value, error }) => {
         window.clearTimeout(timer);
@@ -1417,13 +1417,13 @@ export function mountViewer({
     try {
       if (canMark) {
         const payload = await ask('annotation.getAnnotations');
-        if (!payload) throw new Error('The marks could not be read back.');
+        if (!payload) throw new Error(t('viewer.marksUnreadable'));
         const count = marks;
         await writeBytes(currentDoc.annotate(payload), currentName);
         savedMarks = count;
       } else {
         const payload = await ask('editing.getOperations');
-        if (!payload) throw new Error('The edits could not be read back.');
+        if (!payload) throw new Error(t('viewer.editsUnreadable'));
         const ops: { op: string }[] = JSON.parse(payload).ops;
         if (ops.length) {
           currentDoc.edit(payload);
@@ -1473,7 +1473,7 @@ export function mountViewer({
     passwordAnswer = null;
     encrypted = false;
     savePassword = null;
-    for (const [, settle] of asks) settle({ error: 'The document was closed.' });
+    for (const [, settle] of asks) settle({ error: t('viewer.documentClosed') });
     asks.clear();
     modeOn = false;
     canEdit = false;
@@ -2217,7 +2217,7 @@ export function mountViewer({
       await open(bytes, name, handle, trail);
     } catch (e: any) {
       await failed(
-        `${name} could not be opened`,
+        t('viewer.couldNotOpen', { name }),
         e?.message ? String(e.message) : t('viewer.viewerFailed'),
       );
     }
