@@ -22,6 +22,10 @@ const icons = {
   lock: 'M5 11V8a7 7 0 0 1 14 0v3M5 11h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z',
   bolt: 'M13 2 3 14h8l-1 8 10-12h-8l1-8Z',
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35',
+  /* The search glass with a minus or a plus: the zoom of the page, apart
+     from the size of its text. */
+  zoomOut: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35M8 11h6',
+  zoomIn: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35M8 11h6M11 8v6',
   pencil: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z',
   /* A floppy disc, which stopped being a thing anyone owns and stayed the
      glyph everything saves with. */
@@ -93,7 +97,9 @@ const icons = {
   image: 'M3 4h18v16H3zM3 17l5-5 4 4 3-3 6 5M15.5 9h.01',
   comment: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z',
   present: 'M3 4h18v12H3zM12 16v4M8 20h8M10 7.5v5l4-2.5-4-2.5Z',
-  signature: 'M3 20h18M4 15c3-1 6-10 8-10 2.5 0-3 10-1 10s2.5-4 4-4-.5 3.5 1 3.5 2-1 4-1.5',
+  /* Sign here: the cross, the line, and the pen on it. Not a scribble, which
+     is Draw's. */
+  signature: 'M3 21h18M4 11l4 4M8 11l-4 4M12 17l1-3 6.5-6.5a1.4 1.4 0 0 1 2 2L15 16l-3 1Z',
   // The pages of a pdf: the group, one turned, one added, one taken out.
   page: 'M6 3h8l4 4v14H6zM14 3v4h4',
   pageRotate: 'M4 10h10v11H4zM10 4h5a5 5 0 0 1 5 5v3M17 9.5l3 3 3-3',

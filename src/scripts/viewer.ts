@@ -67,11 +67,36 @@ const IDLE_HINT = 'ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF and more — it stays on
    own colour input, in `#rrggbb`; the annotator takes it as 0..1 rgb. */
 const INK_WIDTH = 2;
 
-/* A signature is thinner than a drawing, and the blue of a ballpoint. */
-const SIGNATURE = { color: '#0d3773', width: 1.25 };
+/* A signature is thinner than a drawing, and the blue of a ballpoint, so it
+   looks signed on a printout and not printed. The apps use the same ink. */
+const SIGNATURE = { color: '#0d3773', width: 1.5 };
 
-const SCALE_MIN = 0.5;
-const SCALE_MAX = 4;
+/* The sizes of the text for reading, the same ten in every app. The size the
+   reader picks is kept in this browser, for every text document. */
+const SCALE_STEPS = [0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5, 3];
+const SCALE_KEY = 'odr-text-scale';
+
+/* The size the next text document opens at: the one picked last, or 100%. */
+function keptScale(): number {
+  try {
+    const kept = Number(localStorage.getItem(SCALE_KEY));
+    return SCALE_STEPS.includes(kept) ? kept : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/* The step next to `scale`, smaller or larger, or null past the last one. A
+   size between two steps goes to the nearer one in that direction. */
+function scaleStep(scale: number, direction: number): number | null {
+  const next = direction < 0
+    ? SCALE_STEPS.findLast((s) => s < scale - 0.001)
+    : SCALE_STEPS.find((s) => s > scale + 0.001);
+  return next ?? null;
+}
+
+/* How long a press on the signature tool takes to draw a new one instead. */
+const LONG_PRESS_MS = 500;
 
 /* A picture the engine takes: PNG, JPEG or GIF, of at most 10 MiB. Anything
    else the browser can show goes in as a PNG. */
@@ -399,14 +424,14 @@ export function mountViewer({
   const signKeep = need<HTMLInputElement>('sign-keep');
   const signClearBtn = need<HTMLButtonElement>('sign-clear');
   const signCancelBtn = need<HTMLButtonElement>('sign-cancel');
-  const signUseBtn = need<HTMLButtonElement>('sign-use');
+  const signDoneBtn = need<HTMLButtonElement>('sign-done');
+  const signToast = need('sign-toast');
   const presentBtn = need<HTMLButtonElement>('present');
   const presentStopBtn = need<HTMLButtonElement>('present-stop');
   const scaleOpenBtn = need<HTMLButtonElement>('scale-open');
-  const scaleStrip = need('scale');
+  const scalePopup = need('scale');
   const scaleStepBtns = all<HTMLButtonElement>('scale-step');
   const scaleLevel = need<HTMLButtonElement>('scale-level');
-  const scaleCloseBtn = need<HTMLButtonElement>('scale-close');
   const slidesGroup = need('slides');
   const slideOnly = all('slide-only');
   const slideBtns = all<HTMLButtonElement>('slide-call');
@@ -856,6 +881,7 @@ export function mountViewer({
     for (const b of toolBtns) {
       b.setAttribute('aria-pressed', String(b.dataset.viewerTool === armedTool));
     }
+    signToast.hidden = armedTool !== 'stamp';
     layoutStrip();
   }
 
@@ -1124,7 +1150,9 @@ export function mountViewer({
   /*
     The signature: strokes drawn once on the pad, as `odr.annotation.setStamp`
     takes them. It stays in this page, and in this browser's storage only
-    where the visitor ticks the box. Without the tick, a kept one goes.
+    where the visitor ticks the box. Without the tick it is used in this
+    document only, and a kept one goes. A drawing replaces the one before:
+    there is one signature, not a list.
   */
   const SIGNATURE_KEY = 'odr-signature';
   let signature: number[][] | null = keptSignature();
@@ -1160,7 +1188,7 @@ export function mountViewer({
       if (stroke.length === 2) pen.lineTo(stroke[0], stroke[1] + 0.01);
       pen.stroke();
     }
-    signUseBtn.disabled = drawn.length === 0;
+    signDoneBtn.disabled = drawn.length === 0;
   }
 
   function openSignature() {
@@ -1170,7 +1198,7 @@ export function mountViewer({
     paintPad();
   }
 
-  function useSignature() {
+  function doneSignature() {
     signature = drawn;
     try {
       if (signKeep.checked) localStorage.setItem(SIGNATURE_KEY, JSON.stringify(signature));
@@ -1215,16 +1243,37 @@ export function mountViewer({
     if (!on && document.fullscreenElement === frameHost) void document.exitFullscreen().catch(() => {});
   }
 
+  /* The text size is a popup under its button, at the button's right edge
+     and inside the window, as the palette is under its arrow. */
   function showScale(on: boolean) {
-    scaleStrip.hidden = !on;
+    scalePopup.hidden = !on;
     scaleOpenBtn.setAttribute('aria-expanded', String(on));
+    if (!on) return;
+    const at = scaleOpenBtn.getBoundingClientRect();
+    scalePopup.style.top = `${at.bottom + 4}px`;
+    scalePopup.style.left = `${Math.max(8, Math.min(at.right - scalePopup.offsetWidth, window.innerWidth - scalePopup.offsetWidth - 8))}px`;
   }
 
   function paintScale() {
     const scale = textScale ?? 1;
     scaleLevel.textContent = `${Math.round(scale * 100)}%`;
     for (const b of scaleStepBtns) {
-      b.disabled = Number(b.dataset.viewerScaleStep) < 0 ? scale <= SCALE_MIN : scale >= SCALE_MAX;
+      b.disabled = scaleStep(scale, Number(b.dataset.viewerScaleStep)) === null;
+    }
+  }
+
+  /* The reader picked a size: the page takes it, and the next text document
+     opens at it. The strip shows it at once, so quick presses each take a
+     step; `textScaleChange` confirms it. */
+  function setScale(scale: number) {
+    textScale = scale;
+    paintScale();
+    call('setTextScale', scale);
+    try {
+      if (scale === 1) localStorage.removeItem(SCALE_KEY);
+      else localStorage.setItem(SCALE_KEY, String(scale));
+    } catch {
+      // a browser that keeps nothing starts each document at 100%
     }
   }
 
@@ -1432,6 +1481,7 @@ export function mountViewer({
     marks = 0;
     savedMarks = 0;
     armedTool = null;
+    signToast.hidden = true;
     discardArmed = false;
     canFind = false;
     openGroup = null;
@@ -1576,6 +1626,7 @@ export function mountViewer({
         break;
       case 'press':
         closePalette();
+        if (!scalePopup.hidden) showScale(false);
         break;
       case 'table':
         inTable = m.inside === true;
@@ -1585,12 +1636,24 @@ export function mountViewer({
         if (!palette.hidden) closePalette();
         else if (!commentForm.hidden) showComment(false);
         else if (!findStrip.hidden) showFind(false);
-        else if (!scaleStrip.hidden) showScale(false);
+        else if (!scalePopup.hidden) showScale(false);
         else if (!readStrip.hidden) showRead(false);
         else if (modeOn) setMode(false);
         break;
       case 'find':
         if (canFind) showFind(true);
+        break;
+      case 'zoomKey':
+        // With Alt, the text size, where the document has one; the page
+        // zoom otherwise, as the browser's own keys would.
+        if (m.text === true && textScale !== null) {
+          const next = m.what === 'fit' ? 1 : scaleStep(textScale, m.what === 'in' ? 1 : -1);
+          if (next !== null) setScale(next);
+        } else if (m.what === 'fit') {
+          call('resetZoom');
+        } else {
+          nudgeZoom(m.what === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP);
+        }
         break;
       case 'entry':
         if (archive && typeof m.path === 'string' && m.path) {
@@ -1773,8 +1836,11 @@ export function mountViewer({
     zoomInBtn.disabled = zoom >= ZOOM_MAX;
   }
 
+  /* The label follows at once, so quick presses each take a step; the
+     page's `zoomChange` confirms it. */
   function nudgeZoom(factor: number) {
     const value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, currentZoom * factor));
+    paintZoom(value);
     call('setZoom', value);
   }
 
@@ -1930,6 +1996,10 @@ export function mountViewer({
       pdfAnnotationMarkOnSelection: true,
       pdfEnforcePermissions: true,
     };
+    // A text document opens at the size the reader picked last, so it is laid
+    // out once. Other formats have no text size and ignore it.
+    const scale = keptScale();
+    if (scale !== 1) options.textScale = scale;
     if (bytes) options.name = name;
     // A workbook shows one sheet at a time, under the tabs, as a spreadsheet
     // app does, rather than every sheet one below the other.
@@ -2425,12 +2495,63 @@ export function mountViewer({
   }
 
   signOpenBtn.addEventListener('click', openSignature);
+  /*
+    A long press on the tool draws a new signature, for a touch screen, where
+    the arrow is small. The click that ends the press is then not a tap on the
+    tool. A long touch may also bring the context menu, which goes the same way,
+    as does a right click.
+  */
+  const stampBtn = [...toolBtns].find((b) => b.dataset.viewerTool === 'stamp');
+  if (stampBtn) {
+    let pressTimer = 0;
+    // a pointer is down on the tool, and the click it ends with is its own
+    let down = false;
+    // that click comes after the pad opened, and is not a tap on the tool
+    let pressed = false;
+    const drawNew = () => {
+      window.clearTimeout(pressTimer);
+      pressed = down;
+      openSignature();
+    };
+    stampBtn.addEventListener('pointerdown', (e) => {
+      pressed = false;
+      if (e.button !== 0) return;
+      down = true;
+      pressTimer = window.setTimeout(drawNew, LONG_PRESS_MS);
+    });
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel'] as const) {
+      stampBtn.addEventListener(type, () => {
+        window.clearTimeout(pressTimer);
+        // the click comes after pointerup, and still belongs to the press
+        if (type !== 'pointerup') down = false;
+      });
+    }
+    // by then the press is over, whether a click ended it or not
+    signDialog.addEventListener('close', () => {
+      pressed = false;
+      down = false;
+    });
+    stampBtn.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (!signDialog.open) drawNew();
+    });
+    stampBtn.addEventListener(
+      'click',
+      (e) => {
+        down = false;
+        if (!pressed) return;
+        pressed = false;
+        e.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
+  }
   signClearBtn.addEventListener('click', () => {
     drawn = [];
     paintPad();
   });
   signCancelBtn.addEventListener('click', () => signDialog.close());
-  signUseBtn.addEventListener('click', useSignature);
+  signDoneBtn.addEventListener('click', doneSignature);
   let signing = false;
   signPad.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0) return;
@@ -2458,15 +2579,28 @@ export function mountViewer({
     if (!document.fullscreenElement && presenting) present(false);
   });
 
-  scaleOpenBtn.addEventListener('click', () => showScale(scaleStrip.hidden === true));
-  scaleCloseBtn.addEventListener('click', () => showScale(false));
+  scaleOpenBtn.addEventListener('click', () => showScale(scalePopup.hidden === true));
+  // A press outside closes it, in the page here or in the document, which
+  // reports it as `press`; so do Escape and a scroll, as for the palette.
+  document.addEventListener('mousedown', (e) => {
+    const target = e.target as Node;
+    if (!scalePopup.hidden && !scalePopup.contains(target) && !scaleOpenBtn.contains(target)) showScale(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !scalePopup.hidden) {
+      showScale(false);
+      scaleOpenBtn.focus();
+    }
+  });
+  window.addEventListener('scroll', () => showScale(false), { capture: true, passive: true });
+  window.addEventListener('resize', () => showScale(false));
   for (const b of scaleStepBtns) {
     b.addEventListener('click', () => {
-      const next = Math.round(((textScale ?? 1) + Number(b.dataset.viewerScaleStep) * 0.1) * 10) / 10;
-      call('setTextScale', Math.min(SCALE_MAX, Math.max(SCALE_MIN, next)));
+      const next = scaleStep(textScale ?? 1, Number(b.dataset.viewerScaleStep));
+      if (next !== null) setScale(next);
     });
   }
-  scaleLevel.addEventListener('click', () => call('setTextScale', 1));
+  scaleLevel.addEventListener('click', () => setScale(1));
 
   // On a sheet, a second press sets the cells back to the alignment of their
   // value: text to the start, a number or a date to the right.

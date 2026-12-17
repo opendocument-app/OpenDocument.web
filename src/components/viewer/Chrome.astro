@@ -158,7 +158,7 @@ const marks = [
     </button>
 
     <!-- Larger text that wraps anew, where the zoom makes a page wider than a
-         phone. Only a text document has it. -->
+         phone. Only a text document has it. Pressed while its popup is open. -->
     <button
       data-viewer-scale-open
       hidden
@@ -166,25 +166,30 @@ const marks = [
       title="Text size for reading"
       aria-label="Text size for reading"
       aria-expanded="false"
-      class={round}
+      aria-haspopup="dialog"
+      class={`${round} aria-expanded:border-primary aria-expanded:bg-primary aria-expanded:text-on-primary`}
     >
       <span aria-hidden="true" class="text-xs font-semibold leading-none">A<span class="text-[0.6rem]">A</span></span>
     </button>
 
     <!-- The renderer's own viewport script zooms the document and reports the
          factor back; these buttons only ask. A phone cannot pinch an iframe,
-         which is why they exist at all. -->
+         which is why they exist at all. The magnifier tells this zoom of the
+         page from the size of the text, which has letters. In the document,
+         Ctrl or Cmd with + - 0, and Ctrl with the wheel or a pinch, zoom too. -->
     <div data-viewer-zoom hidden class="flex shrink-0 items-center gap-0.5">
-      <button data-viewer-zoom-out type="button" aria-label="Zoom out" class={round}
-        >&minus;</button
-      >
+      <button data-viewer-zoom-out type="button" title="Zoom out (Ctrl -)" aria-label="Zoom out" class={round}>
+        <Icon name="zoomOut" class="h-4 w-4" />
+      </button>
       <button
         data-viewer-zoom-level
         type="button"
-        title="Fit to width"
+        title="Zoom: fit to width (Ctrl 0)"
         class="min-w-[3.25rem] rounded-full px-1 py-1 text-xs font-medium tabular-nums transition-colors hover:bg-surface"
       >100%</button>
-      <button data-viewer-zoom-in type="button" aria-label="Zoom in" class={round}>+</button>
+      <button data-viewer-zoom-in type="button" title="Zoom in (Ctrl +)" aria-label="Zoom in" class={round}>
+        <Icon name="zoomIn" class="h-4 w-4" />
+      </button>
     </div>
 
     <!-- Hidden until a document that can be changed *and* written back out is
@@ -261,27 +266,6 @@ const marks = [
   >
   </select>
   <button data-viewer-read-close type="button" title="Stop reading (Escape)" aria-label="Stop reading" class={`${round} ml-auto`}>
-    <Icon name="close" class="h-4 w-4" />
-  </button>
-</div>
-
-<!-- What the text size button opens. It changes what is shown here, never the
-     sizes in the file. -->
-<div
-  data-viewer-scale
-  hidden
-  class="flex shrink-0 items-center gap-2 border-b border-outline-variant bg-surface-container px-4 py-1.5"
->
-  <p class="min-w-0 flex-1 truncate text-xs text-on-surface-variant">Text size for reading. The file keeps its own.</p>
-  <button data-viewer-scale-step="-1" type="button" title="Smaller" aria-label="Smaller" class={round}>&minus;</button>
-  <button
-    data-viewer-scale-level
-    type="button"
-    title="The size the document states"
-    class="min-w-[3.25rem] rounded-full px-1 py-1 text-xs font-medium tabular-nums transition-colors hover:bg-surface"
-  >100%</button>
-  <button data-viewer-scale-step="1" type="button" title="Larger" aria-label="Larger" class={round}>+</button>
-  <button data-viewer-scale-close type="button" title="Close" aria-label="Close the text size" class={round}>
     <Icon name="close" class="h-4 w-4" />
   </button>
 </div>
@@ -574,12 +558,13 @@ const marks = [
       ))
     }
     <!-- A signature drawn once and placed with a tap. It is ink on the page,
-         not a certificate. The arrow draws it again. -->
+         not a certificate. The arrow, a long press or a right click draws a
+         new one. -->
     <span class="flex items-center">
       <button data-viewer-tool="stamp" type="button" title="Place your signature" aria-label="Place your signature" aria-pressed="false" class={tool}>
         <Icon name="signature" class="h-4 w-4" />
       </button>
-      <button data-viewer-sign-open type="button" title="Draw your signature" aria-label="Draw your signature" aria-haspopup="dialog" class={chevron}>
+      <button data-viewer-sign-open type="button" title="Draw a new signature" aria-label="Draw a new signature" aria-haspopup="dialog" class={chevron}>
         <Icon name="chevron" class="h-3 w-3" />
       </button>
     </span>
@@ -643,12 +628,22 @@ const marks = [
     <input data-viewer-sign-keep type="checkbox" />
     Keep it in this browser for next time
   </label>
+  <p class="mt-2 text-xs text-on-surface-variant">Ink on the page, not a digital signature.</p>
   <div class="mt-4 flex justify-end gap-2 text-sm font-medium">
     <button data-viewer-sign-clear type="button" class="mr-auto rounded-full px-3 py-1.5 transition-colors hover:bg-surface-container">Clear</button>
     <button data-viewer-sign-cancel type="button" class="rounded-full px-3 py-1.5 transition-colors hover:bg-surface-container">Cancel</button>
-    <button data-viewer-sign-use disabled type="button" class="rounded-full bg-primary px-4 py-1.5 text-on-primary transition-opacity hover:opacity-90 disabled:opacity-40">Use</button>
+    <button data-viewer-sign-done disabled type="button" class="rounded-full bg-primary px-4 py-1.5 text-on-primary transition-opacity hover:opacity-90 disabled:opacity-40">Done</button>
   </div>
 </dialog>
+
+<!-- While the signature tool is armed. It lets go once the signature is
+     placed, and this goes with it. -->
+<p
+  data-viewer-sign-toast
+  hidden
+  role="status"
+  class="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-md bg-on-surface px-4 py-2.5 text-sm text-surface shadow-lg"
+>Tap where the signature goes.</p>
 
 <!-- The way out of a slide show where the browser has no full screen for a
      page, as on an iPhone, which has no Escape key either. -->
@@ -662,6 +657,36 @@ const marks = [
 >
   <Icon name="close" class="h-5 w-5" />
 </button>
+
+<!-- What the text size button opens, under it, as the palette opens under
+     its arrow: a popup rather than a bar, so the page keeps its room. It
+     changes what is shown here, never the sizes in the file. Ten steps from
+     75% to 300%, as in the apps; the size is kept in this browser for the
+     next text document. A press elsewhere, Escape or the button closes it. -->
+<div
+  data-viewer-scale
+  hidden
+  role="dialog"
+  aria-label="Text size"
+  class="fixed z-50 w-64 rounded-xl border border-outline-variant bg-surface p-3 text-on-surface shadow-lg"
+>
+  <div class="flex items-center gap-1">
+    <p class="flex-1 text-sm font-medium">Text size</p>
+    <button data-viewer-scale-step="-1" type="button" title="Smaller text (Ctrl Alt -)" aria-label="Smaller text" class={round}>
+      <span aria-hidden="true" class="text-[0.65rem] font-semibold leading-none">A</span>
+    </button>
+    <button
+      data-viewer-scale-level
+      type="button"
+      title="Text size: reset to 100%"
+      class="min-w-[3.25rem] rounded-full px-1 py-1 text-xs font-medium tabular-nums transition-colors hover:bg-surface-container"
+    >100%</button>
+    <button data-viewer-scale-step="1" type="button" title="Larger text (Ctrl Alt +)" aria-label="Larger text" class={round}>
+      <span aria-hidden="true" class="text-base font-semibold leading-none">A</span>
+    </button>
+  </div>
+  <p class="mt-2 text-xs text-on-surface-variant">For reading. The file keeps its own.</p>
+</div>
 
 <!-- The palette of the colour tools, under the arrow that opened it: the
      colours picked last, the colours on the page, the apps' forty, and the
