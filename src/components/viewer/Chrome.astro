@@ -175,6 +175,34 @@ const marks = [
       <span aria-hidden="true" class="text-xs font-semibold leading-none">A<span class="text-[0.6rem]">A</span></span>
     </button>
 
+    <!-- One page at a time, turned sideways like a book: a pdf, or a text
+         document. Pressed while it is on. Rendering again would drop an edit,
+         so it is not there while the pen is down. -->
+    <button
+      data-viewer-paged
+      hidden
+      type="button"
+      title={t('viewer.pageByPage')}
+      aria-label={t('viewer.pageByPage')}
+      aria-pressed="false"
+      class={`${round} aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary`}
+    >
+      <Icon name="book" class="h-4 w-4" />
+    </button>
+
+    <!-- The page shown and the way to the next, while one page shows at a
+         time. In the document, the arrow keys, PageUp, PageDown, Home and End
+         turn pages too, and on a touch screen a swipe sideways. -->
+    <div data-viewer-page-turn hidden class="flex shrink-0 items-center gap-0.5">
+      <button data-viewer-page-step="-1" type="button" title={t('viewer.previousPage')} aria-label={t('viewer.previousPage')} class={round}>
+        <Icon name="chevron" class="h-4 w-4 rotate-90" />
+      </button>
+      <span data-viewer-page-number class="min-w-[2.5rem] px-1 text-center sm:min-w-[3.25rem] text-xs font-medium tabular-nums"></span>
+      <button data-viewer-page-step="1" type="button" title={t('viewer.nextPage')} aria-label={t('viewer.nextPage')} class={round}>
+        <Icon name="chevron" class="h-4 w-4 -rotate-90" />
+      </button>
+    </div>
+
     <!-- The renderer's own viewport script zooms the document and reports the
          factor back; these buttons only ask. A phone cannot pinch an iframe,
          which is why they exist at all. The magnifier tells this zoom of the

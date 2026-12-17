@@ -97,6 +97,46 @@ function scaleStep(scale: number, direction: number): number | null {
   return next ?? null;
 }
 
+/* One page at a time, turned sideways like a book, for a pdf and for a text
+   document. The two are kept apart, because a book reads well this way and a
+   form does not. Off until the reader turns it on, and then kept in this
+   browser, so the next pdf or text document opens the same way. */
+type Paged = 'pdf' | 'text';
+const PAGED_KEYS: Record<Paged, string> = {
+  pdf: 'odr-pdf-page-by-page',
+  text: 'odr-text-page-by-page',
+};
+
+function keptPaged(kind: Paged): boolean {
+  try {
+    return localStorage.getItem(PAGED_KEYS[kind]) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+/* Which of the two a file is: a pdf, or a document of text such as odt, docx,
+   doc or rtf. Plain text and markdown have no pages; neither does the rest. */
+function pagedKindOf(odr: any, info: any): Paged | null {
+  if (info?.extensions?.includes('pdf')) return 'pdf';
+  const text =
+    info?.documentType === odr.enums.DocumentType?.text &&
+    info?.category === odr.enums.FileCategory?.document;
+  return text ? 'text' : null;
+}
+
+/* One page at a time fills the view, without the column's gaps and shadows.
+   A text document shows as pages for it. The page fits the width of the
+   frame, as the column does: the automatic fit leaves a text page at 100%. */
+function layOutPages(odr: any, options: Record<string, unknown>) {
+  options.pageLayout = odr.enums.HtmlPageLayout?.single;
+  options.pageBorders = false;
+  options.textDocumentMargin = true;
+  options.textDocumentPagination = true;
+  options.textDocumentPageBorders = false;
+  options.viewportMode = odr.enums.HtmlViewportMode?.fit_width_by_view;
+}
+
 /* How long a press on the signature tool takes to draw a new one instead. */
 const LONG_PRESS_MS = 500;
 
@@ -432,6 +472,10 @@ export function mountViewer({
   const presentBtn = need<HTMLButtonElement>('present');
   const presentStopBtn = need<HTMLButtonElement>('present-stop');
   const scaleOpenBtn = need<HTMLButtonElement>('scale-open');
+  const pagedBtn = need<HTMLButtonElement>('paged');
+  const pageTurn = need('page-turn');
+  const pageStepBtns = all<HTMLButtonElement>('page-step');
+  const pageNumber = need('page-number');
   const scalePopup = need('scale');
   const scaleStepBtns = all<HTMLButtonElement>('scale-step');
   const scaleLevel = need<HTMLButtonElement>('scale-level');
@@ -549,6 +593,14 @@ export function mountViewer({
   let sheetNames: string[] = [];
   /** The sheet or slide the page shows, from 0, as it reports it. */
   let pageIndex = 0;
+  /** Whether the open document can show one page at a time, and as which
+      kind; whether it does; and the pages it has laid out so far. */
+  let pagedKind: Paged | null = null;
+  let paged = false;
+  let pageCount = 0;
+  /** What opens the document again in another layout: the bytes last saved,
+      or the type of a blank one, and the options it opened with. */
+  let reopen: { bytes: Uint8Array | null; blank: number | undefined; options: Record<string, unknown> } | null = null;
   /** Where the reader was, for the next frame to go to once it reports in. */
   let positionOnReady: unknown = null;
   /** The archive entry that takes the focus once the frame reports in. */
@@ -846,6 +898,24 @@ export function mountViewer({
     scaleOpenBtn.hidden = textScale === null;
     // A phone's bar has no room for them beside undo and redo.
     for (const b of [presentBtn, scaleOpenBtn]) b.classList.toggle('max-sm:hidden', modeOn);
+    // A new layout is a new render, which would drop an edit, so it waits
+    // for the pen to go up and for the changes to be saved.
+    pagedBtn.hidden = !pagedKind || modeOn;
+    pagedBtn.disabled = dirty();
+    pagedBtn.setAttribute('aria-pressed', String(paged));
+    pageTurn.hidden = !paged;
+    // A phone's bar has no room for the zoom beside them, and a page fills
+    // the view.
+    zoomBar.classList.toggle('max-sm:hidden', paged);
+    if (paged) {
+      const count = Math.max(pageCount, pageIndex + 1);
+      pageNumber.textContent = `${num(pageIndex + 1)} / ${num(count)}`;
+      pageNumber.setAttribute('aria-label', t('viewer.pageOf', { page: num(pageIndex + 1), count: num(count) }));
+      for (const b of pageStepBtns) {
+        const to = pageIndex + Number(b.dataset.viewerPageStep);
+        b.disabled = to < 0 || to >= count;
+      }
+    }
 
     tools.hidden = !modeOn;
     history.hidden = !modeOn;
@@ -1419,8 +1489,10 @@ export function mountViewer({
         const payload = await ask('annotation.getAnnotations');
         if (!payload) throw new Error(t('viewer.marksUnreadable'));
         const count = marks;
-        await writeBytes(currentDoc.annotate(payload), currentName);
+        const bytes = currentDoc.annotate(payload);
+        await writeBytes(bytes, currentName);
         savedMarks = count;
+        if (reopen) reopen.bytes = bytes;
       } else {
         const payload = await ask('editing.getOperations');
         if (!payload) throw new Error(t('viewer.editsUnreadable'));
@@ -1435,8 +1507,10 @@ export function mountViewer({
         editDirty = false;
         const stale = staleCount;
         const recalc = sheet ? currentDoc.recalculate() : null;
-        await writeBytes(encrypted ? currentDoc.save(savePassword ?? '') : currentDoc.save(), currentName);
+        const bytes = encrypted ? currentDoc.save(savePassword ?? '') : currentDoc.save();
+        await writeBytes(bytes, currentName);
         engineDirty = false;
+        if (reopen) reopen.bytes = bytes;
         const removed = ops.some((o) => o.op === 'removeSheet');
         const named = recalc && Object.values(recalc).some((cells: any) => cells.length);
         // Not over something typed while the file was written.
@@ -1512,6 +1586,10 @@ export function mountViewer({
     sheetEdits = false;
     sheetNames = [];
     pageIndex = 0;
+    pagedKind = null;
+    paged = false;
+    pageCount = 0;
+    reopen = null;
     positionOnReady = null;
     entryOnReady = null;
     engineDirty = false;
@@ -1599,6 +1677,70 @@ export function mountViewer({
     mountFrame(html);
   }
 
+  /* The pages of a text document laid out so far, a moment after a turn. */
+  let recountTimer: number | undefined;
+  function recount() {
+    window.clearTimeout(recountTimer);
+    const frame = currentFrame;
+    recountTimer = window.setTimeout(async () => {
+      const count = Number(await ask('getPageCount').catch(() => 0));
+      if (frame !== currentFrame || !count || count === pageCount) return;
+      pageCount = count;
+      paintChrome();
+    }, 600);
+  }
+
+  /*
+    Page by page, on or off, for this kind of document from now on. The engine
+    lays the pages out when it opens the file, so the file opens again: from
+    the bytes last saved, with the password that opened it, at the text size
+    shown. The new frame goes to where the reader was: the page of a pdf, the
+    line at the top of a text.
+  */
+  async function setPaged(on: boolean) {
+    const kind = pagedKind;
+    const from = reopen;
+    if (!kind || !from || on === paged || modeOn || dirty()) return;
+    const doc = currentDoc;
+    const position = await ask('getPosition').catch(() => null);
+    if (currentDoc !== doc || modeOn || dirty()) return;
+    const odr = await loadOdr();
+    const options = { ...from.options };
+    if (on) layOutPages(odr, options);
+    if (textScale !== null) options.textScale = textScale;
+    let next: any = null;
+    let html: string;
+    try {
+      next = from.bytes ? odr.open(from.bytes, options) : odr.create(from.blank, options);
+      if (next.isPasswordEncrypted()) next.decrypt(savePassword ?? '');
+      html = next.render(0).html;
+    } catch (e: any) {
+      next?.close();
+      showAlert(t('viewer.couldNotOpen', { name: currentName }));
+      return;
+    }
+    try {
+      if (on) localStorage.setItem(PAGED_KEYS[kind], 'true');
+      else localStorage.removeItem(PAGED_KEYS[kind]);
+    } catch {
+      // a browser that keeps nothing asks again for each document
+    }
+    currentDoc?.close();
+    currentDoc = next;
+    paged = on;
+    pageIndex = 0;
+    pageCount = 0;
+    // What was saved is in the file now, and the new frame starts clean.
+    marks = 0;
+    savedMarks = 0;
+    canUndo = false;
+    canRedo = false;
+    showRead(false);
+    positionOnReady = position;
+    paintChrome();
+    mountFrame(html);
+  }
+
   /*
     The frame's side of the conversation. Only the current frame is listened
     to: a message from a frame that was torn down, or from anything else on
@@ -1676,11 +1818,12 @@ export function mountViewer({
   async function onReady(page: any) {
     const frame = currentFrame;
     const gestures: string[] = page?.editing?.editable === true ? page.editing.gestures : [];
-    const [zoom, shown, scale, layouts] = await Promise.all([
+    const [zoom, shown, scale, layouts, count] = await Promise.all([
       ask('getZoom').catch(() => 1),
       page?.pages ? ask('getPage').catch(() => 0) : 0,
       page?.textScale ? ask('getTextScale').catch(() => null) : null,
       gestures.includes('insertSlide') ? ask('editing.slideLayouts').catch(() => []) : [],
+      paged ? ask('getPageCount').catch(() => 0) : 0,
     ]);
     if (!frame || currentFrame !== frame) return;
 
@@ -1702,6 +1845,7 @@ export function mountViewer({
     textScale = scale;
     paintScale();
     pageIndex = Number(shown) || 0;
+    pageCount = Number(count) || 0;
     // A frame rendered again after a save has lost the hits, so the search
     // runs again.
     if (canFind && !findStrip.hidden && findText.value) search(0);
@@ -1768,6 +1912,10 @@ export function mountViewer({
         // Only the sheet shown is read, so another tab ends the reading.
         if (sheet && pageIndex !== (Number(detail?.page) || 0)) showRead(false);
         pageIndex = Number(detail?.page) || 0;
+        // A text document has more pages as the pagination lays them out,
+        // a while after the turn.
+        pageCount = Number(detail?.count) || pageCount;
+        if (paged && pagedKind === 'text') recount();
         paintChrome();
         break;
       case 'editRefused':
@@ -2014,6 +2162,10 @@ export function mountViewer({
     // app does, rather than every sheet one below the other.
     const single = odr.enums.HtmlPageLayout?.single;
     if (spreadsheet && single !== undefined) options.pageLayout = single;
+    reopen = { bytes, blank, options: { ...options } };
+    pagedKind = pagedKindOf(odr, info);
+    paged = pagedKind !== null && single !== undefined && keptPaged(pagedKind);
+    if (paged) layOutPages(odr, options);
 
     try {
       if (bytes) {
@@ -2595,6 +2747,12 @@ export function mountViewer({
   });
 
   scaleOpenBtn.addEventListener('click', () => showScale(scalePopup.hidden === true));
+  pagedBtn.addEventListener('click', () => void setPaged(!paged));
+  for (const b of pageStepBtns) {
+    // The focus stays in the document, for its keys to turn on.
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => call('setPage', pageIndex + Number(b.dataset.viewerPageStep)));
+  }
   // A press outside closes it, in the page here or in the document, which
   // reports it as `press`; so do Escape and a scroll, as for the palette.
   document.addEventListener('mousedown', (e) => {
