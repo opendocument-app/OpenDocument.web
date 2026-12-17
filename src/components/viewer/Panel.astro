@@ -5,6 +5,9 @@
   much room the zone gets.
 */
 import Icon from '../Icon.astro';
+import { pageContext } from '../../i18n';
+
+const { t } = pageContext(Astro.url);
 
 interface Props {
   /** The box the zone sits in; the demo pads it, the full-screen page fills. */
@@ -60,9 +63,9 @@ const blanks: { ext: string; tone: 'text' | 'sheet' | 'slide' }[] = [
 ];
 
 const titles: Record<Does, string> = {
-  edit: 'Opens, edits and saves',
-  mark: 'Opens, takes marks and page changes, and saves',
-  read: 'Opens — this format is read here, not written',
+  edit: t('viewer.doesEdit'),
+  mark: t('viewer.doesMark'),
+  read: t('viewer.doesRead'),
 };
 
 /* The tile is drawn in the format's colour: the sheet's tint and its edge, and
@@ -95,23 +98,23 @@ const tones = {
       <span data-viewer-icon-lock hidden class="block"><Icon name="lock" class="h-7 w-7" /></span>
     </div>
 
-    <p data-viewer-status class="text-lg font-medium">Drop a document here</p>
+    <p data-viewer-status class="text-lg font-medium">{t('viewer.dropHere')}</p>
     <p data-viewer-hint class="mt-2 text-sm text-on-surface-variant">
-      ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF and more — it stays on your device
+      {t('viewer.idleHint')}
     </p>
 
     <!-- The password of an encrypted document. The engine decrypts it here,
          in the wasm, so the password goes nowhere. The form is not submitted:
          the viewer takes the submit event and reads the field. -->
     <form data-viewer-password hidden class="mt-6 flex w-full max-w-sm flex-col items-center gap-3">
-      <label class="sr-only" for="viewer-password">Password</label>
+      <label class="sr-only" for="viewer-password">{t('viewer.password')}</label>
       <input
         data-viewer-password-input
         id="viewer-password"
         type="password"
         autocomplete="off"
         spellcheck="false"
-        placeholder="Password"
+        placeholder={t('viewer.password')}
         class="w-full rounded-full border border-outline-variant bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
       />
       <div class="flex items-center gap-3">
@@ -119,14 +122,14 @@ const tones = {
           type="submit"
           class="rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
         >
-          Open
+          {t('viewer.open')}
         </button>
         <button
           data-viewer-password-cancel
           type="button"
           class="rounded-full border border-outline-variant px-5 py-2.5 text-sm font-medium transition-colors hover:bg-surface-container"
         >
-          Cancel
+          {t('viewer.cancel')}
         </button>
       </div>
     </form>
@@ -138,7 +141,7 @@ const tones = {
           type="button"
           class="rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
         >
-          Choose a file
+          {t('viewer.chooseFile')}
         </button>
         <slot name="actions" />
       </div>
@@ -148,7 +151,7 @@ const tones = {
            corner of the ones that can be changed here. -->
       <div class="flex max-w-2xl flex-col items-center gap-3">
         <p class="text-xs text-on-surface-variant">
-          Or try a sample — a pen marks the ones you can change here
+          {t('viewer.trySample')}
         </p>
         <ul class="flex flex-wrap items-start justify-center gap-x-1.5 gap-y-3">
           {
@@ -199,13 +202,13 @@ const tones = {
 
       <!-- Or nothing at all: an empty document, open for typing. -->
       <div class="flex flex-wrap items-center justify-center gap-2">
-        <p class="text-xs text-on-surface-variant">Or start an empty one:</p>
+        <p class="text-xs text-on-surface-variant">{t('viewer.startEmpty')}</p>
         {
           blanks.map((b) => (
             <button
               data-viewer-blank={b.ext}
               type="button"
-              title={`A new, empty ${b.ext.toUpperCase()} file`}
+              title={t('viewer.newEmpty', { ext: b.ext.toUpperCase() })}
               class:list={[
                 'rounded-full border border-outline-variant px-2.5 py-1 text-[11px] font-bold uppercase leading-none tracking-wide transition-colors hover:bg-surface-container',
                 tones[b.tone],

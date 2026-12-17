@@ -1,0 +1,8 @@
+---
+import Home from '../../views/Home.astro';
+import { PREFIXED } from '../../i18n';
+
+export const getStaticPaths = () => PREFIXED.map((l) => ({ params: { lang: l.segment } }));
+---
+
+<Home />

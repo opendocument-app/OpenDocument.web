@@ -1,22 +1,25 @@
 ---
 import Icon from './Icon.astro';
 import { repos } from '../data/links';
+import { pageContext } from '../i18n';
+
+const { t } = pageContext(Astro.url);
 
 const points = [
   {
     icon: 'lock',
-    title: 'Nothing is uploaded',
-    body: 'Documents are decoded on your device. There is no server to send them to, no account to make, and nothing to delete afterwards.',
+    title: t('openness.uploadTitle'),
+    body: t('openness.uploadBody'),
   },
   {
     icon: 'github',
-    title: 'Open source, all of it',
-    body: 'The apps, the rendering engine and its bindings are public. Read the code that opens your files, or build it yourself.',
+    title: t('openness.openTitle'),
+    body: t('openness.openBody'),
   },
   {
     icon: 'heart',
-    title: 'Made in Austria',
-    body: 'A small independent project, not a division of anything. Ads in the free edition pay for the work; the paid edition has none.',
+    title: t('openness.austriaTitle'),
+    body: t('openness.austriaBody'),
   },
 ] as const;
 ---
@@ -25,14 +28,12 @@ const points = [
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <div class="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
       <div>
-        <p class="text-sm font-semibold uppercase tracking-wide text-primary">Privacy</p>
+        <p class="text-sm font-semibold uppercase tracking-wide text-primary">{t('openness.eyebrow')}</p>
         <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-          Privacy you don't have to take on trust
+          {t('openness.title')}
         </h2>
         <p class="mt-4 text-lg leading-relaxed text-on-surface-variant">
-          A document reader sees everything you open with it — contracts, notes,
-          payslips. This one has nowhere to send any of it: there is no server
-          behind the app, and the code that opens your files is public.
+          {t('openness.intro')}
         </p>
         <a
           href={repos.core}
@@ -41,7 +42,7 @@ const points = [
           class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           <Icon name="github" class="h-4 w-4" />
-          Read the source
+          {t('openness.readSource')}
           <Icon name="arrowRight" class="h-4 w-4" />
         </a>
       </div>

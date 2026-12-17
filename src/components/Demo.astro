@@ -3,21 +3,21 @@ import Icon from './Icon.astro';
 import Panel from './viewer/Panel.astro';
 import Chrome from './viewer/Chrome.astro';
 import { repos } from '../data/links';
+import { pageContext, pathOf, rich } from '../i18n';
+
+const { t, locale } = pageContext(Astro.url);
+const tryit = pathOf(locale, 'tryit');
+const link = 'font-medium text-primary underline-offset-4 hover:underline';
 ---
 
 <section id="try" class="border-y border-outline-variant/60 bg-surface-container/40 py-20">
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <div class="mx-auto max-w-2xl text-center">
-      <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">See for yourself</h2>
-      <p class="mt-4 text-lg leading-relaxed text-on-surface-variant">
-        This page runs the same C++ engine as the apps, compiled to WebAssembly.
-        Drop a document below and it is decoded and laid out{' '}
-        <strong class="font-semibold text-on-surface">inside your browser</strong> — nothing is
-        uploaded, and the page works with your network switched off. Then press the pen: type
-        into a text document, make a list or put in a table, change the numbers in a spreadsheet,
-        add a slide to a presentation and show it, sign a PDF or turn its pages —
-        and the disc hands you the file back, written by the same engine.
-      </p>
+      <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">{t('demo.title')}</h2>
+      <p
+        class="mt-4 text-lg leading-relaxed text-on-surface-variant"
+        set:html={rich(t('demo.body'), { strong: '<strong class="font-semibold text-on-surface">' })}
+      />
     </div>
 
     <div
@@ -30,11 +30,11 @@ import { repos } from '../data/links';
         <a
           slot="actions"
           data-viewer-expand
-          href="/tryit"
+          href={tryit}
           class="inline-flex items-center gap-2 rounded-full px-3 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-surface-container"
         >
           <Icon name="expand" class="h-4 w-4" />
-          Full screen
+          {t('demo.fullScreen')}
         </a>
       </Panel>
 
@@ -44,8 +44,8 @@ import { repos } from '../data/links';
           <a
             slot="trailing"
             data-viewer-expand
-            href="/tryit"
-            aria-label="Open the full-screen viewer"
+            href={tryit}
+            aria-label={t('demo.openFullScreen')}
             class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface hover:text-on-surface"
           >
             <Icon name="expand" class="h-4 w-4" />
@@ -57,18 +57,13 @@ import { repos } from '../data/links';
       </div>
     </div>
 
-    <p class="mx-auto mt-5 max-w-2xl text-center text-sm text-on-surface-variant">
-      Powered by{' '}
-      <a
-        href={repos.wasm}
-        target="_blank"
-        rel="noopener"
-        class="font-medium text-primary underline-offset-4 hover:underline">@opendocument/odr-core</a
-      > — the renderer is fetched only when you open something. Want the whole window?{' '}
-      <a href="/tryit" class="font-medium text-primary underline-offset-4 hover:underline"
-        >Open it full screen</a
-      >.
-    </p>
+    <p
+      class="mx-auto mt-5 max-w-2xl text-center text-sm text-on-surface-variant"
+      set:html={rich(t('demo.poweredBy'), {
+        a: `<a href="${repos.wasm}" target="_blank" rel="noopener" class="${link}">`,
+        full: `<a href="${tryit}" class="${link}">`,
+      })}
+    />
   </div>
 </section>
 

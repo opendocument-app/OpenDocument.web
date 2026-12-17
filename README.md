@@ -25,7 +25,12 @@ registered in a build.
 
 | Path | What |
 |---|---|
-| `src/pages/` | `index` (homepage), `privacy`, `tryit` (full-window viewer), `web` (the PWA) |
+| `src/pages/` | `index` (homepage), `privacy`, `tryit` (full-window viewer), `web` (the PWA), and `[lang]/` for the homepage and `tryit` in every other language |
+| `src/views/` | the homepage and `tryit`, shared by the English page and the translated ones |
+| `src/i18n/en.json` | every string of the site, the viewer and the web app, by component; the source |
+| `src/i18n/<lang>.json` | one translation per language, written by `scripts/translate-site.py` |
+| `src/i18n/locales.ts` | the languages: path segment, hreflang, Open Graph locale, store language, name |
+| `src/scripts/strings.ts` | the strings in the browser: the viewer's, and `/web` in the browser's language |
 | `src/scripts/viewer.ts` | the viewer, shared by every page that shows it |
 | `src/scripts/frame-bridge.js` | the script injected into the document frame; tells `viewer.ts` what core does not |
 | `src/scripts/web-app.ts` | PWA features: launched files, install button, updates, recent files |
@@ -35,6 +40,27 @@ registered in a build.
 | `public/samples/` | one sample document per supported format |
 | `scripts/sync-odr.mjs` | copies the renderer into `public/odr/<version>/` before dev and build |
 | `scripts/build-web-sw.mjs` | writes the service worker into `dist/` after the build |
+| `scripts/translate-site.py` | fills missing or changed translations, one `claude -p` per language and a review pass |
+
+## Languages
+
+English is at the root; every other language is under its own path,
+`/de`, `/de/tryit`, with hreflang alternates, a canonical url and its own
+title and description, written for what people search in that language.
+Nothing redirects by `Accept-Language`: the footer links each language. The
+privacy policy is English only. `/web` is one url for every language: it is
+built in English and switches to the browser's language when it starts.
+
+- **A new or changed string:** change `src/i18n/en.json`, use it with
+  `t('section.key')` (`rich()` for a string with tags such as `<a>`), then run
+  `scripts/translate-site.py`. It translates only the keys that are missing or
+  whose English changed since (`scripts/translate-site.lock.json`), and a
+  second agent reviews the whole file. Until it runs, the English shows.
+- **A new language:** add it to `src/i18n/locales.ts` and to `LANGUAGES` in
+  `scripts/translate-site.py`, and run the script with `--languages <it>`.
+- **Markup in `/web`** is found by its English words when the page switches
+  language. A string built from values needs `data-t` on its element; see
+  `src/scripts/strings.ts`.
 
 ## Things that are easy to break
 
@@ -60,6 +86,8 @@ registered in a build.
   manifest are `no-cache`.
 - **`/app-ads.txt` must stay at the domain root.** It carries the AdMob
   publisher line for the free apps.
+- **Store links carry a campaign** (`<page>-<lang>`): `referrer` and `hl`
+  for Google Play, `pt` and `ct` for the App Store. See `src/data/links.ts`.
 - **Store IDs differ by platform.** `at.tomtasche.reader` is the free app on
   Android but the paid app on iOS. Pick links by edition and platform; see
   `src/data/links.ts`.

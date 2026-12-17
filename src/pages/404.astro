@@ -1,30 +1,65 @@
 ---
+/*
+  Firebase serves this one page for every missing path, whatever its
+  language. It is built in English, and a missing path under a language,
+  such as `/de/…`, swaps in that language's words before it paints.
+*/
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
+import { DEFAULT, PREFIXED, pathOf, useT } from '../i18n';
+
+const t = useT(DEFAULT);
+const translations = Object.fromEntries(
+  PREFIXED.map((l) => {
+    const tl = useT(l);
+    return [
+      l.segment,
+      {
+        lang: l.hreflang,
+        home: pathOf(l, 'home'),
+        title: tl('notFound.title'),
+        heading: tl('notFound.heading'),
+        body: tl('notFound.body'),
+        back: tl('notFound.back'),
+      },
+    ];
+  }),
+);
 ---
 
-<Base
-  title="Page not found — OpenDocument Reader"
-  description="That page does not exist. Head back to opendocument.app."
->
+<Base title={t('notFound.title')} description={t('notFound.description')}>
   <main class="grid min-h-screen place-items-center px-6 text-center">
     <div>
       <Logo class="mx-auto h-16 w-16" title="OpenDocument Reader" />
       <p class="mt-8 text-sm font-semibold uppercase tracking-wide text-on-surface-variant">
         404
       </p>
-      <h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-        This page could not be opened
+      <h1 data-not-found="heading" class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+        {t('notFound.heading')}
       </h1>
-      <p class="mx-auto mt-4 max-w-md leading-relaxed text-on-surface-variant">
-        Unlike your documents, which almost certainly can be.
+      <p data-not-found="body" class="mx-auto mt-4 max-w-md leading-relaxed text-on-surface-variant">
+        {t('notFound.body')}
       </p>
       <a
+        data-not-found="back"
         href="/"
         class="mt-8 inline-block rounded-full bg-primary px-6 py-3 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
       >
-        Back to OpenDocument Reader
+        {t('notFound.back')}
       </a>
     </div>
   </main>
+  <script is:inline define:vars={{ translations }}>
+    (function () {
+      var words = translations[location.pathname.split('/')[1]];
+      if (!words) return;
+      document.documentElement.lang = words.lang;
+      document.title = words.title;
+      for (var key of ['heading', 'body', 'back']) {
+        var el = document.querySelector('[data-not-found="' + key + '"]');
+        if (el) el.textContent = words[key];
+      }
+      document.querySelector('[data-not-found="back"]').setAttribute('href', words.home);
+    })();
+  </script>
 </Base>

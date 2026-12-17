@@ -14,6 +14,9 @@
   - The install button shows only where the browser lets a page install
     itself, and only on a computer: on a phone, the store apps come first.
 
+  - It is in the language of the browser, from the same strings as the
+    site, so it stays one url and one app for every language.
+
   `/tryit` stays the demo of the website. It registers no service worker, so a
   visitor of the website never downloads the renderer for later.
 */
@@ -22,14 +25,19 @@ import Logo from '../components/Logo.astro';
 import Icon from '../components/Icon.astro';
 import AppHome from '../components/viewer/AppHome.astro';
 import Chrome from '../components/viewer/Chrome.astro';
+import { DEFAULT, rich, useT } from '../i18n';
+
+/* Built in English. `src/scripts/strings.ts` puts the page into the
+   language of the browser when it starts. */
+const t = useT(DEFAULT);
 
 const pill =
   'flex shrink-0 items-center gap-1.5 rounded-full border border-outline px-3 py-1 text-xs font-medium transition-colors hover:bg-surface';
 ---
 
 <Base
-  title="OpenDocument Reader for the web"
-  description="Open ODT, ODS, ODP, DOCX, XLSX, PPTX and PDF files in your browser, edit a text document, a spreadsheet or a presentation, mark up or sign a PDF, and save the result. Install it as an app on your computer: it works offline, and nothing is uploaded."
+  title={t('web.title')}
+  description={t('web.description')}
   bodyClass="overflow-hidden"
 >
   <Fragment slot="head">
@@ -63,12 +71,12 @@ const pill =
         <!-- Chrome and Edge: the browser's own install dialog. -->
         <button data-web-install hidden type="button" class={pill}>
           <Icon name="download" class="h-3.5 w-3.5" />
-          Install app
+          {t('web.installApp')}
         </button>
         <!-- Safari on macOS has no install event, only a menu item. -->
         <button data-web-dock hidden type="button" popovertarget="web-dock-hint" class={pill}>
           <Icon name="download" class="h-3.5 w-3.5" />
-          Add to Dock
+          {t('web.addToDock')}
         </button>
       </div>
     </Chrome>
@@ -84,11 +92,11 @@ const pill =
 
   <div
     id="web-dock-hint"
+    data-t={JSON.stringify({ html: ['web.dockHint'] })}
     popover
     class="mt-14 mr-4 mb-0 ml-auto max-w-xs rounded-2xl border border-outline-variant bg-surface p-4 text-sm leading-relaxed text-on-surface shadow-xl"
   >
-    In Safari, choose <strong>File → Add to Dock</strong>. The app then opens in its own window,
-    also without a connection.
+    <Fragment set:html={rich(t('web.dockHint'), { strong: '<strong>' })} />
   </div>
 
   <!-- A new version is in the cache and waits for this one to close. -->
@@ -98,20 +106,20 @@ const pill =
     role="status"
     class="fixed bottom-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl border border-outline-variant bg-surface px-4 py-3 text-sm shadow-xl"
   >
-    <p class="min-w-0 flex-1 leading-snug">A new version is ready.</p>
+    <p class="min-w-0 flex-1 leading-snug">{t('web.updateReady')}</p>
     <button
       data-web-update-now
       type="button"
-      title="Restart the app now. An open document closes. Unsaved changes get a warning first."
+      title={t('web.restartTitle')}
       class="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-medium text-on-primary transition-opacity hover:opacity-90"
     >
-      Restart
+      {t('web.restart')}
     </button>
     <button
       data-web-update-later
       type="button"
-      aria-label="Later"
-      title="Later. The new version starts the next time you open the app."
+      aria-label={t('web.later')}
+      title={t('web.laterTitle')}
       class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-surface-container"
     >
       <Icon name="close" class="h-4 w-4" />
@@ -122,6 +130,9 @@ const pill =
 <script>
   import { mountViewer } from '../scripts/viewer';
   import { startWebApp } from '../scripts/web-app';
+  import { speakBrowserLanguage, t } from '../scripts/strings';
+
+  await speakBrowserLanguage();
 
   const root = document.getElementById('viewer');
   if (root) {
@@ -131,10 +142,8 @@ const pill =
     const viewer = mountViewer({
       root,
       saveInPlace: true,
-      idleTitle: 'Start',
-      idleHint: canDrop
-        ? 'Make a new document, or open one. You can also drop a file anywhere in this window.'
-        : 'Make a new document, or open one.',
+      idleTitle: t('web.start'),
+      idleHint: canDrop ? t('web.hintDrop') : t('web.hint'),
       onDocument: app.documentChanged,
     });
     app.attach(viewer);

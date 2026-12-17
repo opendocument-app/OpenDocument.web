@@ -1,47 +1,60 @@
 ---
 import Logo from './Logo.astro';
 import Icon from './Icon.astro';
-import { contact, funding, packages, repos, stores } from '../data/links';
+import { contact, funding, packages, repos } from '../data/links';
+import { LOCALES, pageContext, pathOf, type Page } from '../i18n';
+
+interface Props {
+  /** The page the language switcher links to in each language. */
+  page?: Page;
+}
+const { page = 'home' } = Astro.props;
+const { t, links, anchor, locale } = pageContext(Astro.url);
 
 const columns = [
   {
-    title: 'Get it',
+    title: t('footer.getIt'),
     links: [
-      { label: 'Google Play', href: stores.android.free, external: true },
-      { label: 'App Store', href: stores.ios.free, external: true },
-      { label: 'F-Droid', href: stores.fdroid, external: true },
-      { label: 'Obtainium', href: stores.obtainium, external: true },
-      { label: 'Web app', href: '/web', external: false },
+      { label: 'Google Play', href: links.android, external: true },
+      { label: 'App Store', href: links.ios, external: true },
+      { label: 'F-Droid', href: links.fdroid, external: true },
+      { label: 'Obtainium', href: links.obtainium, external: true },
+      { label: t('footer.webApp'), href: '/web', external: false },
     ],
   },
   {
-    title: 'Developers',
+    title: t('footer.developers'),
     links: [
       { label: 'GitHub', href: repos.org, external: true },
       { label: 'npm', href: packages.npm, external: true },
       { label: 'PyPI', href: packages.pypi, external: true },
       { label: 'OpenDocument.core', href: repos.core, external: true },
-      { label: 'Sponsor', href: funding.sponsors, external: true },
+      { label: t('footer.sponsor'), href: funding.sponsors, external: true },
     ],
   },
   {
-    title: 'This page',
+    title: t('footer.thisPage'),
     links: [
-      { label: 'Try it', href: '/#try', external: false },
-      { label: 'Features', href: '/#features', external: false },
-      { label: 'Formats', href: '/#formats', external: false },
-      { label: 'Privacy', href: '/#privacy', external: false },
-      { label: 'Download', href: '/#download', external: false },
+      { label: t('footer.tryIt'), href: anchor('try'), external: false },
+      { label: t('footer.features'), href: anchor('features'), external: false },
+      { label: t('footer.formats'), href: anchor('formats'), external: false },
+      { label: t('footer.privacy'), href: anchor('privacy'), external: false },
+      { label: t('footer.download'), href: anchor('download'), external: false },
     ],
   },
   {
-    title: 'Contact',
+    title: t('footer.contact'),
     links: [
-      { label: 'Support', href: contact.support, external: false },
-      { label: 'Privacy policy', href: contact.privacy, external: false },
+      { label: t('footer.support'), href: contact.support, external: false },
+      {
+        // The policy is in English only.
+        label: locale === LOCALES[0] ? t('footer.privacyPolicy') : t('footer.privacyPolicyEnglish'),
+        href: contact.privacy,
+        external: false,
+      },
     ],
   },
-] as const;
+];
 
 const year = new Date().getFullYear();
 ---
@@ -55,8 +68,7 @@ const year = new Date().getFullYear();
           OpenDocument&nbsp;Reader
         </div>
         <p class="mt-4 max-w-xs text-sm leading-relaxed text-on-surface-variant">
-          View OpenOffice and LibreOffice documents on the go. Open source, made
-          in Austria.
+          {t('footer.tagline')}
         </p>
         <a
           href={contact.support}
@@ -90,13 +102,40 @@ const year = new Date().getFullYear();
       }
     </div>
 
+    <!-- The same page in every language, each named in itself. -->
+    <nav aria-label={t('footer.language')} class="mt-12 border-t border-outline-variant/60 pt-6">
+      <h3 class="flex items-center gap-2 text-sm font-semibold">
+        <Icon name="globe" class="h-4 w-4" />
+        {t('footer.language')}
+      </h3>
+      <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {
+          LOCALES.map((l) => (
+            <li>
+              <a
+                href={pathOf(l, page)}
+                lang={l.hreflang}
+                hreflang={l.hreflang}
+                aria-current={l === locale ? 'page' : undefined}
+                class:list={[
+                  'transition-colors hover:text-primary',
+                  l === locale ? 'font-semibold text-on-surface' : 'text-on-surface-variant',
+                ]}
+              >
+                {l.name}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
     <div
-      class="mt-12 flex flex-col gap-3 border-t border-outline-variant/60 pt-6 text-sm text-on-surface-variant sm:flex-row sm:items-center"
+      class="mt-6 flex flex-col gap-3 border-t border-outline-variant/60 pt-6 text-sm text-on-surface-variant sm:flex-row sm:items-center"
     >
       <p>© {year} Stefl und Taschauer OG</p>
       <p class="sm:ml-auto">
-        Not affiliated with OpenOffice, LibreOffice, Apache or The Document
-        Foundation.
+        {t('footer.notAffiliated')}
       </p>
     </div>
   </div>

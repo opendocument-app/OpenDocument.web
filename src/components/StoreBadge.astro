@@ -11,11 +11,16 @@
   to a common button height and the baked-in clear space is pulled back out; the
   flex gap around them supplies it again, uniformly.
 
+  The artwork is the English badge in every language; only its alt text is
+  translated.
+
   The bleed sits on the link, not on the image: negative margins on the image
   shrink the shrink-to-fit width of its own containing block, which preflight's
   `img { max-width: 100% }` then resolves against — clamping the width while the
   set height stays put, and squashing the badge.
 */
+import { pageContext } from '../i18n';
+
 interface Props {
   store: 'play' | 'appstore' | 'fdroid' | 'obtainium';
   href: string;
@@ -25,6 +30,7 @@ interface Props {
   class?: string;
 }
 const { store, href, height = 48, class: className } = Astro.props;
+const { t } = pageContext(Astro.url);
 
 // Fraction of the PNG frame's height occupied by the button, from the alpha
 // bounding box. The horizontal inset is the same 41px, so one bleed covers both
@@ -34,25 +40,25 @@ const CLEAR_SPACE_RATIO = 0.672;
 const assets = {
   play: {
     src: '/badges/google-play.png',
-    alt: 'Get it on Google Play',
+    alt: t('badges.play'),
     ratio: 646 / 250,
     padded: true,
   },
   appstore: {
     src: '/badges/app-store.svg',
-    alt: 'Download on the App Store',
+    alt: t('badges.appstore'),
     ratio: 120 / 40,
     padded: false,
   },
   fdroid: {
     src: '/badges/fdroid.png',
-    alt: 'Get it on F-Droid',
+    alt: t('badges.fdroid'),
     ratio: 646 / 250,
     padded: true,
   },
   obtainium: {
     src: '/badges/obtainium.png',
-    alt: 'Get it on Obtainium',
+    alt: t('badges.obtainium'),
     ratio: 646 / 250,
     padded: true,
   },
