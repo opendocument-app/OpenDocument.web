@@ -597,6 +597,8 @@ export function mountViewer({
       kind; whether it does; and the pages it has laid out so far. */
   let pagedKind: Paged | null = null;
   let paged = false;
+  /** A switch under way: a second press waits for the first to finish. */
+  let pagedSwitching = false;
   let pageCount = 0;
   /** What opens the document again in another layout: the bytes last saved,
       or the type of a blank one, and the options it opened with. */
@@ -901,7 +903,7 @@ export function mountViewer({
     // A new layout is a new render, which would drop an edit, so it waits
     // for the pen to go up and for the changes to be saved.
     pagedBtn.hidden = !pagedKind || modeOn;
-    pagedBtn.disabled = dirty();
+    pagedBtn.disabled = dirty() || pagedSwitching;
     pagedBtn.setAttribute('aria-pressed', String(paged));
     pageTurn.hidden = !paged;
     // A phone's bar has no room for the zoom beside them, and a page fills
@@ -1700,11 +1702,25 @@ export function mountViewer({
   async function setPaged(on: boolean) {
     const kind = pagedKind;
     const from = reopen;
-    if (!kind || !from || on === paged || modeOn || dirty()) return;
+    if (!kind || !from || on === paged || modeOn || dirty() || pagedSwitching) return;
+    pagedSwitching = true;
+    paintChrome();
+    try {
+      await switchPaged(on, kind, from);
+    } finally {
+      pagedSwitching = false;
+      paintChrome();
+    }
+  }
+
+  async function switchPaged(on: boolean, kind: Paged, from: NonNullable<typeof reopen>) {
     const doc = currentDoc;
     const position = await ask('getPosition').catch(() => null);
     if (currentDoc !== doc || modeOn || dirty()) return;
     const odr = await loadOdr();
+    // The engine works synchronously, so the disabled button paints first.
+    await nextFrame();
+    if (currentDoc !== doc || modeOn || dirty()) return;
     const options = { ...from.options };
     if (on) layOutPages(odr, options);
     if (textScale !== null) options.textScale = textScale;
@@ -2163,8 +2179,9 @@ export function mountViewer({
     const single = odr.enums.HtmlPageLayout?.single;
     if (spreadsheet && single !== undefined) options.pageLayout = single;
     reopen = { bytes, blank, options: { ...options } };
-    pagedKind = pagedKindOf(odr, info);
-    paged = pagedKind !== null && single !== undefined && keptPaged(pagedKind);
+    // A renderer without the single layout has no pages to turn.
+    pagedKind = single === undefined ? null : pagedKindOf(odr, info);
+    paged = pagedKind !== null && keptPaged(pagedKind);
     if (paged) layOutPages(odr, options);
 
     try {
