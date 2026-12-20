@@ -98,6 +98,12 @@ export const packages = {
 /* Guides and the API reference of the engine, published from the core repository. */
 export const docs = 'https://docs.opendocument.app/';
 
+export const guides = {
+  javascript: `${docs}bindings/javascript/`,
+  python: `${docs}bindings/python/`,
+  cpp: `${docs}cpp-setup/`,
+} as const;
+
 export const repos = {
   org: 'https://github.com/opendocument-app',
   core: 'https://github.com/opendocument-app/OpenDocument.core',
