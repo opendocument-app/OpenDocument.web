@@ -103,6 +103,7 @@
   "developers": {
     "title": "Use the engine yourself",
     "intro": "The part that reads the documents is a C++ library called <a>OpenDocument.core</a>. It is published for the web and for Python, under the MPL-2.0.",
+    "docs": "The <a>documentation</a> has guides and an API reference for C++, Python, Java and Android, Swift and JavaScript.",
     "npmBody": "The engine as WebAssembly. Render documents to HTML in a browser or in Node, with no server — it is what the demo above runs on.",
     "pypiBody": "Python bindings to the same C++ library, for batch conversion, indexing pipelines and anything that needs documents as text.",
     "githubBody": "The C++ engine, the Android and iOS apps, the rendering test corpus and the packaging recipes. Issues and pull requests welcome.",
@@ -121,6 +122,7 @@
     "getIt": "Get it",
     "webApp": "Web app",
     "developers": "Developers",
+    "documentation": "Documentation",
     "sponsor": "Sponsor",
     "thisPage": "This page",
     "tryIt": "Try it",

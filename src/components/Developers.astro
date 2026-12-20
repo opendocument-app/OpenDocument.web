@@ -1,6 +1,6 @@
 ---
 import Icon from './Icon.astro';
-import { funding, packages, repos } from '../data/links';
+import { docs, funding, packages, repos } from '../data/links';
 import { pageContext, rich } from '../i18n';
 
 const { t } = pageContext(Astro.url);
@@ -46,6 +46,12 @@ const distributions = [
         class="mt-4 text-lg leading-relaxed text-on-surface-variant"
         set:html={rich(t('developers.intro'), {
           a: `<a href="${repos.core}" target="_blank" rel="noopener" class="${link}">`,
+        })}
+      />
+      <p
+        class="mt-4 text-lg leading-relaxed text-on-surface-variant"
+        set:html={rich(t('developers.docs'), {
+          a: `<a href="${docs}" target="_blank" rel="noopener" class="${link}">`,
         })}
       />
     </div>

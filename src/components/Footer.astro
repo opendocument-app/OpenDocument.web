@@ -1,7 +1,7 @@
 ---
 import Logo from './Logo.astro';
 import Icon from './Icon.astro';
-import { contact, funding, packages, repos } from '../data/links';
+import { contact, docs, funding, packages, repos } from '../data/links';
 import { LOCALES, pageContext, pathOf, type Page } from '../i18n';
 
 interface Props {
@@ -25,6 +25,7 @@ const columns = [
   {
     title: t('footer.developers'),
     links: [
+      { label: t('footer.documentation'), href: docs, external: true },
       { label: 'GitHub', href: repos.org, external: true },
       { label: 'npm', href: packages.npm, external: true },
       { label: 'PyPI', href: packages.pypi, external: true },

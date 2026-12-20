@@ -95,6 +95,9 @@ export const packages = {
   github: 'https://github.com/opendocument-app',
 } as const;
 
+/* Guides and the API reference of the engine, published from the core repository. */
+export const docs = 'https://docs.opendocument.app/';
+
 export const repos = {
   org: 'https://github.com/opendocument-app',
   core: 'https://github.com/opendocument-app/OpenDocument.core',
