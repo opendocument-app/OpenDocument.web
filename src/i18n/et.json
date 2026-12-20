@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Kasuta mootorit ise",
-    "intro": "Dokumente loeb C++ teek nimega <a>OpenDocument.core</a>. See on avaldatud veebi ja Pythoni jaoks MPL-2.0 litsentsi all.",
+    "intro": "Dokumente loeb C++ teek nimega <a>OpenDocument.core</a>. See on saadaval veebi, Pythoni, Java, Androidi, iOS-i ja macOS-i jaoks MPL-2.0 litsentsi all.",
+    "docs": "<a>Dokumentatsioonist</a> leiad juhendid ja API kirjelduse C++, Pythoni, Java ja Androidi, Swifti ning JavaScripti jaoks.",
+    "guide": "Juhend",
     "npmBody": "Mootor WebAssemblyna. Renderda dokumente HTML-iks brauseris või Node'is ilma serverita — sellel töötab ka ülalolev demo.",
     "pypiBody": "Pythoni liides samale C++ teegile pakktöötluseks, indekseerimiskonveieriteks ja kõigeks, mis vajab dokumente tekstina.",
     "githubBody": "C++ mootor, Androidi ja iOS-i rakendused, renderdustestide korpus ja pakendamisretseptid. Probleemiteated ja tõmbetaotlused on oodatud.",
@@ -121,6 +123,7 @@
     "getIt": "Hangi",
     "webApp": "Veebirakendus",
     "developers": "Arendajatele",
+    "documentation": "Dokumentatsioon",
     "sponsor": "Toeta",
     "thisPage": "Sellel lehel",
     "tryIt": "Proovi",

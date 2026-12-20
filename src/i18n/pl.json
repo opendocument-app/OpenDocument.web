@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Użyj silnika u siebie",
-    "intro": "Część, która odczytuje dokumenty, to biblioteka C++ o nazwie <a>OpenDocument.core</a>. Jest dostępna dla przeglądarek i dla Pythona na licencji MPL-2.0.",
+    "intro": "Za odczytywanie dokumentów odpowiada biblioteka C++ o nazwie <a>OpenDocument.core</a>. Jest dostępna dla przeglądarek, Pythona, Javy, Androida, iOS i macOS na licencji MPL-2.0.",
+    "docs": "<a>Dokumentacja</a> zawiera przewodniki i opis API dla C++, Pythona, Javy i Androida, Swifta oraz JavaScriptu.",
+    "guide": "Przewodnik",
     "npmBody": "Silnik jako WebAssembly. Renderuj dokumenty do HTML w przeglądarce lub w Node, bez serwera – na tym działa powyższe demo.",
     "pypiBody": "Powiązania Pythona do tej samej biblioteki C++ – do konwersji wsadowej, potoków indeksujących i wszystkiego, co potrzebuje dokumentów jako tekstu.",
     "githubBody": "Silnik C++, aplikacje na Androida i iOS, korpus testów renderowania i receptury pakowania. Zgłoszenia i pull requesty mile widziane.",
@@ -121,6 +123,7 @@
     "getIt": "Pobierz",
     "webApp": "Aplikacja webowa",
     "developers": "Dla programistów",
+    "documentation": "Dokumentacja",
     "sponsor": "Wesprzyj",
     "thisPage": "Na tej stronie",
     "tryIt": "Wypróbuj",

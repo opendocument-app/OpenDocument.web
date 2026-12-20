@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Använd motorn själv",
-    "intro": "Delen som läser dokumenten är ett C++-bibliotek som heter <a>OpenDocument.core</a>. Det är publicerat för webben och för Python, under MPL-2.0.",
+    "intro": "Den del som läser dokumenten är ett C++-bibliotek som heter <a>OpenDocument.core</a>. Det finns för webben, Python, Java, Android, iOS och macOS, under licensen MPL-2.0.",
+    "docs": "I <a>dokumentationen</a> finns guider och en API-referens för C++, Python, Java och Android, Swift och JavaScript.",
+    "guide": "Guide",
     "npmBody": "Motorn som WebAssembly. Rendera dokument till HTML i en webbläsare eller i Node, utan server – det är vad demot ovan körs på.",
     "pypiBody": "Python-bindningar till samma C++-bibliotek, för batchkonvertering, indexeringsflöden och allt som behöver dokument som text.",
     "githubBody": "C++-motorn, apparna för Android och iOS, testkorpusen för rendering och paketeringsrecepten. Ärenden och pull requests är välkomna.",
@@ -121,6 +123,7 @@
     "getIt": "Hämta",
     "webApp": "Webbapp",
     "developers": "Utvecklare",
+    "documentation": "Dokumentation",
     "sponsor": "Sponsra",
     "thisPage": "Den här sidan",
     "tryIt": "Testa",

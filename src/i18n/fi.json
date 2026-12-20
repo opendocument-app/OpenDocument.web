@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Käytä moottoria itse",
-    "intro": "Asiakirjat lukeva osa on C++-kirjasto nimeltä <a>OpenDocument.core</a>. Se on julkaistu webiä ja Pythonia varten MPL-2.0-lisenssillä.",
+    "intro": "Asiakirjat lukee C++-kirjasto nimeltä <a>OpenDocument.core</a>. Siitä on julkaistu versiot verkkokäyttöön sekä Pythonille, Javalle, Androidille, iOS:lle ja macOS:lle MPL-2.0-lisenssillä.",
+    "docs": "<a>Dokumentaatiossa</a> on oppaita ja API-viite C++:lle, Pythonille, Javalle ja Androidille, Swiftille ja JavaScriptille.",
+    "guide": "Opas",
     "npmBody": "Moottori WebAssemblynä. Renderöi asiakirjoja HTML:ksi selaimessa tai Nodessa ilman palvelinta – yllä oleva demo toimii sillä.",
     "pypiBody": "Python-sidokset samaan C++-kirjastoon eräajomuunnoksiin, indeksointiputkiin ja kaikkeen, mikä tarvitsee asiakirjat tekstinä.",
     "githubBody": "C++-moottori, Android- ja iOS-sovellukset, renderöinnin testiaineisto ja paketointiohjeet. Issuet ja pull requestit ovat tervetulleita.",
@@ -121,6 +123,7 @@
     "getIt": "Sovellukset",
     "webApp": "Verkkosovellus",
     "developers": "Kehittäjille",
+    "documentation": "Dokumentaatio",
     "sponsor": "Tue",
     "thisPage": "Tällä sivulla",
     "tryIt": "Kokeile",

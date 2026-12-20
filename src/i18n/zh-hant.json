@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "自己使用這個引擎",
-    "intro": "負責讀取文件的部分是一個名為 <a>OpenDocument.core</a> 的 C++ 程式庫，以 MPL-2.0 授權發布，提供網頁和 Python 版本。",
+    "intro": "負責讀取文件的部分，是名為 <a>OpenDocument.core</a> 的 C++ 程式庫。它以 MPL-2.0 授權發布，提供網頁、Python、Java、Android、iOS 和 macOS 版本。",
+    "docs": "<a>說明文件</a>提供使用指南，以及 C++、Python、Java 與 Android、Swift 和 JavaScript 的 API 參考資料。",
+    "guide": "指南",
     "npmBody": "WebAssembly 版的引擎。在瀏覽器或 Node 中將文件轉譯為 HTML，不需要伺服器 — 上方的示範就是用它執行的。",
     "pypiBody": "同一個 C++ 程式庫的 Python 繫結，適用於批次轉換、索引管線，以及任何需要將文件轉為文字的用途。",
     "githubBody": "C++ 引擎、Android 和 iOS App、轉譯測試資料集以及封裝配方。歡迎提交 Issue 和 Pull Request。",
@@ -121,6 +123,7 @@
     "getIt": "取得 App",
     "webApp": "網頁版 App",
     "developers": "開發人員",
+    "documentation": "說明文件",
     "sponsor": "贊助",
     "thisPage": "本頁",
     "tryIt": "立即試用",

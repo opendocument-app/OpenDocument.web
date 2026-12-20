@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Nutzen Sie die Engine selbst",
-    "intro": "Der Teil, der die Dokumente liest, ist eine C++-Bibliothek namens <a>OpenDocument.core</a>. Sie ist für das Web und für Python veröffentlicht, unter der MPL-2.0.",
+    "intro": "Der Teil, der die Dokumente liest, ist eine C++-Bibliothek namens <a>OpenDocument.core</a>. Sie ist für Web, Python, Java, Android, iOS und macOS unter der MPL-2.0 veröffentlicht.",
+    "docs": "Die <a>Dokumentation</a> bietet Anleitungen und eine API-Referenz für C++, Python, Java und Android, Swift und JavaScript.",
+    "guide": "Anleitung",
     "npmBody": "Die Engine als WebAssembly. Rendern Sie Dokumente im Browser oder in Node zu HTML, ganz ohne Server – darauf läuft auch die Demo oben.",
     "pypiBody": "Python-Bindings für dieselbe C++-Bibliothek – für Stapelkonvertierung, Indexierungs-Pipelines und alles, was Dokumente als Text braucht.",
     "githubBody": "Die C++-Engine, die Android- und iOS-Apps, der Testkorpus fürs Rendering und die Paketierungsrezepte. Issues und Pull Requests sind willkommen.",
@@ -121,6 +123,7 @@
     "getIt": "Herunterladen",
     "webApp": "Web-App",
     "developers": "Entwickler",
+    "documentation": "Dokumentation",
     "sponsor": "Sponsern",
     "thisPage": "Diese Seite",
     "tryIt": "Ausprobieren",

@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Használja a motort maga is",
-    "intro": "A dokumentumokat olvasó rész egy <a>OpenDocument.core</a> nevű C++ könyvtár. Webre és Pythonra is elérhető, MPL-2.0 licenc alatt.",
+    "intro": "A dokumentumokat egy <a>OpenDocument.core</a> nevű C++ könyvtár olvassa be. Elérhető webre, Pythonhoz, Javához, Androidra, iOS-re és macOS-re, MPL-2.0 licenc alatt.",
+    "docs": "A <a>dokumentációban</a> útmutatók és API-referencia található C++-hoz, Pythonhoz, Javához és Androidhoz, Swifthez és JavaScripthez.",
+    "guide": "Útmutató",
     "npmBody": "A motor WebAssemblyként. Jelenítsen meg dokumentumokat HTML-ként böngészőben vagy Node-ban, szerver nélkül – ezen fut a fenti demó is.",
     "pypiBody": "Python-kötések ugyanahhoz a C++ könyvtárhoz, kötegelt konvertáláshoz, indexelési folyamatokhoz és mindenhez, aminek szövegként kellenek a dokumentumok.",
     "githubBody": "A C++ motor, az Android- és iOS-alkalmazások, a megjelenítési tesztkorpusz és a csomagolási receptek. Hibajelentéseket és pull requesteket szívesen fogadunk.",
@@ -121,6 +123,7 @@
     "getIt": "Letöltés",
     "webApp": "Webalkalmazás",
     "developers": "Fejlesztőknek",
+    "documentation": "Dokumentáció",
     "sponsor": "Szponzorálás",
     "thisPage": "Ezen az oldalon",
     "tryIt": "Kipróbálás",

@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Použijte jádro sami",
-    "intro": "Část, která čte dokumenty, je knihovna v C++ s názvem <a>OpenDocument.core</a>. Je vydaná pro web a pro Python, pod licencí MPL-2.0.",
+    "intro": "Část, která čte dokumenty, je knihovna v C++ s názvem <a>OpenDocument.core</a>. Vychází pro web, Python, Javu, Android, iOS a macOS pod licencí MPL-2.0.",
+    "docs": "V <a>dokumentaci</a> najdete příručky a referenci API pro C++, Python, Javu a Android, Swift a JavaScript.",
+    "guide": "Příručka",
     "npmBody": "Jádro jako WebAssembly. Vykreslujte dokumenty do HTML v prohlížeči nebo v Node, bez serveru – právě na tom běží ukázka výše.",
     "pypiBody": "Vazby pro Python ke stejné knihovně v C++, pro dávkové převody, indexovací procesy a cokoli, co potřebuje dokumenty jako text.",
     "githubBody": "Jádro v C++, aplikace pro Android a iOS, testovací sada pro vykreslování a recepty pro balíčkování. Hlášení chyb i pull requesty jsou vítány.",
@@ -121,6 +123,7 @@
     "getIt": "Stáhnout",
     "webApp": "Webová aplikace",
     "developers": "Pro vývojáře",
+    "documentation": "Dokumentace",
     "sponsor": "Podpořit",
     "thisPage": "Na této stránce",
     "tryIt": "Vyzkoušet",

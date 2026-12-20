@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "エンジンを自分で使う",
-    "intro": "ドキュメントを読み込む部分は、<a>OpenDocument.core</a>というC++ライブラリです。Web向けとPython向けに、MPL-2.0ライセンスで公開しています。",
+    "intro": "ドキュメントを読み込む部分は、<a>OpenDocument.core</a>というC++ライブラリです。Web、Python、Java、Android、iOS、macOS向けに、MPL-2.0ライセンスで公開しています。",
+    "docs": "<a>開発者向けドキュメント</a>には、C++、Python、JavaとAndroid、Swift、JavaScriptのガイドとAPIリファレンスがあります。",
+    "guide": "ガイド",
     "npmBody": "WebAssembly版のエンジン。ブラウザやNodeでドキュメントをHTMLにレンダリングでき、サーバーは不要です。上のデモもこれで動いています。",
     "pypiBody": "同じC++ライブラリのPythonバインディング。一括変換、インデックス作成パイプラインなど、ドキュメントをテキストとして扱いたい用途に。",
     "githubBody": "C++エンジン、AndroidアプリとiOSアプリ、レンダリングのテスト用データ、パッケージングのレシピ。IssueやPull Requestを歓迎します。",
@@ -121,6 +123,7 @@
     "getIt": "入手",
     "webApp": "Webアプリ",
     "developers": "開発者向け",
+    "documentation": "開発者向けドキュメント",
     "sponsor": "スポンサー",
     "thisPage": "このページ",
     "tryIt": "試してみる",

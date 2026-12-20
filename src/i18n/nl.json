@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Gebruik de engine zelf",
-    "intro": "Het deel dat de documenten leest, is een C++-bibliotheek genaamd <a>OpenDocument.core</a>. Die is gepubliceerd voor het web en voor Python, onder de MPL-2.0.",
+    "intro": "Het deel dat de documenten leest, is een C++-bibliotheek met de naam <a>OpenDocument.core</a>. Die is beschikbaar voor het web, Python, Java, Android, iOS en macOS, onder de MPL-2.0.",
+    "docs": "In de <a>documentatie</a> vind je handleidingen en een API-referentie voor C++, Python, Java en Android, Swift en JavaScript.",
+    "guide": "Handleiding",
     "npmBody": "De engine als WebAssembly. Render documenten naar HTML in een browser of in Node, zonder server – de demo hierboven draait erop.",
     "pypiBody": "Python-bindings voor dezelfde C++-bibliotheek, voor batchconversie, indexeringspipelines en alles wat documenten als tekst nodig heeft.",
     "githubBody": "De C++-engine, de Android- en iOS-apps, het testcorpus voor de weergave en de packagingrecepten. Issues en pull requests zijn welkom.",
@@ -121,6 +123,7 @@
     "getIt": "Downloaden",
     "webApp": "Web-app",
     "developers": "Ontwikkelaars",
+    "documentation": "Documentatie",
     "sponsor": "Sponsoren",
     "thisPage": "Deze pagina",
     "tryIt": "Uitproberen",

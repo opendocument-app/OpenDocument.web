@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "自己使用这个引擎",
-    "intro": "负责读取文档的是一个名为 <a>OpenDocument.core</a> 的 C++ 库，以 MPL-2.0 许可发布，可用于 Web 和 Python。",
+    "intro": "负责读取文档的部分是一个名为 <a>OpenDocument.core</a> 的 C++ 库，以 MPL-2.0 许可证发布，支持 Web、Python、Java、Android、iOS 和 macOS。",
+    "docs": "<a>开发文档</a>提供使用指南和 API 参考，涵盖 C++、Python、Java 和 Android、Swift 以及 JavaScript。",
+    "guide": "指南",
     "npmBody": "WebAssembly 版引擎。无需服务器，即可在浏览器或 Node 中把文档渲染为 HTML — 上面的演示就是用它运行的。",
     "pypiBody": "同一 C++ 库的 Python 绑定，适用于批量转换、索引流水线以及任何需要把文档转为文本的场景。",
     "githubBody": "C++ 引擎、Android 和 iOS 应用、渲染测试语料以及打包脚本。欢迎提交 Issue 和 Pull Request。",
@@ -121,6 +123,7 @@
     "getIt": "获取",
     "webApp": "网页版",
     "developers": "开发者",
+    "documentation": "开发文档",
     "sponsor": "赞助",
     "thisPage": "本页",
     "tryIt": "试用",

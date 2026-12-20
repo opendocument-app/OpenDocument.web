@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Fes servir el motor tu mateix",
-    "intro": "La part que llegeix els documents és una biblioteca C++ anomenada <a>OpenDocument.core</a>. Es publica per al web i per a Python, sota la llicència MPL-2.0.",
+    "intro": "La part que llegeix els documents és una biblioteca C++ anomenada <a>OpenDocument.core</a>. Es publica per al web, Python, Java, Android, iOS i macOS, amb la llicència MPL-2.0.",
+    "docs": "La <a>documentació</a> inclou guies i una referència de l'API per a C++, Python, Java i Android, Swift i JavaScript.",
+    "guide": "Guia",
     "npmBody": "El motor com a WebAssembly. Renderitza documents a HTML en un navegador o a Node, sense servidor: és el que fa funcionar la demostració de més amunt.",
     "pypiBody": "Vinculacions de Python per a la mateixa biblioteca C++, per a conversions per lots, processos d'indexació i qualsevol cosa que necessiti documents com a text.",
     "githubBody": "El motor C++, les aplicacions per a Android i iOS, el corpus de proves de renderització i les receptes d'empaquetatge. Les incidències i les sol·licituds d'incorporació són benvingudes.",
@@ -121,6 +123,7 @@
     "getIt": "Obtén-lo",
     "webApp": "Aplicació web",
     "developers": "Desenvolupadors",
+    "documentation": "Documentació",
     "sponsor": "Patrocina",
     "thisPage": "Aquesta pàgina",
     "tryIt": "Prova-ho",
