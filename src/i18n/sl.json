@@ -1,9 +1,9 @@
 {
   "meta": {
     "homeTitle": "OpenDocument Reader: odprite in uredite ODT, ODS, ODP – Android, iOS, splet",
-    "homeDescription": "Prvi bralnik za OpenOffice in LibreOffice v Androidu, na voljo od leta 2010. Odprite in uredite datoteke ODT, ODS, ODP, DOCX, XLSX, PPTX in PDF v telefonu ali brskalniku, povsem zasebno – brez povezave, brez računa in brez nalaganja. Brezplačno in odprtokodno.",
+    "homeDescription": "Prvi bralnik za OpenOffice in LibreOffice v Androidu, na voljo od leta 2010. Odprite in uredite datoteke ODT, ODS, ODP, DOCX, XLSX, PPTX in PDF v telefonu ali brskalniku, povsem zasebno – brez povezave, brez računa in brez nalaganja na strežnik. Brezplačno in odprtokodno.",
     "tryitTitle": "Odprite dokument v brskalniku – OpenDocument Reader",
-    "tryitDescription": "Odprite datoteke ODT, ODS, ODP, DOCX, XLSX, PPTX in PDF kar v brskalniku, uredite besedilni dokument, preglednico ali predstavitev, označite ali podpišite PDF in shranite rezultat. Nič se ne naloži, deluje tudi brez povezave.",
+    "tryitDescription": "Odprite datoteke ODT, ODS, ODP, DOCX, XLSX, PPTX in PDF kar v brskalniku, uredite besedilni dokument, preglednico ali predstavitev, označite ali podpišite PDF in shranite rezultat. Nič se ne naloži na strežnik, deluje tudi brez povezave.",
     "skipToContent": "Preskoči na vsebino"
   },
   "nav": {
@@ -18,15 +18,15 @@
     "openWebApp": "Odprite spletno aplikacijo"
   },
   "badges": {
-    "play": "Na voljo v Google Play",
+    "play": "Na voljo v trgovini Google Play",
     "appstore": "Prenesite v trgovini App Store",
-    "fdroid": "Na voljo v F-Droid",
-    "obtainium": "Na voljo v Obtainium"
+    "fdroid": "Na voljo v F-Droidu",
+    "obtainium": "Na voljo v Obtainiumu"
   },
   "hero": {
     "privateByDesign": "Zasebno že po zasnovi – nič ne zapusti vaše naprave",
     "headline": "Odprite <brand>kateri koli</brand> pisarniški dokument, <primary>kjer koli</primary>.",
-    "intro": "<strong>Prvi bralnik za OpenOffice in LibreOffice v Androidu</strong>, na voljo že od leta 2010. V telefonu odpre datoteke ODT, ODS, ODP, DOCX, XLSX, PPTX in PDF in jih tudi ureja, povsem zasebno: brez povezave, brez računa in brez nalaganja česar koli.",
+    "intro": "<strong>Prvi bralnik za OpenOffice in LibreOffice v Androidu</strong>, na voljo že od leta 2010. V telefonu odpre datoteke ODT, ODS, ODP, DOCX, XLSX, PPTX in PDF in jih tudi ureja, povsem zasebno: brez povezave, brez računa in brez nalaganja na strežnik.",
     "onComputer": "Ste za računalnikom? Uporabite ga v brskalniku ali ga namestite kot aplikacijo",
     "free": "Brezplačen, z oglasi in <a>odprtokoden</a>. V obeh trgovinah je na voljo tudi plačljiva različica brez oglasov.",
     "addText": "Dodaj besedilo",
@@ -35,7 +35,7 @@
   },
   "demo": {
     "title": "Prepričajte se sami",
-    "body": "Na tej strani teče isti pogon C++ kot v aplikacijah, preveden v WebAssembly. Spodaj spustite dokument in ta se dekodira in izriše <strong>v vašem brskalniku</strong> – nič se ne naloži, stran pa deluje tudi z izklopljenim omrežjem. Nato pritisnite pero: pišite v besedilni dokument, naredite seznam ali vstavite tabelo, spremenite številke v preglednici, dodajte diapozitiv v predstavitev in jo predvajajte, podpišite PDF ali zasukajte njegove strani – ikona diskete pa vam vrne datoteko, ki jo je zapisal isti pogon.",
+    "body": "Na tej strani teče isti pogon C++ kot v aplikacijah, preveden v WebAssembly. Spodaj spustite dokument in ta se dekodira in izriše <strong>v vašem brskalniku</strong> – nič se ne naloži na strežnik, stran pa deluje tudi z izklopljenim omrežjem. Nato pritisnite pero: pišite v besedilni dokument, naredite seznam ali vstavite tabelo, spremenite številke v preglednici, dodajte diapozitiv v predstavitev in jo predvajajte, podpišite PDF ali zasukajte njegove strani – ikona diskete pa vam vrne datoteko, ki jo je zapisal isti pogon.",
     "fullScreen": "Celozaslonsko",
     "openFullScreen": "Odpri celozaslonski pregledovalnik",
     "poweredBy": "Poganja <a>@opendocument/odr-core</a> – izrisovalnik se prenese šele, ko kaj odprete. Želite celo okno? <full>Odprite ga celozaslonsko</full>."
@@ -68,7 +68,7 @@
     "printTitle": "Tiskanje",
     "printBody": "Pošljite dokument naravnost na kateri koli tiskalnik, do katerega ima dostop vaša naprava.",
     "opensFromTitle": "Odpre dokumente tam, kjer jih že imate",
-    "opensFromBody": "Tapnite priponko v aplikaciji Gmail, Drive, iCloud, OneDrive, Nextcloud, Dropbox ali Box in odpre se tukaj. Ali pa jo izberite neposredno iz naprave.",
+    "opensFromBody": "Tapnite priponko v aplikaciji Gmail, Drive, iCloud, OneDrive, Nextcloud, Dropbox ali Box in odpre se tukaj. Ali pa izberite dokument neposredno iz naprave.",
     "artTextHeading": "Novosti projekta",
     "artTextBody": "Pregled se prestavi na <strong>četrtek</strong><caret></caret>, osnutek pa bo poslan skupaj z zapisnikom.",
     "artRent": "Najemnina",
@@ -80,8 +80,8 @@
   },
   "formats": {
     "title": "Narejen za ODF. Obvlada tudi ostalo.",
-    "intro": "Open Document Format je format, v katerem shranjujeta LibreOffice in OpenOffice, in okoli njega je bil zgrajen ta bralnik. Vsega drugega se je naučil, ker tudi take datoteke dobivate.",
-    "iworkNote": "Zaenkrat besedilo, tabele in vsebina diapozitivov – oblikovanje okoli njih še ne.",
+    "intro": "Open Document Format je format, v katerem shranjujeta LibreOffice in OpenOffice, in prav zanj je bil ta bralnik narejen. Vsega drugega se je naučil, ker dobivate tudi take datoteke.",
+    "iworkNote": "Za zdaj besedilo, tabele in vsebina diapozitivov – njihovo oblikovanje še ne.",
     "plain": "PDF in preprosti formati",
     "images": "Slike",
     "media": "Mediji",
@@ -91,9 +91,9 @@
   "openness": {
     "eyebrow": "Zasebnost",
     "title": "Zasebnost, ki jo lahko preverite sami",
-    "intro": "Bralnik dokumentov vidi vse, kar z njim odprete – pogodbe, zapiske, plačilne liste. Ta nima kam česa poslati: za aplikacijo ni nobenega strežnika, koda, ki odpira vaše datoteke, pa je javna.",
+    "intro": "Bralnik dokumentov vidi vse, kar z njim odprete – pogodbe, zapiske, plačilne liste. Ta vsega tega nima kam poslati: za aplikacijo ni nobenega strežnika, koda, ki odpira vaše datoteke, pa je javna.",
     "readSource": "Preberite izvorno kodo",
-    "uploadTitle": "Nič se ne naloži",
+    "uploadTitle": "Nič se ne naloži na strežnik",
     "uploadBody": "Dokumenti se dekodirajo v vaši napravi. Ni strežnika, kamor bi jih poslali, ni računa, ki bi ga morali ustvariti, in ničesar, kar bi bilo treba pozneje izbrisati.",
     "openTitle": "V celoti odprta koda",
     "openBody": "Aplikacije, pogon za izris in njegove vezave so javni. Preberite kodo, ki odpira vaše datoteke, ali jo zgradite sami.",
@@ -105,15 +105,15 @@
     "intro": "Del, ki bere dokumente, je knjižnica C++ z imenom <a>OpenDocument.core</a>. Na voljo je za splet, Python, Javo, Android, iOS in macOS pod licenco MPL-2.0.",
     "docs": "V <a>dokumentaciji</a> najdete vodnike in referenco API za C++, Python, Javo in Android, Swift ter JavaScript.",
     "guide": "Vodnik",
-    "npmBody": "Pogon kot WebAssembly. Izrisujte dokumente v HTML v brskalniku ali v Node, brez strežnika – na tem teče zgornji preizkus.",
+    "npmBody": "Pogon kot WebAssembly. Izrisujte dokumente v HTML v brskalniku ali v okolju Node, brez strežnika – na tem teče zgornji preizkus.",
     "pypiBody": "Vezave za Python za isto knjižnico C++, za paketno pretvarjanje, cevovode za indeksiranje in vse, kar potrebuje dokumente kot besedilo.",
     "githubBody": "Pogon C++, aplikaciji za Android in iOS, testni korpus za izris in recepti za pakiranje. Prijave težav in zahteve za združitev so dobrodošle.",
-    "native": "Nobena od aplikacij ne prevaja lastne nativne kode – Android prenese AAR <code>odr-core-android</code> iz Maven Central, iOS pa paket Swift <code>OdrCoreObjC</code>, zato vsaka platforma bere dokumente prek povsem iste kode.",
+    "native": "Nobena od aplikacij ne prevaja lastne nativne kode – Android prenese AAR <code>odr-core-android</code> iz repozitorija Maven Central, iOS pa paket Swift <code>OdrCoreObjC</code>, zato vsaka platforma bere dokumente prek povsem iste kode.",
     "sponsor": "Pogon se razvija odprto, plačujejo pa ga aplikacije. Če vam prihrani delo, ga lahko <a>podprete na GitHubu</a>."
   },
   "download": {
     "title": "Prenesite OpenDocument Reader",
-    "intro": "Brezplačno za Android in iOS, v F-Droid ali Obtainium pa tudi kot različica povsem brez lastniških odvisnosti. Na računalniku deluje v brskalniku.",
+    "intro": "Brezplačno za Android in iOS, v F-Droidu ali Obtainiumu pa tudi kot različica povsem brez lastniških odvisnosti. Na računalniku deluje v brskalniku.",
     "computer": "<strong>Na računalniku</strong> ga odprite v brskalniku. Chrome in Edge ga lahko namestita tudi kot aplikacijo, ki odpira vaše dokumente z namizja, tudi brez povezave.",
     "openWebApp": "Odprite spletno aplikacijo",
     "pro": "Bi raje brez oglasov? <strong>Pro</strong> jih nima, plačate samo enkrat:"
@@ -142,7 +142,7 @@
     "title": "Strani ni mogoče najti – OpenDocument Reader",
     "description": "Ta stran ne obstaja. Vrnite se na opendocument.app.",
     "heading": "Te strani ni bilo mogoče odpreti",
-    "body": "Za razliko od vaših dokumentov, ki jih skoraj zagotovo je.",
+    "body": "Vaše dokumente pa bo skoraj zagotovo mogoče.",
     "back": "Nazaj na OpenDocument Reader"
   },
   "viewer": {
@@ -162,7 +162,7 @@
     "searchShortcut": "Išči po tem dokumentu (Ctrl+F)",
     "search": "Išči po tem dokumentu",
     "readAloud": "Preberi ta dokument na glas",
-    "present": "Predstavi od tega diapozitiva",
+    "present": "Predvajaj od tega diapozitiva",
     "textScale": "Velikost besedila za branje",
     "pageByPage": "Stran za stranjo",
     "previousPage": "Prejšnja stran",
@@ -304,9 +304,9 @@
     "edit": "Uredi ta dokument",
     "hintMark": "Izberite besedilo, nato orodje, da ga enkrat označite. Pritisnjeno orodje označi vsako izbiro; orodje Riši riše po strani, dotik pa postavi vaš podpis.",
     "hintMarkPages": "Gumbi za strani delujejo na prikazano stran.",
-    "hintSheetFormat": "V katero koli celico vnesite vrednost ali formulo, kot je =SUM(B2:B4), tudi za koncem tabele. S Ctrl in puščicami skačete; povlecite čez celice ali kliknite glavo, da jih oblikujete ali dodate in odstranite vrstice in stolpce.",
-    "hintSheetPlain": "Pišite v celico, tudi za koncem tabele; Enter ohrani vrednost, Esc jo zavrže. Kliknite glavo, da dodate in odstranite vrstice in stolpce. CSV nima slogov.",
-    "hintSlides": "Za pisanje kliknite v obrobljeno besedilno polje. Gumbi za diapozitive delujejo na diapozitiv, v katerem je kazalec, sicer pa na zgornjega.",
+    "hintSheetFormat": "V katero koli celico vnesite vrednost ali formulo, kot je =SUM(B2:B4), tudi za koncem tabele. S tipko Ctrl in puščicami skačete; povlecite čez celice ali kliknite glavo vrstice ali stolpca, da jih oblikujete ali dodate in odstranite vrstice in stolpce.",
+    "hintSheetPlain": "Pišite v celico, tudi za koncem tabele; Enter ohrani vrednost, Esc jo zavrže. Kliknite glavo vrstice ali stolpca, da dodate in odstranite vrstice in stolpce. CSV nima slogov.",
+    "hintSlides": "Za pisanje kliknite v obrobljeno besedilno polje. Gumbi za diapozitive delujejo na diapozitiv, v katerem je kazalec, sicer pa na tistega na vrhu.",
     "hintTextBoxes": "Za pisanje kliknite v obrobljeno besedilno polje ali ga dodajte na stran.",
     "hintTextUnderline": "Pišite v dokument. Za gumbe izberite nekaj besedila ali uporabite Ctrl+B, I in U. „- “ ali „1. “ začne seznam.",
     "hintText": "Pišite v dokument. Za gumbe izberite nekaj besedila ali uporabite Ctrl+B in I. „- “ ali „1. “ začne seznam. Blok, ki ga ta urejevalnik ne more v celoti zapisati nazaj, ostane, kot je.",
@@ -375,16 +375,16 @@
     "drawNewSignature": "Nariši nov podpis",
     "signatureNote": "Črnilo na strani, ne digitalni podpis.",
     "done": "Končano",
-    "signatureToast": "Tapnite mesto, kamor naj gre podpis.",
-    "entryUnreadable": "Vnosa ni mogoče prebrati.",
+    "signatureToast": "Tapnite mesto, kjer naj bo podpis.",
+    "entryUnreadable": "Datoteke v arhivu ni mogoče prebrati.",
     "noAnswer": "Dokument se ni odzval.",
-    "marksUnreadable": "Oznak ni bilo mogoče prebrati nazaj.",
-    "editsUnreadable": "Sprememb ni bilo mogoče prebrati nazaj.",
+    "marksUnreadable": "Oznak ni bilo mogoče prebrati.",
+    "editsUnreadable": "Sprememb ni bilo mogoče prebrati.",
     "documentClosed": "Dokument je bil zaprt."
   },
   "web": {
     "title": "OpenDocument Reader za splet",
-    "description": "Odprite datoteke ODT, ODS, ODP, DOCX, XLSX, PPTX in PDF v brskalniku, uredite besedilni dokument, preglednico ali predstavitev, označite ali podpišite PDF in shranite rezultat. Namestite ga kot aplikacijo na računalnik: deluje brez povezave in nič se ne naloži.",
+    "description": "Odprite datoteke ODT, ODS, ODP, DOCX, XLSX, PPTX in PDF v brskalniku, uredite besedilni dokument, preglednico ali predstavitev, označite ali podpišite PDF in shranite rezultat. Namestite ga kot aplikacijo na računalnik: deluje brez povezave in nič se ne naloži na strežnik.",
     "start": "Začetek",
     "hintDrop": "Ustvarite nov dokument ali odprite obstoječega. Datoteko lahko spustite tudi kamor koli v to okno.",
     "hint": "Ustvarite nov dokument ali odprite obstoječega.",
@@ -392,7 +392,7 @@
     "addToDock": "Dodaj v Dock",
     "dockHint": "V Safariju izberite <strong>File → Add to Dock</strong>. Aplikacija se nato odpre v svojem oknu, tudi brez povezave.",
     "updateReady": "Na voljo je nova različica.",
-    "restartTitle": "Znova zaženite aplikacijo zdaj. Odprti dokument se zapre. Če so spremembe neshranjene, vas najprej opozori.",
+    "restartTitle": "Znova zaženite aplikacijo zdaj. Odprti dokument se zapre. Če spremembe niso shranjene, vas aplikacija najprej opozori.",
     "restart": "Znova zaženi",
     "later": "Pozneje",
     "laterTitle": "Pozneje. Nova različica se zažene, ko naslednjič odprete aplikacijo.",
