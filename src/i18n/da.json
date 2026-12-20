@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Brug motoren selv",
-    "intro": "Den del, der læser dokumenterne, er et C++-bibliotek ved navn <a>OpenDocument.core</a>. Det er udgivet til web og til Python under MPL-2.0.",
+    "intro": "Den del, der læser dokumenterne, er et C++-bibliotek, som hedder <a>OpenDocument.core</a>. Det er udgivet til web, Python, Java, Android, iOS og macOS under MPL-2.0.",
+    "docs": "<a>Dokumentationen</a> indeholder vejledninger og en API-reference til C++, Python, Java og Android, Swift og JavaScript.",
+    "guide": "Vejledning",
     "npmBody": "Motoren som WebAssembly. Gengiv dokumenter som HTML i en browser eller i Node, uden server – det er den, demoen ovenfor kører på.",
     "pypiBody": "Python-bindinger til det samme C++-bibliotek, til massekonvertering, indekseringspipelines og alt, der skal bruge dokumenter som tekst.",
     "githubBody": "C++-motoren, Android- og iOS-apperne, testkorpusset til rendering og pakkeopskrifterne. Issues og pull requests er velkomne.",
@@ -121,6 +123,7 @@
     "getIt": "Hent den",
     "webApp": "Webapp",
     "developers": "Udviklere",
+    "documentation": "Dokumentation",
     "sponsor": "Sponsorér",
     "thisPage": "Denne side",
     "tryIt": "Prøv det",

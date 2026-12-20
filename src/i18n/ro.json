@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Folosește motorul în proiectele tale",
-    "intro": "Partea care citește documentele este o bibliotecă C++ numită <a>OpenDocument.core</a>. Este publicată pentru web și pentru Python, sub licența MPL-2.0.",
+    "intro": "Partea care citește documentele este o bibliotecă C++ numită <a>OpenDocument.core</a>. Este publicată pentru web, Python, Java, Android, iOS și macOS, sub licența MPL-2.0.",
+    "docs": "<a>Documentația</a> cuprinde ghiduri și o referință API pentru C++, Python, Java și Android, Swift și JavaScript.",
+    "guide": "Ghid",
     "npmBody": "Motorul ca WebAssembly. Randează documente în HTML într-un browser sau în Node, fără server — pe el rulează demonstrația de mai sus.",
     "pypiBody": "Legături Python pentru aceeași bibliotecă C++, pentru conversii în lot, fluxuri de indexare și orice are nevoie de documente sub formă de text.",
     "githubBody": "Motorul C++, aplicațiile Android și iOS, corpusul de teste de randare și rețetele de împachetare. Problemele raportate și pull request-urile sunt binevenite.",
@@ -121,6 +123,7 @@
     "getIt": "Descarcă",
     "webApp": "Aplicația web",
     "developers": "Dezvoltatori",
+    "documentation": "Documentație",
     "sponsor": "Sponsorizează",
     "thisPage": "Această pagină",
     "tryIt": "Încearcă",

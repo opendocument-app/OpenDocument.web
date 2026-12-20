@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Uporabite pogon sami",
-    "intro": "Del, ki bere dokumente, je knjižnica C++ z imenom <a>OpenDocument.core</a>. Objavljena je za splet in za Python, pod licenco MPL-2.0.",
+    "intro": "Del, ki bere dokumente, je knjižnica C++ z imenom <a>OpenDocument.core</a>. Na voljo je za splet, Python, Javo, Android, iOS in macOS pod licenco MPL-2.0.",
+    "docs": "V <a>dokumentaciji</a> najdete vodnike in referenco API za C++, Python, Javo in Android, Swift ter JavaScript.",
+    "guide": "Vodnik",
     "npmBody": "Pogon kot WebAssembly. Izrisujte dokumente v HTML v brskalniku ali v Node, brez strežnika – na tem teče zgornji preizkus.",
     "pypiBody": "Vezave za Python za isto knjižnico C++, za paketno pretvarjanje, cevovode za indeksiranje in vse, kar potrebuje dokumente kot besedilo.",
     "githubBody": "Pogon C++, aplikaciji za Android in iOS, testni korpus za izris in recepti za pakiranje. Prijave težav in zahteve za združitev so dobrodošle.",
@@ -121,6 +123,7 @@
     "getIt": "Prenos",
     "webApp": "Spletna aplikacija",
     "developers": "Razvijalci",
+    "documentation": "Dokumentacija",
     "sponsor": "Podprite nas",
     "thisPage": "Ta stran",
     "tryIt": "Preizkusite",

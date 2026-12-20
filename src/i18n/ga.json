@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Úsáid an t-inneall tú féin",
-    "intro": "Is leabharlann C++ darb ainm <a>OpenDocument.core</a> an chuid a léann na doiciméid. Foilsítear í don ghréasán agus do Python, faoin MPL-2.0.",
+    "intro": "Is leabharlann C++ darb ainm <a>OpenDocument.core</a> an chuid a léann na doiciméid. Tá sí foilsithe don ghréasán, Python, Java, Android, iOS agus macOS, faoin gceadúnas MPL-2.0.",
+    "docs": "Tá treoracha agus tagairt API sa <a>doiciméadúchán</a> le haghaidh C++, Python, Java agus Android, Swift agus JavaScript.",
+    "guide": "Treoir",
     "npmBody": "An t-inneall mar WebAssembly. Rindreáil doiciméid go HTML i mbrabhsálaí nó in Node, gan freastalaí — is air sin a ritheann an taispeántas thuas.",
     "pypiBody": "Ceangail Python leis an leabharlann C++ chéanna, le haghaidh tiontú baisce, píblínte innéacsaithe agus aon rud a dteastaíonn doiciméid uaidh mar théacs.",
     "githubBody": "An t-inneall C++, na haipeanna Android agus iOS, an corpas tástála rindreála agus na hoidis phacáistithe. Fáilte roimh fhadhbanna agus iarratais tarraingthe.",
@@ -121,6 +123,7 @@
     "getIt": "Faigh é",
     "webApp": "Aip ghréasáin",
     "developers": "Forbróirí",
+    "documentation": "Doiciméadúchán",
     "sponsor": "Urraíocht",
     "thisPage": "An leathanach seo",
     "tryIt": "Triail é",

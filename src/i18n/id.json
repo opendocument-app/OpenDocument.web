@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Gunakan mesinnya sendiri",
-    "intro": "Bagian yang membaca dokumen adalah library C++ bernama <a>OpenDocument.core</a>. Library ini dipublikasikan untuk web dan Python, di bawah lisensi MPL-2.0.",
+    "intro": "Bagian yang membaca dokumen adalah library C++ bernama <a>OpenDocument.core</a>. Library ini tersedia untuk web, Python, Java, Android, iOS, dan macOS, dengan lisensi MPL-2.0.",
+    "docs": "<a>Dokumentasinya</a> berisi panduan dan referensi API untuk C++, Python, Java dan Android, Swift, serta JavaScript.",
+    "guide": "Panduan",
     "npmBody": "Mesinnya dalam bentuk WebAssembly. Render dokumen ke HTML di browser atau di Node, tanpa server — inilah yang menjalankan demo di atas.",
     "pypiBody": "Binding Python untuk library C++ yang sama, untuk konversi massal, pipeline pengindeksan, dan apa pun yang membutuhkan dokumen sebagai teks.",
     "githubBody": "Mesin C++, aplikasi Android dan iOS, korpus uji rendering, dan resep pemaketan. Issue dan pull request dipersilakan.",
@@ -121,6 +123,7 @@
     "getIt": "Dapatkan",
     "webApp": "Aplikasi web",
     "developers": "Developer",
+    "documentation": "Dokumentasi",
     "sponsor": "Sponsor",
     "thisPage": "Halaman ini",
     "tryIt": "Coba",

@@ -102,7 +102,7 @@
   },
   "developers": {
     "title": "Use the engine yourself",
-    "intro": "The part that reads the documents is a C++ library called <a>OpenDocument.core</a>. It is published for the web and for Python, under the MPL-2.0.",
+    "intro": "The part that reads the documents is a C++ library called <a>OpenDocument.core</a>. It is published for the web, Python, Java, Android, iOS and macOS, under the MPL-2.0.",
     "docs": "The <a>documentation</a> has guides and an API reference for C++, Python, Java and Android, Swift and JavaScript.",
     "guide": "Guide",
     "npmBody": "The engine as WebAssembly. Render documents to HTML in a browser or in Node, with no server — it is what the demo above runs on.",

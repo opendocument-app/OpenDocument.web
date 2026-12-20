@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "엔진을 직접 사용하세요",
-    "intro": "문서를 읽는 부분은 <a>OpenDocument.core</a>라는 C++ 라이브러리입니다. 웹용과 Python용으로 MPL-2.0 라이선스에 따라 배포됩니다.",
+    "intro": "문서를 읽는 부분은 <a>OpenDocument.core</a>라는 C++ 라이브러리입니다. 웹, Python, Java, Android, iOS, macOS용으로 MPL-2.0 라이선스에 따라 배포됩니다.",
+    "docs": "<a>개발 문서</a>에서 C++, Python, Java 및 Android, Swift, JavaScript용 가이드와 API 레퍼런스를 볼 수 있습니다.",
+    "guide": "가이드",
     "npmBody": "WebAssembly로 된 엔진입니다. 서버 없이 브라우저나 Node에서 문서를 HTML로 렌더링하세요. 위의 데모도 이것으로 작동합니다.",
     "pypiBody": "같은 C++ 라이브러리의 Python 바인딩으로, 일괄 변환, 인덱싱 파이프라인 등 문서를 텍스트로 다뤄야 하는 모든 작업에 쓸 수 있습니다.",
     "githubBody": "C++ 엔진, Android 및 iOS 앱, 렌더링 테스트 자료, 패키징 레시피가 있습니다. 이슈와 풀 리퀘스트를 환영합니다.",
@@ -121,6 +123,7 @@
     "getIt": "앱 받기",
     "webApp": "웹 앱",
     "developers": "개발자",
+    "documentation": "개발 문서",
     "sponsor": "후원",
     "thisPage": "이 페이지",
     "tryIt": "체험하기",

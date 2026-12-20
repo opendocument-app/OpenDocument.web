@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Usa tu stesso il motore",
-    "intro": "La parte che legge i documenti è una libreria C++ chiamata <a>OpenDocument.core</a>. È pubblicata per il web e per Python, con licenza MPL-2.0.",
+    "intro": "La parte che legge i documenti è una libreria C++ chiamata <a>OpenDocument.core</a>. È disponibile per il web, Python, Java, Android, iOS e macOS, con licenza MPL-2.0.",
+    "docs": "La <a>documentazione</a> comprende guide e un riferimento API per C++, Python, Java e Android, Swift e JavaScript.",
+    "guide": "Guida",
     "npmBody": "Il motore in WebAssembly. Converte documenti in HTML nel browser o in Node, senza server: è ciò su cui gira la demo qui sopra.",
     "pypiBody": "Binding Python per la stessa libreria C++, per conversioni in blocco, pipeline di indicizzazione e tutto ciò che richiede i documenti come testo.",
     "githubBody": "Il motore C++, le app Android e iOS, il corpus di test di rendering e le ricette di pacchettizzazione. Issue e pull request sono benvenute.",
@@ -121,6 +123,7 @@
     "getIt": "Scarica",
     "webApp": "App web",
     "developers": "Sviluppatori",
+    "documentation": "Documentazione",
     "sponsor": "Sostienici",
     "thisPage": "In questa pagina",
     "tryIt": "Provalo",

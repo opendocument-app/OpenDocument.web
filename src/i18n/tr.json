@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Motoru kendiniz kullanın",
-    "intro": "Belgeleri okuyan kısım, <a>OpenDocument.core</a> adlı bir C++ kütüphanesidir. Web ve Python için MPL-2.0 lisansıyla yayımlanır.",
+    "intro": "Belgeleri okuyan kısım, <a>OpenDocument.core</a> adlı bir C++ kütüphanesidir. Web, Python, Java, Android, iOS ve macOS için MPL-2.0 lisansıyla yayımlanır.",
+    "docs": "<a>Dokümantasyonda</a> C++, Python, Java ve Android, Swift ve JavaScript için kılavuzlar ve API referansı bulunur.",
+    "guide": "Kılavuz",
     "npmBody": "Motorun WebAssembly sürümü. Belgeleri sunucu olmadan tarayıcıda veya Node'da HTML'ye dönüştürün — yukarıdaki demo da bununla çalışır.",
     "pypiBody": "Aynı C++ kütüphanesi için Python bağlamaları; toplu dönüştürme, dizinleme işlem hatları ve belgelere metin olarak ihtiyaç duyan her şey için.",
     "githubBody": "C++ motoru, Android ve iOS uygulamaları, işleme testi derlemi ve paketleme tarifleri. Sorun bildirimleri ve pull request'ler memnuniyetle karşılanır.",
@@ -121,6 +123,7 @@
     "getIt": "İndirin",
     "webApp": "Web uygulaması",
     "developers": "Geliştiriciler",
+    "documentation": "Dokümantasyon",
     "sponsor": "Sponsor olun",
     "thisPage": "Bu sayfa",
     "tryIt": "Deneyin",

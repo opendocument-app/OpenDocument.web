@@ -102,7 +102,9 @@
   },
   "developers": {
     "title": "Use o motor você mesmo",
-    "intro": "A parte que lê os documentos é uma biblioteca C++ chamada <a>OpenDocument.core</a>. Ela é publicada para a web e para Python, sob a MPL-2.0.",
+    "intro": "A parte que lê os documentos é uma biblioteca C++ chamada <a>OpenDocument.core</a>. Ela é publicada para a web, Python, Java, Android, iOS e macOS, sob a licença MPL-2.0.",
+    "docs": "A <a>documentação</a> traz guias e uma referência da API para C++, Python, Java e Android, Swift e JavaScript.",
+    "guide": "Guia",
     "npmBody": "O motor em WebAssembly. Renderize documentos em HTML no navegador ou no Node, sem servidor — é nele que roda a demonstração acima.",
     "pypiBody": "Bindings Python para a mesma biblioteca C++, para conversão em lote, pipelines de indexação e tudo o que precise de documentos como texto.",
     "githubBody": "O motor C++, os apps Android e iOS, o corpus de testes de renderização e as receitas de empacotamento. Issues e pull requests são bem-vindos.",
@@ -121,6 +123,7 @@
     "getIt": "Baixar",
     "webApp": "App web",
     "developers": "Desenvolvedores",
+    "documentation": "Documentação",
     "sponsor": "Patrocinar",
     "thisPage": "Nesta página",
     "tryIt": "Experimente",
