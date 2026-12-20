@@ -3,7 +3,7 @@
     "homeTitle": "OpenDocument Reader – öppna och redigera ODT, ODS och ODP på Android, iOS och webben",
     "homeDescription": "Öppna och redigera ODT-, ODS- och ODP-filer gratis på Android, iOS eller i webbläsaren. Privat och offline – inget konto, inget laddas upp. Öppen källkod.",
     "tryitTitle": "Öppna ODT, ODS och ODP i webbläsaren – OpenDocument Reader",
-    "tryitDescription": "Öppna och redigera ODT, ODS, ODP, DOCX och PDF direkt i webbläsaren, gratis. Signera och markera PDF:er. Inget laddas upp och allt fungerar offline.",
+    "tryitDescription": "Öppna och redigera ODT, ODS, ODP, DOCX och PDF direkt i webbläsaren, gratis. Signera PDF:er och markera i dem. Inget laddas upp och allt fungerar offline.",
     "skipToContent": "Hoppa till innehållet"
   },
   "nav": {
@@ -67,7 +67,7 @@
     "copyBody": "Plocka ut ett stycke ur ett dokument och klistra in det där du behöver det.",
     "printTitle": "Skriv ut",
     "printBody": "Skicka ett dokument direkt till valfri skrivare som din enhet når.",
-    "opensFromTitle": "Öppnar filer där dina dokument redan finns",
+    "opensFromTitle": "Öppnar dokumenten där du redan har dem",
     "opensFromBody": "Tryck på en bilaga i Gmail, Drive, iCloud, OneDrive, Nextcloud, Dropbox eller Box så öppnas den här. Eller välj en direkt från din enhet.",
     "artTextHeading": "Projektuppdatering",
     "artTextBody": "Genomgången flyttas till <strong>torsdag</strong><caret></caret>, och utkastet skickas ut med protokollet.",
@@ -81,7 +81,7 @@
   "formats": {
     "title": "Byggd för ODF. Hemma i resten också.",
     "intro": "Open Document Format är det LibreOffice och OpenOffice skriver, och det är kring det här läsaren byggdes. Allt annat har den lärt sig eftersom du får sådana filer skickade till dig också.",
-    "iworkNote": "Text, tabeller och bildinnehåll än så länge – ännu inte formateringen runt dem.",
+    "iworkNote": "Text, tabeller och innehållet i presentationsbilder än så länge – ännu inte formateringen runt dem.",
     "plain": "PDF och enkla format",
     "images": "Bilder",
     "media": "Media",
@@ -116,7 +116,7 @@
     "intro": "Gratis på Android och iOS, och på F-Droid eller Obtainium i en version helt utan proprietära beroenden. På en dator körs den i webbläsaren.",
     "computer": "<strong>På en dator</strong> öppnar du den i webbläsaren. Chrome och Edge kan även installera den som en app som öppnar dina dokument från skrivbordet, också utan anslutning.",
     "openWebApp": "Öppna webbappen",
-    "pro": "Vill du slippa annonser? <strong>Pro</strong> har inga, med en engångsbetalning:"
+    "pro": "Vill du slippa annonser? <strong>Pro</strong> är annonsfri och betalas en gång:"
   },
   "footer": {
     "tagline": "Visa OpenOffice- och LibreOffice-dokument var du än är. Öppen källkod, gjord i Österrike.",
@@ -142,7 +142,7 @@
     "title": "Sidan hittades inte – OpenDocument Reader",
     "description": "Sidan finns inte. Gå tillbaka till opendocument.app.",
     "heading": "Den här sidan kunde inte öppnas",
-    "body": "Till skillnad från dina dokument, som nästan säkert kan det.",
+    "body": "Till skillnad från dina dokument, som nästan säkert går att öppna.",
     "back": "Tillbaka till OpenDocument Reader"
   },
   "viewer": {
@@ -156,9 +156,9 @@
     "trySample": "Eller prova ett exempel – en penna visar vilka du kan ändra här",
     "startEmpty": "Eller börja med ett tomt:",
     "newEmpty": "En ny, tom {ext}-fil",
-    "doesEdit": "Öppnas, redigeras och sparas",
-    "doesMark": "Öppnas, tar emot markeringar och sidändringar, och sparas",
-    "doesRead": "Öppnas – formatet läses här men skrivs inte",
+    "doesEdit": "Kan öppnas, redigeras och sparas",
+    "doesMark": "Kan öppnas och sparas, med markeringar och sidändringar",
+    "doesRead": "Kan öppnas – formatet går att läsa här, men inte att spara i",
     "searchShortcut": "Sök i dokumentet (Ctrl+F)",
     "search": "Sök i dokumentet",
     "readAloud": "Läs upp dokumentet",
@@ -180,12 +180,12 @@
     "close": "Stäng dokumentet och öppna ett annat",
     "previousParagraph": "Föregående stycke",
     "pause": "Pausa",
-    "goOnReading": "Fortsätt läsa",
+    "goOnReading": "Fortsätt uppläsningen",
     "nextParagraph": "Nästa stycke",
     "voice": "Röst",
     "defaultVoice": "Standardröst",
-    "stopReadingShortcut": "Sluta läsa (Esc)",
-    "stopReading": "Sluta läsa",
+    "stopReadingShortcut": "Stoppa uppläsningen (Esc)",
+    "stopReading": "Stoppa uppläsningen",
     "scaleNote": "Bara för läsning. Filen behåller sin egen.",
     "searchFor": "Sök efter",
     "searchPlaceholder": "Sök",
@@ -378,8 +378,8 @@
     "signatureToast": "Tryck där signaturen ska stå.",
     "entryUnreadable": "Posten kan inte läsas.",
     "noAnswer": "Dokumentet svarade inte.",
-    "marksUnreadable": "Markeringarna kunde inte läsas tillbaka.",
-    "editsUnreadable": "Redigeringarna kunde inte läsas tillbaka.",
+    "marksUnreadable": "Markeringarna kunde inte hämtas från dokumentet.",
+    "editsUnreadable": "Ändringarna kunde inte hämtas från dokumentet.",
     "documentClosed": "Dokumentet stängdes."
   },
   "web": {

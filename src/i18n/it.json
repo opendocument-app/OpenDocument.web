@@ -81,7 +81,7 @@
   "formats": {
     "title": "Nato per ODF. A suo agio con tutto il resto.",
     "intro": "L'Open Document Format è il formato in cui salvano LibreOffice e OpenOffice, e questo lettore è nato proprio attorno a esso. Tutto il resto l'ha imparato perché ti arrivano anche quei file.",
-    "iworkNote": "Per ora testo, tabelle e contenuto delle diapositive, non ancora lo stile che li circonda.",
+    "iworkNote": "Per ora testo, tabelle e contenuto delle diapositive, non ancora la formattazione.",
     "plain": "PDF e formati semplici",
     "images": "Immagini",
     "media": "Audio e video",
@@ -90,15 +90,15 @@
   },
   "openness": {
     "eyebrow": "Privacy",
-    "title": "Una privacy che non devi prendere sulla fiducia",
-    "intro": "Un lettore di documenti vede tutto ciò che apri: contratti, appunti, buste paga. Questo non ha nessun posto dove inviarli: dietro l'app non c'è alcun server, e il codice che apre i tuoi file è pubblico.",
+    "title": "Una privacy che puoi verificare, senza doverti fidare",
+    "intro": "Un lettore di documenti vede tutto ciò che apri: contratti, appunti, buste paga. Questo non saprebbe dove inviarli: dietro l'app non c'è alcun server, e il codice che apre i tuoi file è pubblico.",
     "readSource": "Leggi il codice sorgente",
     "uploadTitle": "Nessun caricamento",
     "uploadBody": "I documenti vengono decodificati sul tuo dispositivo. Non c'è un server a cui inviarli, nessun account da creare e niente da eliminare dopo.",
     "openTitle": "Open source, tutto quanto",
     "openBody": "Le app, il motore di rendering e i suoi binding sono pubblici. Leggi il codice che apre i tuoi file, o compilalo tu stesso.",
     "austriaTitle": "Made in Austria",
-    "austriaBody": "Un piccolo progetto indipendente, non la divisione di qualcos'altro. La pubblicità nell'edizione gratuita paga il lavoro; quella a pagamento non ne ha."
+    "austriaBody": "Un piccolo progetto indipendente, che non fa capo a nessuna azienda. La pubblicità nell'edizione gratuita finanzia il lavoro; l'edizione a pagamento non ne ha."
   },
   "developers": {
     "title": "Usa tu stesso il motore",
@@ -109,7 +109,7 @@
     "pypiBody": "Binding Python per la stessa libreria C++, per conversioni in blocco, pipeline di indicizzazione e tutto ciò che richiede i documenti come testo.",
     "githubBody": "Il motore C++, le app Android e iOS, il corpus di test di rendering e le ricette di pacchettizzazione. Issue e pull request sono benvenute.",
     "native": "Nessuna delle due app compila codice nativo proprio: Android usa un AAR <code>odr-core-android</code> da Maven Central e iOS un pacchetto Swift <code>OdrCoreObjC</code>, così ogni piattaforma legge i documenti esattamente con lo stesso codice.",
-    "sponsor": "Il motore è sviluppato apertamente e finanziato dalle app. Se ti fa risparmiare lavoro, puoi <a>sostenerlo su GitHub</a>."
+    "sponsor": "Il motore è sviluppato in modo aperto e finanziato dalle app. Se ti fa risparmiare lavoro, puoi <a>sostenerlo su GitHub</a>."
   },
   "download": {
     "title": "Scarica OpenDocument Reader",
@@ -154,7 +154,7 @@
     "cancel": "Annulla",
     "chooseFile": "Scegli un file",
     "trySample": "Oppure prova un esempio: la penna indica quelli che puoi modificare qui",
-    "startEmpty": "Oppure iniziane uno vuoto:",
+    "startEmpty": "Oppure parti da un file vuoto:",
     "newEmpty": "Un nuovo file {ext} vuoto",
     "doesEdit": "Apre, modifica e salva",
     "doesMark": "Apre, annota, modifica le pagine e salva",
@@ -253,7 +253,7 @@
     "moveSheetRight": "Sposta il foglio a destra",
     "deleteSheet": "Elimina il foglio",
     "underline": "Sottolinea",
-    "strikeOut": "Barra",
+    "strikeOut": "Barrato",
     "squiggly": "Sottolineatura ondulata",
     "draw": "Disegna",
     "markColor": "{tool}: colore",
@@ -302,7 +302,7 @@
     "markUp": "Annota il PDF",
     "stopEditing": "Termina la modifica",
     "edit": "Modifica il documento",
-    "hintMark": "Seleziona il testo, poi uno strumento, per annotarlo una volta. Uno strumento attivo annota ogni selezione; con Disegna tracci sulla pagina e un tocco inserisce la tua firma.",
+    "hintMark": "Seleziona il testo, poi uno strumento, per annotarlo una sola volta. Uno strumento attivo annota ogni selezione; con Disegna disegni sulla pagina e un tocco inserisce la tua firma.",
     "hintMarkPages": "I pulsanti delle pagine agiscono sulla pagina visualizzata.",
     "hintSheetFormat": "Scrivi un valore o una formula come =SUM(B2:B4) in qualsiasi cella, anche oltre la fine della tabella. Ctrl+frecce per spostarti velocemente; trascina sulle celle o fai clic su un'intestazione per formattarle o per aggiungere ed eliminare righe e colonne.",
     "hintSheetPlain": "Scrivi in una cella, anche oltre la fine della tabella; Invio conferma il valore, Esc lo scarta. Fai clic su un'intestazione per aggiungere ed eliminare righe e colonne. Un file CSV non ha stili.",
@@ -315,7 +315,7 @@
     "refusedFormula": "Questa cella contiene una formula condivisa con altre celle, quindi resta com'è.",
     "refusedFormulaInput": "Questa pagina non accetta formule, ma numeri o testo sì.",
     "refusedFormulaInvalid": "La formula non è valida, quindi la cella mantiene il contenuto precedente.",
-    "refusedArray": "Questa cella fa parte di una formula matrice, quindi resta com'è e non è possibile aggiungere o eliminare righe e colonne da qui.",
+    "refusedArray": "Questa cella fa parte di una formula matrice, quindi resta com'è e non è possibile aggiungere o eliminare righe e colonne che la attraversano.",
     "refusedRich": "Questa cella contiene più del semplice testo, quindi resta com'è.",
     "refusedShapes": "Questa cella contiene un disegno, quindi resta com'è.",
     "refusedReadOnly": "Questo documento non può essere modificato.",
@@ -373,7 +373,7 @@
     "largerTextShortcut": "Testo più grande (Ctrl Alt +)",
     "resetTextSize": "Dimensione del testo: ripristina al 100%",
     "drawNewSignature": "Disegna una nuova firma",
-    "signatureNote": "Inchiostro sulla pagina, non una firma digitale.",
+    "signatureNote": "Un segno grafico sulla pagina, non una firma digitale.",
     "done": "Fine",
     "signatureToast": "Tocca il punto in cui inserire la firma.",
     "entryUnreadable": "Impossibile leggere l'elemento.",
