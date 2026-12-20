@@ -1,6 +1,6 @@
 ---
 import Icon from './Icon.astro';
-import { docs, funding, packages, repos } from '../data/links';
+import { docs, funding, guides, packages, repos } from '../data/links';
 import { pageContext, rich } from '../i18n';
 
 const { t } = pageContext(Astro.url);
@@ -13,6 +13,7 @@ const distributions = [
     name: '@opendocument/odr-core',
     registry: 'npm',
     href: packages.npm,
+    guide: guides.javascript,
     install: 'npm i @opendocument/odr-core',
     body: t('developers.npmBody'),
     accent: 'text-[#cb3837]',
@@ -22,6 +23,7 @@ const distributions = [
     name: 'pyodr',
     registry: 'PyPI',
     href: packages.pypi,
+    guide: guides.python,
     install: 'pip install pyodr',
     body: t('developers.pypiBody'),
     accent: 'text-[#3776ab]',
@@ -31,6 +33,7 @@ const distributions = [
     name: 'opendocument-app',
     registry: 'GitHub',
     href: repos.org,
+    guide: guides.cpp,
     install: 'git clone OpenDocument.core',
     body: t('developers.githubBody'),
     accent: '',
@@ -54,16 +57,22 @@ const distributions = [
           a: `<a href="${docs}" target="_blank" rel="noopener" class="${link}">`,
         })}
       />
+      <a
+        href={docs}
+        target="_blank"
+        rel="noopener"
+        class="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
+      >
+        <Icon name="book" class="h-4 w-4" />
+        {t('footer.documentation')}
+      </a>
     </div>
 
     <div class="mt-12 grid gap-6 lg:grid-cols-3">
       {
         distributions.map((d) => (
-          <a
-            href={d.href}
-            target="_blank"
-            rel="noopener"
-            class="group flex flex-col rounded-2xl border border-outline-variant bg-surface p-6 transition-colors hover:border-primary"
+          <div
+            class="group relative flex flex-col rounded-2xl border border-outline-variant bg-surface p-6 transition-colors hover:border-primary"
           >
             <div class="flex items-center gap-3">
               <Icon name={d.icon} class={`h-7 w-7 ${d.accent}`} />
@@ -76,7 +85,12 @@ const distributions = [
               />
             </div>
 
-            <h3 class="mt-4 font-mono text-sm font-semibold break-all">{d.name}</h3>
+            <h3 class="mt-4 font-mono text-sm font-semibold break-all">
+              {/* covers the card; the guide link lies above it */}
+              <a href={d.href} target="_blank" rel="noopener" class="after:absolute after:inset-0 after:rounded-2xl">
+                {d.name}
+              </a>
+            </h3>
             <p class="mt-2 flex-1 text-sm leading-relaxed text-on-surface-variant">{d.body}</p>
 
             <code
@@ -84,7 +98,18 @@ const distributions = [
             >
               {d.install}
             </code>
-          </a>
+
+            <a
+              href={d.guide}
+              target="_blank"
+              rel="noopener"
+              aria-label={`${t('developers.guide')}: ${d.name}`}
+              class={`relative mt-4 inline-flex items-center gap-1.5 self-start text-sm ${link}`}
+            >
+              <Icon name="book" class="h-4 w-4" />
+              {t('developers.guide')}
+            </a>
+          </div>
         ))
       }
     </div>
