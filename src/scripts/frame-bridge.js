@@ -10,8 +10,8 @@
   so it calls `odr.*` and hears every `odr.on*` callback without this script.
   Only what the renderer does not tell a host is here: the keys and presses
   the viewer takes, the entries of an archive, whether the caret is in a table,
-  the page of a pdf its buttons act on, a swipe that turns a page, and the
-  colour of the canvas.
+  the page of a pdf its buttons act on, a swipe that turns a page, the print,
+  and the colour of the canvas.
 
   Plain javascript rather than typescript because it is inlined verbatim: the
   viewer imports it as a string and writes it into the markup before mounting.
@@ -112,11 +112,57 @@
     });
   }
 
+  /*
+    A browser leaves backgrounds out of a print. Here they are the document's:
+    a highlight, the fill of a cell, the slide behind white text. What only
+    helps on the screen stays off the paper: the canvas around the pages, the
+    hits of a search, the selection of a sheet, the block read aloud, the
+    handles of a picture, and a slide show, which would cover every page.
+  */
+  var printStyle = document.createElement('style');
+  printStyle.textContent = [
+    '@media print{',
+    ':root{-webkit-print-color-adjust:exact;print-color-adjust:exact;',
+    '--odr-sheet-wash:transparent!important;--odr-sheet-wash-pinned:transparent!important;',
+    '--odr-sheet-wash-selected:transparent!important;--odr-sheet-focus:transparent!important;',
+    '--odr-sheet-refused:transparent!important;--odr-sheet-stale:transparent!important;',
+    '--odr-text-wash:transparent!important}',
+    'html,body{background:none!important}',
+    'html{overflow:visible!important}',
+    'mark.highlight{background:none!important;color:inherit!important}',
+    '.odr-presentation,.odr-highlight-layer,.odr-read-layer,.odr-frame-handles,.odr-sheet-editor{display:none!important}',
+    // Rules of their own: a browser that does not know the selector drops them.
+    '::highlight(odr-read-block){background-color:transparent}',
+    '::highlight(odr-read-word){background-color:transparent}',
+    '}',
+  ].join('');
+  document.head.appendChild(printStyle);
+
+  /*
+    Only this window can print the document alone: the viewer cannot reach in
+    to call `print`, and its own would print the bar too. The renderer first
+    loads every part, its fonts and its images, which `beforeprint` cannot
+    wait for. It answers at the latest after its time limit, and what is there
+    then is printed.
+  */
+  function print() {
+    var ready = typeof odr.preparePrint === 'function' ? odr.preparePrint() : Promise.resolve();
+    function now() {
+      try {
+        window.print();
+      } finally {
+        post({ type: 'printed' });
+      }
+    }
+    ready.then(now, now);
+  }
+
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent) return;
     var m = event.data;
     if (!m || m.odrViewer !== true) return;
     if (m.type === 'focusEntry') focusEntry(String(m.path || ''));
+    else if (m.type === 'print') print();
     else if (m.type === 'pickPage') picked = pages()[m.page] || null;
     else if (m.type === 'targetPage') post({ type: 'answer', id: m.id, value: targetPage() });
   });
@@ -142,6 +188,15 @@
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'f') {
       event.preventDefault();
       post({ type: 'find' });
+    }
+  });
+
+  /* Ctrl+P and Cmd+P print the document, as the button of the viewer does. The
+     browser's own print would take the page around it. */
+  document.addEventListener('keydown', function (event) {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'p') {
+      event.preventDefault();
+      post({ type: 'print' });
     }
   });
 

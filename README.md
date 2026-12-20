@@ -70,10 +70,11 @@ built in English and switches to the browser's language when it starts.
   and the wasm can never come from different releases. `public/odr/` is
   generated and gitignored.
 - **The renderer loads on first use**, never on page load: it is about 6.5 MB.
-- **The document frame is sandboxed with `allow-scripts` and no
-  `allow-same-origin`.** A dropped file's scripts run in an opaque origin and
-  cannot reach the page. The page cannot reach into the frame either, so
-  everything goes over `postMessage`. The viewer renders with core's
+- **The document frame is sandboxed with `allow-scripts` and `allow-modals`
+  and no `allow-same-origin`.** A dropped file's scripts run in an opaque
+  origin and cannot reach the page. `allow-modals` is there for the print
+  button: without it the browser ignores `print()` in the frame. The page
+  cannot reach into the frame either, so everything goes over `postMessage`. The viewer renders with core's
   `hostOrigin`, which lets it call `odr.*` in the frame and hear its callbacks.
   `frame-bridge.js` adds what core does not report. That script is inlined as
   a string and must never contain a closing `</script>` tag.

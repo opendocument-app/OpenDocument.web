@@ -252,6 +252,19 @@ const marks = [
       <Icon name="save" class="h-4 w-4" />
     </button>
 
+    <!-- Prints the document and not the page around it, with the changes not
+         saved yet. Not there for a pdf that refuses a print. -->
+    <button
+      data-viewer-print
+      hidden
+      type="button"
+      title={t('viewer.printShortcut')}
+      aria-label={t('viewer.print')}
+      class={round}
+    >
+      <Icon name="printer" class="h-4 w-4" />
+    </button>
+
     <slot name="trailing" />
 
     <!-- Sized with the zoom buttons it sits beside, and named for what it

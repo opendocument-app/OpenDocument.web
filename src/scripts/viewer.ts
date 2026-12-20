@@ -469,6 +469,7 @@ export function mountViewer({
   const signCancelBtn = need<HTMLButtonElement>('sign-cancel');
   const signDoneBtn = need<HTMLButtonElement>('sign-done');
   const signToast = need('sign-toast');
+  const printBtn = need<HTMLButtonElement>('print');
   const presentBtn = need<HTMLButtonElement>('present');
   const presentStopBtn = need<HTMLButtonElement>('present-stop');
   const scaleOpenBtn = need<HTMLButtonElement>('scale-open');
@@ -575,6 +576,14 @@ export function mountViewer({
       removed. Its permissions can refuse that and still take marks. */
   let canArrange = false;
   let canPresent = false;
+  /** The frame is there to print. */
+  let canPrint = false;
+  /** False for a pdf that refuses a print: the renderer prints it blank. */
+  let mayPrint = true;
+  /** The frame gets ready to print, or its print dialog is open. */
+  let printing = false;
+  /** The title of the page, while a print has the document's name in its place. */
+  let pageTitle: string | null = null;
   /** A slide show runs. */
   let presenting = false;
   /** The scale of the text, 1 being the size the document states; null where
@@ -896,10 +905,17 @@ export function mountViewer({
     saveBtn.title = saveLabel;
     saveBtn.setAttribute('aria-label', saveLabel);
 
+    printBtn.hidden = !(canPrint && mayPrint);
+    printBtn.disabled = printing;
     presentBtn.hidden = !canPresent;
     scaleOpenBtn.hidden = textScale === null;
     // A phone's bar has no room for them beside undo and redo.
     for (const b of [presentBtn, scaleOpenBtn]) b.classList.toggle('max-sm:hidden', modeOn);
+    // Nor for both of these: it has Save while there is something to save or
+    // the pen is down, and Print otherwise.
+    const saving = !saveBtn.hidden && (modeOn || dirty());
+    printBtn.classList.toggle('max-sm:hidden', saving);
+    saveBtn.classList.toggle('max-sm:hidden', !saving && !printBtn.hidden);
     // A new layout is a new render, which would drop an edit, so it waits
     // for the pen to go up and for the changes to be saved.
     pagedBtn.hidden = !pagedKind || modeOn;
@@ -1576,6 +1592,9 @@ export function mountViewer({
     inTable = false;
     canArrange = false;
     canPresent = false;
+    canPrint = false;
+    mayPrint = true;
+    donePrinting();
     paintPresenting(false);
     textScale = null;
     showScale(false);
@@ -1639,13 +1658,16 @@ export function mountViewer({
     // - and the document gets an opaque origin, so a `javascript:` link in it
     // runs there and nowhere else. This side cannot reach in either, which is
     // what the bridge is for. Granting both would be no sandbox at all.
-    frame.setAttribute('sandbox', 'allow-scripts');
+    // `allow-modals`: without it the browser ignores the frame's `print`.
+    frame.setAttribute('sandbox', 'allow-scripts allow-modals');
     // No background of our own: a rendered document paints its own canvas
     // (white for text flow, #525659 behind paginated pages), and forcing white
     // here is what shows through when a phone rubber-bands past the content.
     frame.className = 'h-full w-full border-0';
     frameHost.replaceChildren(frame);
     currentFrame = frame;
+    // The old frame's print went with it.
+    donePrinting();
     frame.srcdoc = withBridge(html);
   }
 
@@ -1757,6 +1779,28 @@ export function mountViewer({
     mountFrame(html);
   }
 
+  /* The frame prints itself; see the bridge. What was edited and not saved is
+     in the frame, so it is printed too. */
+  function print() {
+    if (!canPrint || printing) return;
+    if (!mayPrint) {
+      showAlert(t('viewer.printRefused'), 'warn');
+      return;
+    }
+    printing = true;
+    // A browser names a print, and the pdf it saves one as, after the page.
+    pageTitle = document.title;
+    document.title = currentName.replace(/\.[^.]+$/, '') || currentName;
+    paintChrome();
+    post({ odrViewer: true, type: 'print' });
+  }
+
+  function donePrinting() {
+    printing = false;
+    if (pageTitle !== null) document.title = pageTitle;
+    pageTitle = null;
+  }
+
   /*
     The frame's side of the conversation. Only the current frame is listened
     to: a message from a frame that was torn down, or from anything else on
@@ -1807,6 +1851,13 @@ export function mountViewer({
       case 'find':
         if (canFind) showFind(true);
         break;
+      case 'print':
+        print();
+        break;
+      case 'printed':
+        donePrinting();
+        paintChrome();
+        break;
       case 'zoomKey':
         // With Alt, the text size, where the document has one; the page
         // zoom otherwise, as the browser's own keys would.
@@ -1856,6 +1907,7 @@ export function mountViewer({
     canMark = canMark && page?.annotation === true;
     canArrange = canArrange && canMark;
     canPresent = canPresent && page?.presentation === true;
+    canPrint = true;
     canFind = page?.search === true;
     canRead = page?.readAloud === true;
     textScale = scale;
@@ -2259,6 +2311,12 @@ export function mountViewer({
         return !allowed || allowed.assemble || allowed.modifyContents;
       });
     canPresent = info?.documentType === odr.enums.DocumentType?.presentation;
+    mayPrint =
+      !markableFormat ||
+      answers(() => {
+        const allowed = currentDoc.permissions();
+        return !allowed || allowed.print || allowed.printHighQuality;
+      });
     paintChrome();
 
     // Instant on anything that is not a huge sheet, and on one that is (~2.2s
@@ -3093,6 +3151,17 @@ export function mountViewer({
   }
   undoBtn.addEventListener('click', () => call(canMark ? 'annotation.undo' : 'editing.undo'));
   redoBtn.addEventListener('click', () => call(canMark ? 'annotation.redo' : 'editing.redo'));
+
+  printBtn.addEventListener('click', print);
+  // Where the viewer is the whole page, a print of the page is meant for the
+  // document. On the homepage it is not, unless the document has the focus.
+  if (!scrollTarget) {
+    document.addEventListener('keydown', (e) => {
+      if (!canPrint || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'p') return;
+      e.preventDefault();
+      print();
+    });
+  }
 
   findOpenBtn.addEventListener('click', () => showFind(findStrip.hidden === true));
   findCloseBtn.addEventListener('click', () => showFind(false));
