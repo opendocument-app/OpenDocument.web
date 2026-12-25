@@ -8,7 +8,7 @@
 
   The strip is the apps' one: the two colours, bold, italic and underline, then
   the groups - the rest of the text tools; the lists; the table; the slide;
-  what goes in at the caret; the lines and the pages of a pdf - with a thin
+  what goes in at the caret; the lines of a pdf - with a thin
   line before each. Where the row does not fit it never wraps: groups close, one
   at a time, into a button that swaps the row for that group. On a phone
   that leaves the quick tools and a button per group. In a wide window undo
@@ -79,15 +79,6 @@ const labels = {
   unordered: ['•', '◦', '▪', '–', '✓'].map((bullet) => ({ label: { bullet }, name: bullet })),
 };
 
-/* The page edits of a pdf, in the names `odr.annotation` takes. */
-const pdfPages = [
-  { call: 'rotatePage', step: 0, label: t('viewer.turnPage'), icon: 'pageRotate', turn: '' },
-  { call: 'movePage', step: -1, label: t('viewer.movePageUp'), icon: 'chevron', turn: 'rotate-180' },
-  { call: 'movePage', step: 1, label: t('viewer.movePageDown'), icon: 'chevron', turn: '' },
-  { call: 'insertPage', step: 0, label: t('viewer.blankPage'), icon: 'pageAdd', turn: '' },
-  { call: 'removePage', step: 0, label: t('viewer.deletePage'), icon: 'pageDelete', turn: '' },
-] as const;
-
 const select =
   'h-6 cursor-pointer rounded-md border border-transparent bg-transparent py-0 pl-1.5 pr-1 text-xs text-on-surface-variant transition-colors hover:bg-surface disabled:opacity-40';
 
@@ -142,6 +133,18 @@ const lines = [
       class={round}
     >
       <Icon name="search" class="h-4 w-4" />
+    </button>
+
+    <!-- The pages, slides or sheets beside the document. While the pen is
+         down, the strip has this. A wide window has the tabs of a workbook. -->
+    <button
+      data-viewer-overview-open
+      hidden
+      type="button"
+      aria-expanded="false"
+      class={`${round} aria-expanded:border-primary aria-expanded:bg-primary aria-expanded:text-on-primary`}
+    >
+      <Icon name="pages" class="h-4 w-4" />
     </button>
 
     <!-- Reads the document aloud, where the browser has a voice on the device.
@@ -679,20 +682,13 @@ const lines = [
     </span>
   </div>
 
-  <!-- The page shown of a pdf. Each button is one undo step. -->
-  <button data-viewer-group="page" hidden type="button" title={t('viewer.pages')} aria-label={t('viewer.pages')} class={`${tool} relative`}>
-    <Icon name="page" class="h-4 w-4" />
-    <span aria-hidden="true" class={corner}></span>
-  </button>
-  <div data-viewer-pdf-pages data-viewer-in="page" hidden class="flex shrink-0 items-center gap-0.5">
-    <span data-viewer-wide="page" class={divider}></span>
-    {
-      pdfPages.map((p) => (
-        <button data-viewer-pdf-page={p.call} data-viewer-pdf-step={p.step} type="button" title={p.label} aria-label={p.label} class={tool}>
-          <Icon name={p.icon} class={`h-4 w-4 ${p.turn}`} />
-        </button>
-      ))
-    }
+  <!-- The pages of a pdf or the slides, each with its changes, in the
+       overview beside the document. -->
+  <div data-viewer-overview-strip data-viewer-in="quick" hidden class="flex shrink-0 items-center gap-0.5">
+    <span data-viewer-overview-line class={divider}></span>
+    <button data-viewer-overview-open type="button" aria-expanded="false" class={`${tool} aria-expanded:border-primary aria-expanded:bg-primary aria-expanded:text-on-primary`}>
+      <Icon name="pages" class="h-4 w-4" />
+    </button>
   </div>
 </div>
   <!-- Pinned to the end of the row, and there while a group is open. -->

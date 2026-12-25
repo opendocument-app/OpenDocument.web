@@ -1,0 +1,75 @@
+---
+/*
+  The pages of a pdf, the slides of a presentation or the sheets of a workbook,
+  beside the document in a wide window and over it on a phone. The document's
+  frame goes into the slot. The script is `src/scripts/overview.ts`; the viewer
+  sets the title and picks the entries of the menu.
+*/
+import Icon from '../Icon.astro';
+import { pageContext } from '../../i18n';
+
+const { t } = pageContext(Astro.url);
+
+interface Props {
+  class?: string;
+}
+const { class: className = 'h-full' } = Astro.props;
+
+const round =
+  'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-outline transition-colors hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent';
+const row =
+  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-container disabled:opacity-40 disabled:hover:bg-transparent';
+---
+
+<div class:list={['flex w-full', className]}>
+  <aside
+    data-viewer-overview
+    hidden
+    class="fixed inset-0 z-40 flex select-none flex-col bg-surface-container text-on-surface sm:static sm:z-auto sm:w-52 sm:shrink-0 sm:border-r sm:border-outline-variant"
+  >
+    <div class="flex shrink-0 items-center gap-2 px-4 py-2.5 sm:px-3 sm:py-2">
+      <h2 data-viewer-overview-title class="min-w-0 flex-1 truncate text-sm font-medium"></h2>
+      <!-- The bar with these two is covered on a phone. -->
+      <span data-viewer-overview-history hidden class="flex items-center gap-1 sm:hidden">
+        <button data-viewer-undo type="button" disabled title={t('viewer.undo')} aria-label={t('viewer.undo')} class={round}>
+          <Icon name="undo" class="h-4 w-4" />
+        </button>
+        <button data-viewer-redo type="button" disabled title={t('viewer.redo')} aria-label={t('viewer.redo')} class={round}>
+          <Icon name="redo" class="h-4 w-4" />
+        </button>
+      </span>
+      <button data-viewer-overview-close type="button" title={t('viewer.closeShort')} aria-label={t('viewer.closeShort')} class={round}>
+        <Icon name="close" class="h-4 w-4" />
+      </button>
+    </div>
+    <ol
+      data-viewer-overview-list
+      class="relative grid min-h-0 flex-1 auto-rows-max grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2 overflow-y-auto px-3 pb-4 sm:grid-cols-1 sm:px-2"
+    >
+    </ol>
+  </aside>
+  <slot />
+</div>
+
+<div
+  data-viewer-overview-menu
+  hidden
+  role="menu"
+  class="fixed z-50 w-52 rounded-xl border border-outline-variant bg-surface p-1.5 text-on-surface shadow-lg"
+>
+  <button data-viewer-part="turn" role="menuitem" type="button" class={row}>
+    <Icon name="pageRotate" class="h-4 w-4" /><span></span>
+  </button>
+  <button data-viewer-part="new" role="menuitem" type="button" class={row}>
+    <Icon name="pageAdd" class="h-4 w-4" /><span></span>
+  </button>
+  <button data-viewer-part="up" role="menuitem" type="button" class={row}>
+    <Icon name="chevron" class="h-4 w-4 rotate-180" /><span></span>
+  </button>
+  <button data-viewer-part="down" role="menuitem" type="button" class={row}>
+    <Icon name="chevron" class="h-4 w-4" /><span></span>
+  </button>
+  <button data-viewer-part="delete" role="menuitem" type="button" class={row}>
+    <Icon name="pageDelete" class="h-4 w-4" /><span></span>
+  </button>
+</div>
