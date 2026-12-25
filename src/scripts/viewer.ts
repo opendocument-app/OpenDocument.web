@@ -257,6 +257,12 @@ function detectedType(odr: any, bytes: Uint8Array, name: string): number | undef
   }
 }
 
+/* The type a file name states by its ending. */
+function typeNamed(odr: any, name: string) {
+  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+  return odr.fileTypes().find((t: any) => t.extensions?.includes(ext) && t.capabilities?.translateHtml);
+}
+
 /* The type a blank document named `Untitled.<ext>` is made as, where the
    engine can make one. */
 function blankType(odr: any, name: string): number | undefined {
@@ -550,9 +556,12 @@ export function mountViewer({
   let editDirty = false;
   let canUndo = false;
   let canRedo = false;
-  /** Marks pending in a pdf, and how many of them the last save carried. */
-  let marks = 0;
-  let savedMarks = 0;
+  /** Marks and page changes of a pdf that no save carries yet. */
+  let marksDirty = false;
+  /** A save carried marks, so taking one back is a change too. */
+  let marksSaved = false;
+  /** Grows with each change of the marks, to tell one made during a save. */
+  let marksVersion = 0;
   /** Set once edits nobody saved have been reported, so the second attempt at
       whatever would drop them goes through. */
   let discardArmed = false;
@@ -622,8 +631,7 @@ export function mountViewer({
 
   /** Settles the open password prompt: the password, or null for a cancel. */
   let passwordAnswer: ((password: string | null) => void) | null = null;
-  /** The document came with a password. Core cannot write it back with that
-      password, so a save would give an unprotected copy. */
+  /** The document came with a password, and a save encrypts with the same. */
   let encrypted = false;
   /** The password that decrypted the document, for a save that encrypts. */
   let savePassword: string | null = null;
@@ -646,7 +654,7 @@ export function mountViewer({
     },
   });
 
-  const dirty = () => editDirty || engineDirty || marks !== savedMarks;
+  const dirty = () => editDirty || engineDirty || marksDirty;
 
   /* `*` because the frame has no origin to name. */
   function post(message: Record<string, unknown>) {
@@ -972,7 +980,7 @@ export function mountViewer({
     paintTabs();
     markGroup.hidden = !canMark;
     pdfPagesGroup.hidden = !(canMark && canArrange);
-    undoBtn.disabled = canMark ? marks === 0 : !canUndo;
+    undoBtn.disabled = !canUndo;
     redoBtn.disabled = !canRedo;
     for (const b of toolBtns) {
       b.setAttribute('aria-pressed', String(b.dataset.viewerTool === armedTool));
@@ -1506,10 +1514,11 @@ export function mountViewer({
       if (canMark) {
         const payload = await ask('annotation.getAnnotations');
         if (!payload) throw new Error(t('viewer.marksUnreadable'));
-        const count = marks;
+        const version = marksVersion;
         const bytes = currentDoc.annotate(payload);
         await writeBytes(bytes, currentName);
-        savedMarks = count;
+        marksSaved = true;
+        marksDirty = marksVersion !== version;
         if (reopen) reopen.bytes = bytes;
       } else {
         const payload = await ask('editing.getOperations');
@@ -1576,8 +1585,8 @@ export function mountViewer({
     editDirty = false;
     canUndo = false;
     canRedo = false;
-    marks = 0;
-    savedMarks = 0;
+    marksDirty = false;
+    marksSaved = false;
     armedTool = null;
     signToast.hidden = true;
     discardArmed = false;
@@ -1769,8 +1778,8 @@ export function mountViewer({
     pageIndex = 0;
     pageCount = 0;
     // What was saved is in the file now, and the new frame starts clean.
-    marks = 0;
-    savedMarks = 0;
+    marksDirty = false;
+    marksSaved = false;
     canUndo = false;
     canRedo = false;
     showRead(false);
@@ -2013,12 +2022,11 @@ export function mountViewer({
         paintScale();
         break;
       case 'annotationChange':
-        // The count of pending marks after each change: a mark, a finished
-        // stroke, an undo, a removal and a clear. A page moved, turned, added
-        // or removed counts as one.
-        marks = Number(detail?.count) || 0;
-        // A saved mark is gone, so the same count can be other marks.
-        if (marks < savedMarks) savedMarks = -1;
+        // `count` only says whether something is pending. After an erase it
+        // can be 0 with an undo left.
+        marksVersion++;
+        marksDirty = marksSaved || Number(detail?.count) > 0;
+        canUndo = detail?.canUndo === true;
         canRedo = detail?.canRedo === true;
         paintChrome();
         break;
@@ -2187,12 +2195,11 @@ export function mountViewer({
       what turns it on, and only in the frame, so a phone does not raise its
       keyboard over a document being read.
     */
-    const info = typeInfo(odr, bytes ? detectedType(odr, bytes, name) : blank);
-    const editableFormat = Boolean(info?.capabilities?.edit && info?.capabilities?.save);
-    const markableFormat = Boolean(info?.capabilities?.annotate);
-    currentMime = info?.mimeTypes?.[0] ?? 'application/octet-stream';
+    let info = typeInfo(odr, bytes ? detectedType(odr, bytes, name) : blank);
+    // An encrypted Office file does not say what is inside, so its name does
+    // until the password opens it.
+    if (info?.capabilities?.decrypt && !info.capabilities.translateHtml) info = typeNamed(odr, name) ?? info;
     currentName = name;
-    const spreadsheet = info?.documentType === odr.enums.DocumentType?.spreadsheet;
 
     // No width: the renderer's viewport script measures the frame it lands in
     // and refits on a resize, which a width guessed here could not follow.
@@ -2211,32 +2218,41 @@ export function mountViewer({
     // slides near the viewport, so a long document shows its first frame
     // early. It is the default, but it is stated here because the search
     // strip exists for it: the find of the browser misses the rest.
-    const options: Record<string, unknown> = {
-      lazyLayout: true,
-      editable: editableFormat,
-      spreadsheetCellLimit: SHEET_CELL_BUDGET,
-      textDocumentMargin: true,
-      textDocumentPagination: true,
-      hostOrigin: location.origin,
-      pdfAnnotationMarkOnSelection: true,
-      pdfEnforcePermissions: true,
+    let editableFormat = false;
+    let spreadsheet = false;
+    const optionsFor = () => {
+      editableFormat = Boolean(info?.capabilities?.edit && info?.capabilities?.save);
+      spreadsheet = info?.documentType === odr.enums.DocumentType?.spreadsheet;
+      currentMime = info?.mimeTypes?.[0] ?? 'application/octet-stream';
+      const options: Record<string, unknown> = {
+        lazyLayout: true,
+        editable: editableFormat,
+        spreadsheetCellLimit: SHEET_CELL_BUDGET,
+        textDocumentMargin: true,
+        textDocumentPagination: true,
+        hostOrigin: location.origin,
+        pdfAnnotationMarkOnSelection: true,
+        pdfEnforcePermissions: true,
+      };
+      // A text document opens at the size the reader picked last, so it is laid
+      // out once. Other formats have no text size and ignore it.
+      const scale = keptScale();
+      if (scale !== 1) options.textScale = scale;
+      if (bytes) options.name = name;
+      // A workbook shows one sheet at a time, under the tabs, as a spreadsheet
+      // app does, rather than every sheet one below the other.
+      const single = odr.enums.HtmlPageLayout?.single;
+      if (spreadsheet && single !== undefined) options.pageLayout = single;
+      reopen = { bytes, blank, options: { ...options } };
+      // A renderer without the single layout has no pages to turn.
+      pagedKind = single === undefined ? null : pagedKindOf(odr, info);
+      paged = pagedKind !== null && keptPaged(pagedKind);
+      if (paged) layOutPages(odr, options);
+      return options;
     };
-    // A text document opens at the size the reader picked last, so it is laid
-    // out once. Other formats have no text size and ignore it.
-    const scale = keptScale();
-    if (scale !== 1) options.textScale = scale;
-    if (bytes) options.name = name;
-    // A workbook shows one sheet at a time, under the tabs, as a spreadsheet
-    // app does, rather than every sheet one below the other.
-    const single = odr.enums.HtmlPageLayout?.single;
-    if (spreadsheet && single !== undefined) options.pageLayout = single;
-    reopen = { bytes, blank, options: { ...options } };
-    // A renderer without the single layout has no pages to turn.
-    pagedKind = single === undefined ? null : pagedKindOf(odr, info);
-    paged = pagedKind !== null && keptPaged(pagedKind);
-    if (paged) layOutPages(odr, options);
 
     try {
+      const options = optionsFor();
       if (bytes) {
         currentDoc = odr.open(bytes, options);
       } else if (blank !== undefined) {
@@ -2282,6 +2298,15 @@ export function mountViewer({
       }
     }
     savePassword = password;
+    // The name said something else than what is inside, so the file opens again
+    // with the options for that.
+    if (encrypted && currentDoc.fileType !== info?.fileType) {
+      info = typeInfo(odr, currentDoc.fileType);
+      currentDoc.close();
+      currentDoc = odr.open(bytes, optionsFor());
+      currentDoc.decrypt(password);
+    }
+    const markableFormat = Boolean(info?.capabilities?.annotate);
 
     /*
       `capabilities()` answers for the format, the document for itself: a pdf
@@ -2290,9 +2315,8 @@ export function mountViewer({
       annotations. Asking in a net turns a question that throws into the same
       honest thing: no pen.
     */
-    // `isSavable(true)` asks for a save with the password. Without it, a save
-    // of an encrypted document gives a copy that anyone can open, so such a
-    // document is not editable here.
+    // `isSavable(true)` asks for a save with the password. A format that has
+    // none stays read only, so no save writes the document in the clear.
     canEdit =
       editableFormat &&
       answers(() => currentDoc.isEditable() && currentDoc.isSavable(encrypted));
