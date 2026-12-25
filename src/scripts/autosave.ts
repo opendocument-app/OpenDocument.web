@@ -27,6 +27,9 @@ export interface AutosaveHost<T> {
   failed(since: number): void;
 }
 
+const newId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
 export function createAutosave<T>(host: AutosaveHost<T>) {
   /** The checkpoint of the open document. */
   let mine: { id: string; gone: boolean; free: () => void } | null = null;
@@ -54,7 +57,7 @@ export function createAutosave<T>(host: AutosaveHost<T>) {
     window.clearTimeout(timer);
     if (running || !since) return;
     running = true;
-    const to = mine ?? own(crypto.randomUUID());
+    const to = mine ?? own(newId());
     const from = since;
     const at = version;
     let retry = false;
