@@ -135,6 +135,12 @@ const tones = {
     </form>
 
     <div data-viewer-actions class="mt-7 flex flex-col items-center gap-5">
+      <!-- Changes nobody saved, from before a crash. The viewer fills it. -->
+      <ul
+        data-viewer-kept
+        hidden
+        class="w-full max-w-lg divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface-container/50"
+      ></ul>
       <div class="flex flex-wrap items-center justify-center gap-3">
         <button
           data-viewer-pick

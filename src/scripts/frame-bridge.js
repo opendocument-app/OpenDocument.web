@@ -109,12 +109,24 @@
     ready.then(now, now);
   }
 
+  /* A checkpoint waits for the end of a stroke and of a composition. */
+  var composing = false;
+  var pressed = false;
+  document.addEventListener('compositionstart', function () { composing = true; }, true);
+  document.addEventListener('compositionend', function () { composing = false; }, true);
+  document.addEventListener('pointerdown', function () { pressed = true; }, true);
+  document.addEventListener('pointermove', function (event) { if (!event.buttons) pressed = false; }, { capture: true, passive: true });
+  ['pointerup', 'pointercancel', 'dragend'].forEach(function (type) {
+    window.addEventListener(type, function () { pressed = false; }, true);
+  });
+
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent) return;
     var m = event.data;
     if (!m || m.odrViewer !== true) return;
     if (m.type === 'focusEntry') focusEntry(String(m.path || ''));
     else if (m.type === 'print') print();
+    else if (m.type === 'busy') post({ type: 'answer', id: m.id, value: composing || pressed });
   });
 
   // A press in the document closes what the page has open over it, such as the palette.
