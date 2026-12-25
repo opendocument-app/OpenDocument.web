@@ -7,7 +7,7 @@
 */
 import { ago, toneOf } from './files';
 import { t } from './strings';
-import type { Origin } from './checkpoints';
+import { listCheckpoints, originOf, type Checkpoint, type Origin } from './checkpoints';
 import type { Viewer } from './viewer';
 
 /** Room for tabs and for two documents beside each other. */
@@ -22,6 +22,18 @@ interface Doc {
   name: string;
   dirty: boolean;
   seen: number;
+  /** What it opens from, until the viewer can say it. */
+  from: Place | null;
+  loading: boolean;
+  /** The checkpoint it was made for. */
+  kept: string | null;
+}
+
+/** What tells a file from another: its handle, or its name, size and time. */
+interface Place {
+  name: string;
+  handle: FileSystemFileHandle | null;
+  origin: Origin | null;
 }
 
 export interface FileOf {
@@ -41,8 +53,8 @@ export interface PaneEvents {
 export interface ShellOptions {
   /** The grid. Its one pane is the start screen. */
   stage: HTMLElement;
-  /** The viewer of the start screen; what it opens goes to `open`. */
-  home(root: HTMLElement, open: Shell['open'], isActive: () => boolean): Viewer;
+  /** The viewer of the start screen; what it opens goes to `elsewhere`. */
+  home(root: HTMLElement, elsewhere: Pick<Shell, 'open' | 'restore'>): Viewer;
   mount(root: HTMLElement, events: PaneEvents): Viewer;
   /** The document that shows now, or null for the start screen. */
   shown(name: string | null): void;
@@ -51,6 +63,8 @@ export interface ShellOptions {
 
 export interface Shell {
   open(job: (viewer: Viewer) => Promise<void>, name: string, from?: FileOf): Promise<void>;
+  /** Opens a checkpoint, in the tab of its file where that is open. */
+  restore(kept: Checkpoint): Promise<void>;
   openFile(file: File, handle?: FileSystemFileHandle | null): Promise<void>;
   wouldDiscard(): boolean;
 }
@@ -117,7 +131,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   list.ariaLabel = t('viewer.openDocuments');
   document.body.append(list);
 
-  const home = mountHome(homeRoot, open, () => active === null);
+  const home = mountHome(homeRoot, { open, restore });
 
   function dot() {
     const el = element('span', 'h-2 w-2 shrink-0 rounded-full bg-primary');
@@ -207,6 +221,14 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
 
   /** Brings a document to the front, in the half last touched where two show. */
   function show(doc: Doc | null) {
+    warned.clear();
+    bring(doc);
+  }
+
+  /** The documents that said their changes would be lost, since the last tab. */
+  const warned = new Set<Doc>();
+
+  function bring(doc: Doc | null) {
     showList(false);
     const before = active;
     if (before !== doc) before?.viewer.leave();
@@ -323,58 +345,97 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     if (doc !== active && two() && inPair(doc)) show(doc);
   }
 
-  async function sameAs({ file, handle }: FileOf) {
+  /* The document of that file. A handle is asked only of a handle. */
+  async function sameAs(place: Place) {
     for (const doc of docs) {
-      const has = doc.viewer.state();
-      if (handle && has.handle) {
-        if (await handle.isSameEntry(has.handle).catch(() => false)) return doc;
-      } else if (!handle && !has.handle && has.origin && file.name === doc.name) {
-        const origin: Origin = has.origin;
-        if (origin.size === file.size && origin.modified === file.lastModified) return doc;
+      const has = doc.loading ? doc.from : { name: doc.name, ...doc.viewer.state() };
+      if (!has) continue;
+      if (place.handle && has.handle) {
+        if (await place.handle.isSameEntry(has.handle).catch(() => false)) return doc;
+      } else if (!place.handle && !has.handle && place.origin && has.origin && place.name === has.name) {
+        if (place.origin.size === has.origin.size && place.origin.modified === has.origin.modified) return doc;
       }
     }
     return null;
   }
 
+  type Job = (viewer: Viewer) => Promise<void>;
+
   // One at a time, so the same file twice in a drop is found open.
   let turn: Promise<void> = Promise.resolve();
-  function open(job: (viewer: Viewer) => Promise<void>, name: string, from?: FileOf) {
-    turn = turn.then(async () => {
-      const same = from && (await sameAs(from));
-      if (same) return show(same);
-      const root = blueprint.cloneNode(true) as HTMLElement;
-      stage.append(root);
-      const doc = { root, name, dirty: false, seen: Date.now() } as Doc;
-      doc.viewer = mount(root, {
-        onDocument(about) {
-          if (!about) return;
-          doc.name = about.name;
-          if (about.handle) opened(about.handle);
-          paint();
-        },
-        onDirty(dirty) {
-          doc.dirty = dirty;
-          paintTabs();
-        },
-        onTouch: () => touched(doc),
-        onClose: () => close(doc),
-        onFailed(message, detail) {
-          remove(doc);
-          if (message) {
-            show(null);
-            home.fail(message, detail ?? '');
-          }
-        },
-        isActive: () => doc === active,
-      });
-      root.querySelector('[data-pane-main]')!.addEventListener('pointerdown', () => touched(doc));
-      root.querySelector('[data-pane-foot]')!.addEventListener('pointerdown', () => touched(doc));
-      docs.push(doc);
-      show(doc);
-      // The file opens on its own time: a password can take long.
-      void job(doc.viewer);
+  function next(step: () => Promise<void>) {
+    const done = turn.then(step);
+    turn = done.catch((e) => console.error(e));
+    return done;
+  }
+
+  function open(job: Job, name: string, from?: FileOf) {
+    return next(async () => {
+      const place = from ? { name, handle: from.handle, origin: originOf(from.file) } : null;
+      const same = place && (await sameAs(place));
+      if (same) show(same);
+      else add(job, name, place);
     });
-    return turn;
+  }
+
+  function restore(kept: Checkpoint) {
+    return next(async () => {
+      const mine = docs.find((d) => d.kept === kept.id || d.viewer.state().kept === kept.id);
+      if (mine) return show(mine);
+      // Another window has it, or it is gone.
+      if (!(await listCheckpoints()).some((c) => c.id === kept.id)) return home.refresh();
+      const same = await sameAs(kept);
+      const job: Job = (v) => v.restore(kept);
+      if (!same) return add(job, kept.name, kept, kept.id);
+      show(same);
+      // Changes there stay, and the checkpoint stays in the list.
+      if (same.dirty || same.loading) return;
+      same.kept = kept.id;
+      run(same, job);
+    });
+  }
+
+  /* The file opens on its own time: a password can take long. */
+  function run(doc: Doc, job: Job) {
+    doc.loading = true;
+    job(doc.viewer)
+      .catch((e) => failed(doc, t('viewer.couldNotOpen', { name: doc.name }), String(e?.message ?? e)))
+      .finally(() => (doc.loading = false));
+  }
+
+  function failed(doc: Doc, message?: string, detail = '') {
+    remove(doc);
+    if (!message) return;
+    show(null);
+    home.fail(message, detail);
+  }
+
+  function add(job: Job, name: string, from: Place | null, kept: string | null = null) {
+    const root = blueprint.cloneNode(true) as HTMLElement;
+    stage.append(root);
+    const doc: Doc = { root, viewer: null!, name, dirty: false, seen: Date.now(), from, loading: false, kept };
+    doc.viewer = mount(root, {
+      onDocument(about) {
+        if (!about) return;
+        doc.name = about.name;
+        if (about.handle) opened(about.handle);
+        paint();
+      },
+      onDirty(dirty) {
+        doc.dirty = dirty;
+        warned.delete(doc);
+        paintTabs();
+      },
+      onTouch: () => touched(doc),
+      onClose: () => close(doc),
+      onFailed: (message, detail) => failed(doc, message, detail),
+      isActive: () => doc === active,
+    });
+    root.querySelector('[data-pane-main]')!.addEventListener('pointerdown', () => touched(doc));
+    root.querySelector('[data-pane-foot]')!.addEventListener('pointerdown', () => touched(doc));
+    docs.push(doc);
+    show(doc);
+    run(doc, job);
   }
 
   /* A document without changes that nobody saw for a day. */
@@ -401,11 +462,15 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
 
   return {
     open,
+    restore,
     openFile: (file, handle = null) => open((v) => v.openFile(file, handle), file.name, { file, handle }),
     wouldDiscard() {
-      const doc = docs.find((d) => d.viewer.wouldDiscard());
-      if (doc && doc !== active) show(doc);
-      return doc !== undefined;
+      // Each says so once. Going to the next one keeps what was said.
+      const doc = docs.find((d) => !warned.has(d) && d.viewer.wouldDiscard());
+      if (!doc) return false;
+      warned.add(doc);
+      if (doc !== active) bring(doc);
+      return true;
     },
   };
 }

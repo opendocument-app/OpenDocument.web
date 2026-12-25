@@ -385,7 +385,7 @@ export interface ViewerOptions {
   autosave?: boolean;
   /** Where the page shows several documents: opens each in a pane of its own.
    *  Without it, this viewer opens them itself. */
-  elsewhere?: Shell['open'];
+  elsewhere?: Pick<Shell, 'open' | 'restore'>;
   /** What a viewer in such a pane tells the shell. */
   pane?: Omit<PaneEvents, 'onDocument'>;
 }
@@ -406,7 +406,8 @@ export interface Viewer {
   fail(message: string, detail: string): void;
   /** Looks for checkpoints again. */
   refresh(): void;
-  state(): { handle: FileSystemFileHandle | null; origin: Origin | null };
+  /** The file of the document, and the checkpoint it came from. */
+  state(): { handle: FileSystemFileHandle | null; origin: Origin | null; kept: string | null };
   /** The document goes out of sight. */
   leave(): void;
   dispose(): void;
@@ -690,6 +691,8 @@ export function mountViewer({
   let logBase: Uint8Array | null = null;
   /** The open document is a checkpoint, which its file does not have yet. */
   let restored = false;
+  /** The checkpoint that this document is, from the start of its restore. */
+  let keptId: string | null = null;
   /** The file of the document as it was opened or last saved. */
   let origin: Origin | null = null;
   /** The logs the engine holds and no file does yet, in order. */
@@ -1768,8 +1771,9 @@ export function mountViewer({
   /* Opens a checkpoint as the document: not saved yet, and a save goes to the
      original. If the original changed since, a save asks for another place. */
   async function restore(kept: Checkpoint, now: Origin | null = null) {
-    if (elsewhere) return elsewhere((v) => v.restore(kept), kept.name);
-    if (wouldDiscard()) return;
+    if (elsewhere) return elsewhere.restore(kept);
+    if (keptId === kept.id || wouldDiscard()) return;
+    keptId = kept.id;
     let handle: any = saveInPlace ? kept.handle : null;
     if (handle) {
       try {
@@ -1781,7 +1785,10 @@ export function mountViewer({
       }
     }
     const bytes = await checkpointBytes(kept.id);
-    if (!bytes) return void paintKept();
+    if (!bytes) {
+      keptId = null;
+      return void paintKept();
+    }
     const changed = !sameOrigin(kept.origin, now);
     await openSafely(bytes, kept.name, changed ? null : handle, [], { kept });
     if (changed && restored) {
@@ -1854,12 +1861,20 @@ export function mountViewer({
     return true;
   }
 
+  /* The document goes out of sight, so a later try is a first one again. */
+  function disarm() {
+    if (!discardArmed) return;
+    discardArmed = false;
+    if (alertNote.textContent === t('viewer.unsavedWarning')) showAlert(null);
+  }
+
   /* `leaves`: the page goes, not the document, so its checkpoint stays. */
   function teardown(leaves = false) {
     if (leaves) autosave.leave();
     else autosave.forget();
     maker.stop();
     restored = false;
+    keptId = null;
     origin = null;
     // A prompt that waits for a password belongs to the document that goes.
     passwordAnswer?.(null);
@@ -2484,6 +2499,8 @@ export function mountViewer({
   ) {
     teardown();
     currentHandle = saveInPlace ? handle : null;
+    origin = from.kept?.origin ?? (from.file ? originOf(from.file) : null);
+    keptId = from.kept?.id ?? null;
     parents = trail;
     setBusy(t('viewer.loadingRenderer'));
 
@@ -2698,7 +2715,6 @@ export function mountViewer({
       restored = true;
       positionOnReady = kept.position;
     }
-    origin = kept?.origin ?? (file ? originOf(file) : null);
     showResult(true);
     paintChrome();
     mountFrame(html);
@@ -2805,7 +2821,7 @@ export function mountViewer({
   }
 
   async function openFile(file: File, handle: FileSystemFileHandle | null = null) {
-    if (elsewhere) return elsewhere((v) => v.openFile(file, handle), file.name, { file, handle });
+    if (elsewhere) return elsewhere.open((v) => v.openFile(file, handle), file.name, { file, handle });
     if (wouldDiscard()) return;
     scrollTarget?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     showResult(false);
@@ -2870,7 +2886,7 @@ export function mountViewer({
   /* A blank document of a type the engine can make, named for the
      download a save gives. Nothing to fetch, so it opens straight away. */
   async function openBlank(name: string) {
-    if (elsewhere) return elsewhere((v) => v.openBlank(name), name);
+    if (elsewhere) return elsewhere.open((v) => v.openBlank(name), name);
     if (!wouldDiscard()) await openSafely(null, name);
   }
   for (const btn of blankBtns) {
@@ -3739,8 +3755,11 @@ export function mountViewer({
     pick: () => void pick(),
     fail: (message, detail) => setIdle(message, detail, true),
     refresh: () => void paintKept(),
-    state: () => ({ handle: currentHandle, origin }),
-    leave: () => autosave.now(),
+    state: () => ({ handle: currentHandle, origin, kept: keptId }),
+    leave() {
+      disarm();
+      autosave.now();
+    },
     dispose() {
       teardown();
       life.abort();

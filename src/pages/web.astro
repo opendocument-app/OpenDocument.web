@@ -156,13 +156,13 @@ const pill =
     const common = { saveInPlace: true, autosave: true };
     const shell = startShell({
       stage,
-      home: (root, open) =>
+      home: (root, elsewhere) =>
         mountViewer({
           ...common,
           root,
           idleTitle: t('web.start'),
           idleHint: canDrop ? t('web.hintDrop') : t('web.hint'),
-          elsewhere: open,
+          elsewhere,
         }),
       mount: (root, { onDocument, ...pane }) => mountViewer({ ...common, root, onDocument, pane }),
       shown: app.shown,
