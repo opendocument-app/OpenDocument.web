@@ -122,8 +122,7 @@
   var printStyle = document.createElement('style');
   printStyle.textContent = [
     '@media print{',
-    // the core up to 7.16 states these on the root, a later one on the document
-    ':root,.odr-document{-webkit-print-color-adjust:exact;print-color-adjust:exact;',
+    '.odr-document{-webkit-print-color-adjust:exact;print-color-adjust:exact;',
     '--odr-sheet-wash:transparent!important;--odr-sheet-wash-pinned:transparent!important;',
     '--odr-sheet-wash-selected:transparent!important;--odr-sheet-focus:transparent!important;',
     '--odr-sheet-refused:transparent!important;--odr-sheet-stale:transparent!important;',
