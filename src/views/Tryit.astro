@@ -9,6 +9,7 @@ import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
 import Panel from '../components/viewer/Panel.astro';
 import Chrome from '../components/viewer/Chrome.astro';
+import SheetTabs from '../components/viewer/SheetTabs.astro';
 import { pageContext } from '../i18n';
 
 const { t, home } = pageContext(Astro.url);
@@ -52,6 +53,7 @@ const { t, home } = pageContext(Astro.url);
         <div data-viewer-frame-host class="h-full w-full bg-surface-container"></div>
       </div>
     </main>
+    <SheetTabs />
   </div>
 </Base>
 
