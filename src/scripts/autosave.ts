@@ -23,7 +23,7 @@ export interface AutosaveHost<T> {
   drop(id: string): void;
   /** Says that this window has the checkpoint, until the answer is called. */
   hold(id: string): () => void;
-  /** Said once per document: the changes since then are not kept. */
+  /** Said once until one works again: the changes since then are not kept. */
   failed(since: number): void;
 }
 
@@ -71,7 +71,10 @@ export function createAutosave<T>(host: AutosaveHost<T>) {
       const began = Date.now();
       await host.keep(to.id, changes, began);
       rest = Date.now() + (Date.now() - began) * REST;
-      if (to === mine) since = version === at ? 0 : began;
+      if (to === mine) {
+        since = version === at ? 0 : began;
+        told = false;
+      }
     } catch (e) {
       console.warn(e);
       rest = Date.now() + LONGEST;
