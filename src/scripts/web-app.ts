@@ -4,8 +4,9 @@
   opens with the app, the shortcuts, the install button, the service worker,
   and the notice of a new version.
 */
-import type { Viewer } from './viewer';
-import { lang as pageLang, t } from './strings';
+import { ago, toneOf } from './files';
+import type { Shell } from './shell';
+import { t } from './strings';
 
 /** True when the page runs as the installed app, not in a browser tab. */
 function standalone() {
@@ -20,27 +21,26 @@ function find<T extends HTMLElement>(selector: string) {
 }
 
 /*
-  The page starts the app before it mounts the viewer, because the viewer
-  takes `documentChanged` as its callback. `attach` then connects the parts
-  that need the viewer.
+  The page starts the app before it mounts the viewers, because they report to
+  `shown` and `opened`. `attach` then connects the parts that open files.
 */
 export function startWebApp() {
   keepHomeOutside();
   offerInstall();
-  let mounted: Viewer | null = null;
+  let mounted: Shell | null = null;
   if (import.meta.env.PROD) void startWorker(() => mounted);
   const recent = startRecent();
 
   return {
-    documentChanged(doc: { name: string; handle: FileSystemFileHandle | null } | null) {
-      // The title is what the window of the installed app shows.
-      document.title = doc ? `${doc.name} — OpenDocument Reader` : APP_TITLE;
-      if (doc?.handle) void recent.add(doc.handle);
+    /** The title is what the window of the installed app shows. */
+    shown(name: string | null) {
+      document.title = name ? `${name} — OpenDocument Reader` : APP_TITLE;
     },
-    attach(viewer: Viewer) {
-      mounted = viewer;
-      recent.attach(viewer);
-      takeLaunchedFiles(viewer);
+    opened: (handle: FileSystemFileHandle) => void recent.add(handle),
+    attach(shell: Shell) {
+      mounted = shell;
+      recent.attach(shell);
+      takeLaunchedFiles(shell);
       takeShortcut();
     },
   };
@@ -53,12 +53,12 @@ const APP_TITLE = 'OpenDocument Reader';
   in through the launch queue, as a handle. The viewer gets the handle too, so
   a save writes back to that file. Only Chromium on a computer has the queue.
 */
-function takeLaunchedFiles(viewer: Viewer) {
+function takeLaunchedFiles(viewer: Shell) {
   const queue = (window as any).launchQueue;
   queue?.setConsumer(async (params: any) => {
-    const handle = params.files?.[0];
-    if (!handle || handle.kind !== 'file') return;
-    await viewer.openFile(await handle.getFile(), handle);
+    for (const handle of params.files ?? []) {
+      if (handle.kind === 'file') await viewer.openFile(await handle.getFile(), handle);
+    }
   });
 }
 
@@ -126,33 +126,11 @@ async function saveRecent(entries: RecentEntry[]) {
   }
 }
 
-/* The colour of a file by its kind, as the tiles of the start screen show it. */
-function toneOf(name: string) {
-  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
-  if (/^(ods|ots|fods|xlsx|xlsm|xltx|xltm|xls|xlt|csv|numbers)$/.test(ext)) return 'text-brand-sheet';
-  if (/^(odp|otp|fodp|pptx|pptm|potx|potm|ppsx|ppsm|ppt|pot|pps|key)$/.test(ext)) return 'text-brand-slide';
-  if (/^(pdf|txt|md|markdown)$/.test(ext)) return 'text-on-surface-variant';
-  return 'text-brand-text';
-}
-
-function ago(time: number) {
-  const lang = pageLang();
-  const words = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
-  const minutes = Math.round((time - Date.now()) / 60000);
-  if (minutes > -1) return t('web.justNow');
-  if (minutes > -60) return words.format(minutes, 'minute');
-  const hours = Math.round(minutes / 60);
-  if (hours > -24) return words.format(hours, 'hour');
-  const days = Math.round(hours / 24);
-  if (days > -30) return words.format(days, 'day');
-  return t('web.onDate', { date: new Date(time).toLocaleDateString(lang) });
-}
-
 function startRecent() {
   const section = find('[data-web-recent]');
   const list = find('[data-web-recent-list]');
   const note = find('[data-web-recent-note]');
-  let viewer: Viewer | null = null;
+  let viewer: Shell | null = null;
   // A queue, so that two changes never read and write the list at once.
   let chain: Promise<unknown> = Promise.resolve();
   const queue = <T>(job: () => Promise<T>) => {
@@ -257,7 +235,7 @@ function startRecent() {
 
   return {
     add,
-    attach(v: Viewer) {
+    attach(v: Shell) {
       viewer = v;
       void queue(paint);
     },
@@ -328,7 +306,7 @@ function offerInstall() {
   reloads the page, so an open document closes, and the button says so. Changes
   that were never saved stop the first click, as they stop opening another file.
 */
-async function startWorker(viewer: () => Viewer | null) {
+async function startWorker(viewer: () => Shell | null) {
   if (!('serviceWorker' in navigator)) return;
   let registration: ServiceWorkerRegistration;
   try {

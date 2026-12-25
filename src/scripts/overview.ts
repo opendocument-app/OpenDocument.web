@@ -56,7 +56,8 @@ interface Card {
   stale: boolean;
 }
 
-export function createOverview(root: HTMLElement, host: OverviewHost) {
+/** `signal` ends what it hears outside of the root. */
+export function createOverview(root: HTMLElement, signal: AbortSignal, host: OverviewHost) {
   const need = <T extends HTMLElement = HTMLElement>(name: string) => {
     const el = root.querySelector<T>(`[data-viewer-${name}]`);
     if (!el) throw new Error(`no overview element: ${name}`);
@@ -446,8 +447,8 @@ export function createOverview(root: HTMLElement, host: OverviewHost) {
       close();
     }
   };
-  document.addEventListener('mousedown', pressed);
-  document.addEventListener('keydown', keyed);
+  document.addEventListener('mousedown', pressed, { signal });
+  document.addEventListener('keydown', keyed, { signal });
   list.addEventListener('scroll', () => showMenu(-1), { passive: true });
 
   return {
@@ -459,6 +460,10 @@ export function createOverview(root: HTMLElement, host: OverviewHost) {
     setCurrent,
     setChangeable,
     hideMenu: () => showMenu(-1),
+    stop() {
+      observer.disconnect();
+      resized.disconnect();
+    },
     /** What the menu of a part is called. */
     setOptions: (name: string) => {
       options = name;

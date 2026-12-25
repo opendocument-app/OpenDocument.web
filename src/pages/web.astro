@@ -49,51 +49,59 @@ const pill =
     <meta name="apple-mobile-web-app-title" content="ODR" />
   </Fragment>
 
-  <div id="viewer" class="flex h-[100dvh] flex-col">
-    <Chrome class="shrink-0 border-b border-outline-variant bg-surface-container px-3 py-2.5 sm:px-4">
-      <a
-        slot="lead"
-        data-web-home
-        href="/"
-        class="flex shrink-0 items-center gap-2 rounded-lg font-semibold tracking-tight transition-opacity hover:opacity-80"
-      >
-        <Logo class="h-7 w-7" title="OpenDocument Reader" />
-        <span class="hidden text-sm sm:inline">OpenDocument&nbsp;Reader</span>
-      </a>
-      <span
-        slot="lead"
-        data-viewer-open
-        hidden
-        class="hidden h-5 w-px shrink-0 bg-outline-variant sm:block"
-      ></span>
+  <!-- One pane per document, and this one for the start screen. `shell.ts`
+       makes the others from it, without what is `data-shell-only`. -->
+  <main id="main" data-shell class="h-[100dvh]">
+    <div data-pane="left">
+      <div data-pane-head>
+        <Chrome class="shrink-0 border-b border-outline-variant bg-surface-container px-3 py-2.5 sm:px-4">
+          <a
+            slot="lead"
+            data-web-home
+            href="/"
+            class="flex shrink-0 items-center gap-2 rounded-lg font-semibold tracking-tight transition-opacity hover:opacity-80"
+          >
+            <Logo class="h-7 w-7" title="OpenDocument Reader" />
+            <span class="hidden text-sm sm:inline [[data-tabs]_&]:hidden">OpenDocument&nbsp;Reader</span>
+          </a>
+          <span
+            slot="lead"
+            data-viewer-open
+            hidden
+            class="hidden h-5 w-px shrink-0 bg-outline-variant sm:block"
+          ></span>
 
-      <!-- `ml-auto` pushes the pills to the right while no document is open.
-           With a document open, the document half takes the room. -->
-      <div slot="end" class="ml-auto flex shrink-0 items-center gap-2">
-        <!-- Chrome and Edge: the browser's own install dialog. -->
-        <button data-web-install hidden type="button" class={pill}>
-          <Icon name="download" class="h-3.5 w-3.5" />
-          {t('web.installApp')}
-        </button>
-        <!-- Safari on macOS has no install event, only a menu item. -->
-        <button data-web-dock hidden type="button" popovertarget="web-dock-hint" class={pill}>
-          <Icon name="download" class="h-3.5 w-3.5" />
-          {t('web.addToDock')}
-        </button>
+          <div slot="lead" data-shell-only data-shell-tabs class="flex min-w-0 flex-1 empty:hidden"></div>
+
+          <!-- `ml-auto` pushes the pills to the right while no document is open.
+               With a document open, the document half takes the room. -->
+          <div slot="end" data-shell-end class="ml-auto flex shrink-0 items-center gap-2">
+            <!-- Chrome and Edge: the browser's own install dialog. -->
+            <button data-web-install hidden type="button" class={pill}>
+              <Icon name="download" class="h-3.5 w-3.5" />
+              {t('web.installApp')}
+            </button>
+            <!-- Safari on macOS has no install event, only a menu item. -->
+            <button data-web-dock hidden type="button" popovertarget="web-dock-hint" class={pill}>
+              <Icon name="download" class="h-3.5 w-3.5" />
+              {t('web.addToDock')}
+            </button>
+          </div>
+        </Chrome>
       </div>
-    </Chrome>
 
-    <main id="main" class="min-h-0 flex-1">
-      <AppHome />
+      <div data-pane-main class="min-h-0 min-w-0">
+        <AppHome />
 
-      <div data-viewer-result hidden class="h-full">
-        <Overview>
-          <div data-viewer-frame-host class="h-full min-w-0 flex-1 bg-surface-container"></div>
-        </Overview>
+        <div data-viewer-result hidden class="h-full">
+          <Overview>
+            <div data-viewer-frame-host class="h-full min-w-0 flex-1 bg-surface-container"></div>
+          </Overview>
+        </div>
       </div>
-    </main>
-    <SheetTabs />
-  </div>
+      <div data-pane-foot class="min-w-0"><SheetTabs /></div>
+    </div>
+  </main>
 
   <div
     id="web-dock-hint"
@@ -134,24 +142,76 @@ const pill =
 
 <script>
   import { mountViewer } from '../scripts/viewer';
+  import { startShell } from '../scripts/shell';
   import { startWebApp } from '../scripts/web-app';
   import { speakBrowserLanguage, t } from '../scripts/strings';
 
   await speakBrowserLanguage();
 
-  const root = document.getElementById('viewer');
-  if (root) {
+  const stage = document.querySelector<HTMLElement>('[data-shell]');
+  if (stage) {
     // A touch screen cannot drop a file, so its hint says nothing about it.
     const canDrop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const app = startWebApp();
-    const viewer = mountViewer({
-      root,
-      saveInPlace: true,
-      autosave: true,
-      idleTitle: t('web.start'),
-      idleHint: canDrop ? t('web.hintDrop') : t('web.hint'),
-      onDocument: app.documentChanged,
+    const common = { saveInPlace: true, autosave: true };
+    const shell = startShell({
+      stage,
+      home: (root, open) =>
+        mountViewer({
+          ...common,
+          root,
+          idleTitle: t('web.start'),
+          idleHint: canDrop ? t('web.hintDrop') : t('web.hint'),
+          elsewhere: open,
+        }),
+      mount: (root, { onDocument, ...pane }) => mountViewer({ ...common, root, onDocument, pane }),
+      shown: app.shown,
+      opened: app.opened,
     });
-    app.attach(viewer);
+    app.attach(shell);
   }
 </script>
+
+<style is:global>
+  /* The bars above, the documents, and their sheets below. */
+  [data-shell] {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  [data-shell][data-split] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  [data-pane] {
+    display: contents;
+  }
+  [data-pane-head] {
+    grid-area: 1 / 1 / 2 / -1;
+    min-width: 0;
+  }
+  [data-pane-main] {
+    grid-area: 2 / 1;
+  }
+  [data-pane-foot] {
+    grid-area: 3 / 1;
+  }
+  [data-pane='right'] > [data-pane-main],
+  [data-pane='right'] > [data-pane-foot] {
+    grid-column: 2;
+    border-left: 1px solid var(--md-outline-variant);
+  }
+  [data-pane]:not([data-active]) > [data-pane-head],
+  [data-pane='away'] > [data-pane-foot] {
+    display: none;
+  }
+  /* Not `display: none`, so a document keeps its layout and its place. */
+  [data-pane='away'] > [data-pane-main] {
+    visibility: hidden;
+  }
+  /* The half the toolbar acts on. */
+  [data-split] [data-pane-main] {
+    border-top: 2px solid transparent;
+  }
+  [data-split] [data-active] > [data-pane-main] {
+    border-top-color: var(--md-primary);
+  }
+</style>
