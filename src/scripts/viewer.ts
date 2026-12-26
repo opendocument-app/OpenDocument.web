@@ -17,9 +17,25 @@
   from.
 */
 import bridgeSource from './frame-bridge.js?raw';
+import { createAutosave } from './autosave';
+import {
+  checkpointBytes,
+  createMaker,
+  discardCheckpoint,
+  dropCheckpoint,
+  holdCheckpoint,
+  listCheckpoints,
+  originOf,
+  sameOrigin,
+  storeCheckpoint,
+  storeLogs,
+  takeCheckpoint,
+  type Checkpoint,
+  type Origin,
+} from './checkpoints';
 import { createOverview, PICTURE_WIDTH, type Change, type Part } from './overview';
 import { createReader } from './read-aloud';
-import { num, t } from './strings';
+import { lang, num, t } from './strings';
 
 /*
   The renderer is ~2.2 MB gzipped, so it is never part of the page load: the
@@ -255,6 +271,15 @@ function detectedType(odr: any, bytes: Uint8Array, name: string): number | undef
   }
 }
 
+/* Whether a checkpoint is still of the kind it was made of. A damaged one can
+   pass as plain text. Edits can turn a csv into plain text, so any text will
+   do for a text. */
+function sameKind(odr: any, kind: string | undefined, info: any) {
+  if (!kind || info?.mimeTypes?.[0] === kind) return true;
+  const text = odr.enums.FileCategory.text;
+  return info?.category === text && odr.fileTypes().some((t: any) => t.category === text && t.mimeTypes?.[0] === kind);
+}
+
 /* The type a file name states by its ending. */
 function typeNamed(odr: any, name: string) {
   const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
@@ -365,6 +390,8 @@ export interface ViewerOptions {
    * title of the window and for the list of recent files.
    */
   onDocument?: (doc: { name: string; handle: FileSystemFileHandle | null } | null) => void;
+  /** Keeps unsaved changes in this browser, and offers them after a crash. */
+  autosave?: boolean;
 }
 
 /** What `mountViewer` gives back to the page that mounts it. */
@@ -384,6 +411,7 @@ export function mountViewer({
   idleTitle = idleTitleOf(),
   idleHint = t('viewer.idleHint'),
   onDocument,
+  autosave: keepsChanges = false,
 }: ViewerOptions): Viewer {
   const find = <T extends HTMLElement>(name: string) =>
     root.querySelector<T>(`[data-viewer-${name}]`);
@@ -423,6 +451,7 @@ export function mountViewer({
   const cutNote = need('cut');
   const staleNote = need('stale');
   const alertNote = need('alert');
+  const keptList = find('kept');
   const penBtn = need<HTMLButtonElement>('pen');
   const penIcon = need('pen-icon');
   const penDone = need('pen-done');
@@ -646,6 +675,14 @@ export function mountViewer({
   let entryOnReady: string | null = null;
   /** What the logs of the page apply to: the file as it was opened. */
   let logBase: Uint8Array | null = null;
+  /** The open document is a checkpoint, which its file does not have yet. */
+  let restored = false;
+  /** It is on its way to the screen. */
+  let restoring = false;
+  /** Grows with each open and close, so that an open that is overtaken stops. */
+  let opening = 0;
+  /** The file of the document as it was opened or last saved. */
+  let origin: Origin | null = null;
   /** The logs that the engine has, in order. */
   let applied: string[] = [];
   /** What the overview lists; null for a document without parts. */
@@ -679,7 +716,7 @@ export function mountViewer({
     },
   });
 
-  const dirty = () => editDirty || engineDirty || marksDirty;
+  const dirty = () => editDirty || engineDirty || marksDirty || restored;
 
   /* `*` because the frame has no origin to name. */
   function post(message: Record<string, unknown>) {
@@ -859,13 +896,24 @@ export function mountViewer({
     warn: ['bg-amber-50', 'text-amber-800', 'dark:bg-amber-950/40', 'dark:text-amber-200'],
   };
   let alertTimer: number | undefined;
-  function showAlert(message: string | null, tone: keyof typeof ALERT_TONES = 'error') {
+  function actionButton([label, run]: Action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mr-3 font-semibold underline underline-offset-2 hover:no-underline';
+    button.textContent = label;
+    button.addEventListener('click', run);
+    return button;
+  }
+  type Action = [label: string, run: () => void];
+  /* An alert with a choice in it stays until the choice is made. */
+  function showAlert(message: string | null, tone: keyof typeof ALERT_TONES = 'error', actions: Action[] = []) {
     window.clearTimeout(alertTimer);
     alertNote.textContent = message ?? '';
+    if (actions.length) alertNote.append(' ', ...actions.map(actionButton));
     alertNote.hidden = !message;
     for (const t of Object.values(ALERT_TONES)) alertNote.classList.remove(...t);
     if (message) alertNote.classList.add(...ALERT_TONES[tone]);
-    if (message && tone === 'warn') {
+    if (message && tone === 'warn' && !actions.length) {
       alertTimer = window.setTimeout(() => showAlert(null), 6000);
     }
   }
@@ -1262,6 +1310,7 @@ export function mountViewer({
       // so that the first edit does not wait for it.
       if (on && sheet) call('editing.loadFormulas');
     }
+    if (on && keepsChanges) maker.warm();
     if (on) currentFrame?.focus();
   }
 
@@ -1539,8 +1588,9 @@ export function mountViewer({
   const savePicker = saveInPlace ? (window as any).showSaveFilePicker : undefined;
 
   let choosing = false;
-  async function chooseTarget() {
-    if (currentHandle || !savePicker) return true;
+  /* `other`: not where the document is now. */
+  async function chooseTarget(other = false) {
+    if ((currentHandle && !other) || !savePicker) return true;
     if (choosing) return false;
     choosing = true;
     try {
@@ -1552,15 +1602,19 @@ export function mountViewer({
 
   async function pickTarget(savePicker: (options: object) => Promise<any>) {
     const ext = currentName.slice(currentName.lastIndexOf('.'));
+    const doc = currentDoc;
     try {
-      currentHandle = await savePicker.call(window, {
+      const picked = await savePicker.call(window, {
         suggestedName: currentName,
         types: [{ description: currentName.slice(currentName.lastIndexOf('.') + 1).toUpperCase(), accept: { [currentMime]: [ext] } }],
       });
+      if (currentDoc !== doc) return false;
+      currentHandle = picked;
     } catch (e: any) {
       // A cancel is no error: nothing was saved, and the changes stay.
       if (e?.name === 'AbortError') return false;
       // Any other refusal: the save is a download, as in a browser tab.
+      if (currentDoc === doc) currentHandle = null;
       return true;
     }
     currentName = currentHandle!.name;
@@ -1614,9 +1668,10 @@ export function mountViewer({
 
   /* One save after the other: each starts with what the engine has. */
   let last: Promise<void> = Promise.resolve();
-  async function saveDocument() {
+  /* `placed`: the place was asked for already. */
+  async function saveDocument(placed = false) {
     const doc = currentDoc;
-    if (!doc || !(await chooseTarget()) || currentDoc !== doc) return;
+    if (!doc || (!placed && !(await chooseTarget())) || currentDoc !== doc) return;
     last = last.then(() => (currentDoc === doc ? writeDocument() : undefined)).catch((e) => console.warn(e));
     await last;
   }
@@ -1640,6 +1695,7 @@ export function mountViewer({
         marksSaved = true;
         marksDirty = marksVersion !== version;
         if (reopen) reopen.bytes = bytes;
+        await wasSaved();
       } else {
         const ops = await applyPageEdits();
         const stale = staleCount;
@@ -1649,6 +1705,7 @@ export function mountViewer({
         if (currentDoc !== doc) return;
         engineDirty = false;
         if (reopen) reopen.bytes = bytes;
+        await wasSaved();
         const removed = ops.some((o) => o.op === 'removeSheet');
         const named = recalc && Object.values(recalc).some((cells: any) => cells.length);
         // Not over something typed while the file was written.
@@ -1667,6 +1724,172 @@ export function mountViewer({
     }
   }
 
+  /* The file has the changes, so the checkpoint goes. What was typed while the
+     file was written starts the next one. */
+  async function wasSaved() {
+    restored = false;
+    autosave.forget();
+    if (dirty()) keepSoon();
+    const doc = currentDoc;
+    const now = currentHandle ? await currentHandle.getFile().then(originOf, () => null) : null;
+    if (currentDoc === doc) origin = now;
+  }
+
+  /* A save to another place, which the document then belongs to. */
+  async function saveCopy() {
+    if (await chooseTarget(true)) await saveDocument(true);
+  }
+
+  /*
+    Checkpoints. The page's changes go into a second decode of the file in a
+    worker, and the document that makes is kept in this browser. The user's
+    file is written by a save alone. A document with a password is kept only
+    as the engine encrypts it, so its raw changes are never written.
+  */
+  const maker = createMaker();
+  const time = (at: number) =>
+    new Date(at).toLocaleString(lang(), {
+      timeStyle: 'short',
+      ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { dateStyle: 'medium' }),
+    });
+
+  const autosave = createAutosave({
+    busy: () => question({ odrViewer: true, type: 'busy' }).catch(() => true),
+    async read() {
+      const from = reopen;
+      const edits = canMark ? [] : await changes();
+      const marks: string | null = canMark ? await ask('annotation.getAnnotations') : null;
+      const position = await ask('getPosition').catch(() => null);
+      if (!from || from !== reopen || (canMark && !marks)) return null;
+      return {
+        job: {
+          base: logBase,
+          blank: from.blank,
+          name: currentName,
+          edits,
+          marks,
+          password: encrypted ? (savePassword ?? '') : null,
+        },
+        about: { name: currentName, kind: currentMime, handle: currentHandle, origin, position },
+      };
+    },
+    async keep(id, { job, about }, time) {
+      let bytes: Uint8Array;
+      try {
+        bytes = await maker.make(job);
+      } catch (e) {
+        // The next one gets a new engine: this one may be broken.
+        maker.stop();
+        if (job.password === null) {
+          await storeLogs(id, job.name, time, job.marks === null ? job.edits : [job.marks]).catch(() => {});
+        }
+        throw e;
+      }
+      await storeCheckpoint({ ...about, id, time }, bytes);
+    },
+    drop: (id) => void dropCheckpoint(id),
+    hold: holdCheckpoint,
+    failed: (since) =>
+      showAlert(t('viewer.changesNotKept', { time: time(since) }), 'error', [
+        [t('viewer.saveCopy'), () => void saveCopy()],
+      ]),
+  });
+
+  function keepSoon() {
+    // Another change, so the next try to close says it again.
+    discardArmed = false;
+    if (!keepsChanges) return;
+    if (dirty()) autosave.changed();
+    else autosave.forget();
+  }
+
+  /* Opens a checkpoint as the document: not saved yet, and a save goes to the
+     original. If the original changed since, a save asks for another place. */
+  async function restore(kept: Checkpoint, now: Origin | null = null) {
+    if (wouldDiscard()) return;
+    const lost = () => {
+      const message = t('viewer.changesNotRestored');
+      if (currentDoc) showAlert(message);
+      else setIdle(message, '', true);
+      void paintKept();
+    };
+    let handle: any = saveInPlace ? kept.handle : null;
+    if (handle) {
+      try {
+        // The click is the gesture the browser needs for its prompt.
+        if ((await handle.requestPermission?.({ mode: 'read' })) === 'denied') handle = null;
+        else now = originOf(await handle.getFile());
+      } catch {
+        handle = null;
+      }
+    }
+    // Another window can have it, since the list was painted.
+    const free = await takeCheckpoint(kept.id);
+    if (!free) return void paintKept();
+    const bytes = await checkpointBytes(kept.id);
+    if (!bytes) {
+      free();
+      return lost();
+    }
+    const changed = !sameOrigin(kept.origin, now);
+    await openSafely(bytes, kept.name, changed ? null : handle, [], { kept: { ...kept, free } });
+    if (changed && restored) {
+      showAlert(t('viewer.originalChanged', { name: kept.name }), 'warn', [
+        [t('viewer.saveCopy'), () => void saveCopy()],
+      ]);
+    }
+  }
+
+  /* The checkpoints on the start screen. */
+  async function paintKept() {
+    if (!keptList || !keepsChanges) return;
+    const all = await listCheckpoints();
+    keptList.hidden = !all.length;
+    keptList.replaceChildren(
+      ...all.map((kept) => {
+        const row = document.createElement('li');
+        row.className = 'flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 text-left text-sm';
+        const text = document.createElement('span');
+        text.className = 'min-w-0 flex-1 basis-56';
+        const name = document.createElement('span');
+        name.className = 'block truncate font-medium';
+        name.textContent = kept.name;
+        const when = document.createElement('span');
+        when.className = 'block text-xs text-on-surface-variant';
+        when.textContent = t('viewer.changesKept', { time: time(kept.time) });
+        text.append(name, when);
+        const discard = actionButton([
+          t('viewer.discard'),
+          () => void discardCheckpoint(kept.id).then(paintKept),
+        ]);
+        row.append(text, actionButton([t('viewer.restore'), () => void restore(kept)]), discard);
+        return row;
+      }),
+    );
+  }
+
+  /* The file that just opened has a checkpoint: with a handle, of the same
+     file, and without one, of a file with this name. */
+  async function offerKept(name: string, handle: FileSystemFileHandle | null) {
+    const doc = currentDoc;
+    for (const kept of await listCheckpoints()) {
+      const same =
+        handle && kept.handle ? await handle.isSameEntry(kept.handle).catch(() => false) : kept.name === name;
+      if (!same || !kept.origin || currentDoc !== doc || dirty()) continue;
+      showAlert(t('viewer.changesKept', { time: time(kept.time) }), 'warn', [
+        [t('viewer.restore'), () => void restore(kept, origin)],
+        [
+          t('viewer.discard'),
+          () => {
+            void discardCheckpoint(kept.id);
+            showAlert(null);
+          },
+        ],
+      ]);
+      return;
+    }
+  }
+
   /*
     True where the caller should stand down: changes nobody saved are about to
     be dropped, and this is the first time it was asked for. Saying so once and
@@ -1680,7 +1903,16 @@ export function mountViewer({
     return true;
   }
 
-  function teardown() {
+  /* `leaves`: the page goes, not the document, so its checkpoint stays. */
+  function teardown(leaves = false) {
+    // One that did not get to the screen is still there to restore.
+    if (leaves || restoring) autosave.leave();
+    else autosave.forget();
+    restoring = false;
+    opening++;
+    maker.stop();
+    restored = false;
+    origin = null;
     // A prompt that waits for a password belongs to the document that goes.
     passwordAnswer?.(null);
     passwordAnswer = null;
@@ -2136,6 +2368,7 @@ export function mountViewer({
         // An undo can bring back a sheet, or take one.
         if (sheetEdits) ask('editing.sheetNames').then(takeSheetNames, () => {});
         if (overviewKind === 'slide') overviewSoon();
+        keepSoon();
         paintChrome();
         break;
       case 'pageChange':
@@ -2183,6 +2416,7 @@ export function mountViewer({
         canUndo = detail?.canUndo === true;
         canRedo = detail?.canRedo === true;
         void paintOverview();
+        keepSoon();
         paintChrome();
         break;
       case 'annotationToolChange':
@@ -2321,16 +2555,24 @@ export function mountViewer({
     name: string,
     handle: FileSystemFileHandle | null,
     trail: Opened[] = [],
+    from: { file?: File; kept?: Checkpoint & { free: () => void } } = {},
   ) {
     teardown();
+    autosave.opened();
+    if (from.kept) {
+      autosave.adopt(from.kept.id, from.kept.free);
+      restoring = true;
+    }
     currentHandle = saveInPlace ? handle : null;
     parents = trail;
     setBusy(t('viewer.loadingRenderer'));
 
+    const mine = opening;
     let odr;
     try {
       odr = await loadOdr();
     } catch (e: any) {
+      if (mine !== opening) return;
       const detail = [e?.name, e?.message].filter(Boolean).join(': ');
       return failed(
         t('viewer.rendererFailed'),
@@ -2338,8 +2580,10 @@ export function mountViewer({
       );
     }
 
+    if (mine !== opening) return;
     setBusy(t('viewer.opening', { name }));
     await nextFrame();
+    if (mine !== opening) return;
 
     const blank = bytes ? undefined : blankType(odr, name);
     /*
@@ -2462,6 +2706,7 @@ export function mountViewer({
       currentDoc = odr.open(bytes, optionsFor());
       currentDoc.decrypt(password);
     }
+    if (from.kept && !sameKind(odr, from.kept.kind, info)) return failed(t('viewer.changesNotRestored'), '');
     const markableFormat = Boolean(info?.capabilities?.annotate);
 
     /*
@@ -2509,6 +2754,7 @@ export function mountViewer({
 
     setBusy(t('viewer.rendering', { name }));
     await nextFrame();
+    if (mine !== opening) return;
 
     // View 0 is the document itself. A spreadsheet's further views are its
     // other sheets, and what counts as one is the renderer's business, not
@@ -2531,9 +2777,18 @@ export function mountViewer({
       upBtn.setAttribute('aria-label', upBtn.title);
     }
 
+    const { file, kept } = from;
+    if (kept) {
+      restoring = false;
+      restored = true;
+      positionOnReady = kept.position;
+    }
+    origin = kept?.origin ?? (file ? originOf(file) : null);
     showResult(true);
+    paintChrome();
     mountFrame(html);
     onDocument?.({ name, handle: currentHandle });
+    if (keepsChanges && file) void offerKept(name, currentHandle);
   }
 
   /*
@@ -2596,9 +2851,16 @@ export function mountViewer({
       await backToArchive(`${message} — ${detail}`);
       return;
     }
+    if (restoring) {
+      // The file of the user is not what is broken.
+      console.warn(message, detail);
+      message = t('viewer.changesNotRestored');
+      detail = '';
+    }
     teardown();
     showResult(false);
     setIdle(message, detail, true);
+    void paintKept();
   }
 
   function answers(question: () => boolean) {
@@ -2620,10 +2882,13 @@ export function mountViewer({
     name: string,
     handle: FileSystemFileHandle | null = null,
     trail: Opened[] = [],
+    from: { file?: File; kept?: Checkpoint & { free: () => void } } = {},
   ) {
+    const mine = opening + 1;
     try {
-      await open(bytes, name, handle, trail);
+      await open(bytes, name, handle, trail, from);
     } catch (e: any) {
+      if (mine !== opening) return;
       await failed(
         t('viewer.couldNotOpen', { name }),
         e?.message ? String(e.message) : t('viewer.viewerFailed'),
@@ -2636,7 +2901,9 @@ export function mountViewer({
     scrollTarget?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     showResult(false);
     setBusy(t('viewer.reading', { name: file.name }));
-    await openSafely(new Uint8Array(await file.arrayBuffer()), file.name, handle);
+    const mine = ++opening;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (mine === opening) await openSafely(bytes, file.name, handle, [], { file });
   }
 
   /*
@@ -2716,6 +2983,7 @@ export function mountViewer({
     }
     teardown();
     setIdle(idleTitle, idleHint);
+    void paintKept();
   }
 
   passwordCancelBtn.addEventListener('click', cancelPassword);
@@ -2731,6 +2999,7 @@ export function mountViewer({
     teardown();
     showResult(false);
     setIdle(idleTitle, idleHint);
+    void paintKept();
   });
 
   /* The full-screen page opens empty: a navigation drops the wasm heap the
@@ -2786,6 +3055,7 @@ export function mountViewer({
   // The markup has the words of the demo; a page can ask for its own.
   status.textContent = idleTitle;
   hint.textContent = idleHint;
+  void paintKept();
 
   penBtn.addEventListener('click', () => setMode(!modeOn));
   saveBtn.addEventListener('click', () => void saveDocument());
@@ -3552,7 +3822,16 @@ export function mountViewer({
 
   reader.readVoices();
 
-  window.addEventListener('pagehide', teardown);
+  window.addEventListener('pagehide', () => teardown(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) autosave.now();
+  });
+  // A checkpoint takes a moment, so a close right after a change asks.
+  window.addEventListener('beforeunload', (event) => {
+    if (!autosave.pending()) return;
+    autosave.now();
+    event.preventDefault();
+  });
 
   return { openFile, wouldDiscard };
 }
