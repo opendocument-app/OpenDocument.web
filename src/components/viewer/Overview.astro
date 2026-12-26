@@ -25,12 +25,12 @@ const row =
   <aside
     data-viewer-overview
     hidden
-    class="fixed inset-0 z-40 flex select-none flex-col bg-surface-container text-on-surface sm:static sm:z-auto sm:w-52 sm:shrink-0 sm:border-r sm:border-outline-variant"
+    class="fixed inset-0 z-40 flex select-none flex-col bg-surface-container text-on-surface in-data-beside:static in-data-beside:z-auto in-data-beside:w-52 in-data-beside:shrink-0 in-data-beside:border-r in-data-beside:border-outline-variant"
   >
-    <div class="flex shrink-0 items-center gap-2 px-4 py-2.5 sm:px-3 sm:py-2">
+    <div class="flex shrink-0 items-center gap-2 px-4 py-2.5 in-data-beside:px-3 in-data-beside:py-2">
       <h2 data-viewer-overview-title class="min-w-0 flex-1 truncate text-sm font-medium"></h2>
       <!-- The bar with these two is covered on a phone. -->
-      <span data-viewer-overview-history hidden class="flex items-center gap-1 sm:hidden">
+      <span data-viewer-overview-history hidden class="flex items-center gap-1 in-data-beside:hidden">
         <button data-viewer-undo type="button" disabled title={t('viewer.undo')} aria-label={t('viewer.undo')} class={round}>
           <Icon name="undo" class="h-4 w-4" />
         </button>
@@ -44,7 +44,7 @@ const row =
     </div>
     <ol
       data-viewer-overview-list
-      class="relative grid min-h-0 flex-1 auto-rows-max grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2 overflow-y-auto px-3 pb-4 sm:grid-cols-1 sm:px-2"
+      class="relative grid min-h-0 flex-1 auto-rows-max grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2 overflow-y-auto px-3 pb-4 in-data-beside:grid-cols-1 in-data-beside:px-2"
     >
     </ol>
   </aside>
