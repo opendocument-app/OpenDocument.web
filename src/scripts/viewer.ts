@@ -273,6 +273,15 @@ function detectedType(odr: any, bytes: Uint8Array, name: string): number | undef
   }
 }
 
+/* Whether a checkpoint is still of the kind it was made of. A damaged one can
+   pass as plain text. Edits can turn a csv into plain text, so any text will
+   do for a text. */
+function sameKind(odr: any, kind: string | undefined, info: any) {
+  if (!kind || info?.mimeTypes?.[0] === kind) return true;
+  const text = odr.enums.FileCategory.text;
+  return info?.category === text && odr.fileTypes().some((t: any) => t.category === text && t.mimeTypes?.[0] === kind);
+}
+
 /* The type a file name states by its ending. */
 function typeNamed(odr: any, name: string) {
   const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
@@ -1802,7 +1811,7 @@ export function mountViewer({
           marks,
           password: encrypted ? (savePassword ?? '') : null,
         },
-        about: { name: currentName, handle: currentHandle, origin, position },
+        about: { name: currentName, kind: currentMime, handle: currentHandle, origin, position },
       };
     },
     async keep(id, { job, about }, time) {
@@ -2780,6 +2789,7 @@ export function mountViewer({
       currentDoc = odr.open(bytes, optionsFor());
       currentDoc.decrypt(password);
     }
+    if (from.kept && !sameKind(odr, from.kept.kind, info)) return failed(t('viewer.changesNotRestored'), '');
     const markableFormat = Boolean(info?.capabilities?.annotate);
 
     /*

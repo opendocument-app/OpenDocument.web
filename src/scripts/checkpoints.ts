@@ -12,6 +12,8 @@ const DAYS = 7;
 export interface Checkpoint {
   id: string;
   name: string;
+  /** The mime type of the document. Older ones do not say it. */
+  kind?: string;
   /** Where the original is, in a browser that can say it. */
   handle: FileSystemFileHandle | null;
   /** The original as it was opened; null where there was no file. */
