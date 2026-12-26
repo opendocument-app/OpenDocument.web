@@ -2,17 +2,17 @@
 /*
   The bar above a mounted document: what is open, the zoom, the pen and the
   disc, and the way out. Under it, the strip of tools the pen opens - formatting
-  for a text document and for the selected cells of a sheet, the row, column
-  and sheet edits of a workbook, the slide edits of a presentation, the
-  marking tools for a pdf - which is hidden until the pen is pressed. Under
-  that, the tabs of a workbook's sheets.
+  for a text document and for the selected cells of a sheet, the row and column
+  edits of a workbook, the slide edits of a presentation, the marking tools for
+  a pdf - which is hidden until the pen is pressed.
 
   The strip is the apps' one: the two colours, bold, italic and underline, then
-  the groups - the rest of the text tools; the lists; what goes in at the
-  caret; the table; the slide; the pages of a pdf - with a thin line before
-  each. Where the row does not fit it never wraps: groups close, one
+  the groups - the rest of the text tools; the lists; the table; the slide;
+  what goes in at the caret; the lines and the pages of a pdf - with a thin
+  line before each. Where the row does not fit it never wraps: groups close, one
   at a time, into a button that swaps the row for that group. On a phone
-  that leaves the quick tools and a button per group.
+  that leaves the quick tools and a button per group. In a wide window undo
+  and redo are at the end of the row; on a phone they are in the bar.
 
   The demo puts all of it inside its own frame, which is hidden until something
   renders; `/tryit` uses the bar as the page's only bar, where the mark on the
@@ -40,6 +40,9 @@ const corner =
   'absolute bottom-1 right-1 h-1.5 w-1.5 bg-current opacity-60 [clip-path:polygon(100%_0,100%_100%,0_100%)]';
 const round =
   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-outline transition-colors hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent';
+/* Round on a phone, and with its word in a wide window. */
+const pill =
+  'flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border border-outline text-xs font-medium transition-colors hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent';
 const tool =
   'flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border border-transparent px-1.5 text-sm leading-none transition-colors hover:bg-surface aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary disabled:opacity-40';
 
@@ -100,15 +103,15 @@ const structure = [
   { call: 'deleteColumns', where: '', label: t('viewer.deleteColumns'), icon: 'columnDelete' },
 ] as const;
 
-/* The five kinds of mark a pdf takes, in the annotator's own names, each with
-   the colour it starts with: a wash for the highlighter, red for the three
-   lines, blue ink for the pen. */
-const marks = [
+/* The marks a pdf takes, in the annotator's own names, each with the colour it
+   starts with. The three lines share a button where the row is narrow. */
+const highlighter = [
   { tool: 'highlight', say: 'viewer.highlight', label: t('viewer.highlight'), icon: 'highlighter', color: '#ffe633' },
+] as const;
+const lines = [
   { tool: 'underline', say: 'viewer.underline', label: t('viewer.underline'), icon: 'underline', color: '#e53935' },
   { tool: 'strikeOut', say: 'viewer.strikeOut', label: t('viewer.strikeOut'), icon: 'strike', color: '#e53935' },
   { tool: 'squiggly', say: 'viewer.squiggly', label: t('viewer.squiggly'), icon: 'squiggle', color: '#e53935' },
-  { tool: 'ink', say: 'viewer.draw', label: t('viewer.draw'), icon: 'scribble', color: '#1e88e5' },
 ] as const;
 ---
 
@@ -223,35 +226,6 @@ const marks = [
       </button>
     </div>
 
-    <!-- Hidden until a document that can be changed *and* written back out is
-         open. The pen opens the document to typing, or to marking where it is
-         a pdf; the disc beside it hands the changes to the engine and downloads
-         the file it writes. See the viewer script. -->
-    <button data-viewer-pen hidden type="button" class={round}>
-      <span data-viewer-pen-edit class="flex"><Icon name="pencil" class="h-4 w-4" /></span>
-      <span data-viewer-pen-mark hidden class="flex"><Icon name="highlighter" class="h-4 w-4" /></span>
-    </button>
-    <!-- With Save, while the pen is down. -->
-    <span data-viewer-history hidden class="flex shrink-0 items-center gap-0.5">
-      <button data-viewer-undo type="button" disabled title={t('viewer.undoShortcut')} aria-label={t('viewer.undo')} class={round}>
-        <Icon name="undo" class="h-4 w-4" />
-      </button>
-      <button data-viewer-redo type="button" disabled title={t('viewer.redoShortcut')} aria-label={t('viewer.redo')} class={round}>
-        <Icon name="redo" class="h-4 w-4" />
-      </button>
-    </span>
-    <button
-      data-viewer-save
-      hidden
-      disabled
-      type="button"
-      title={t('viewer.saveDocument')}
-      aria-label={t('viewer.saveDocument')}
-      class={round}
-    >
-      <Icon name="save" class="h-4 w-4" />
-    </button>
-
     <!-- Prints the document and not the page around it, with the changes not
          saved yet. Not there for a pdf that refuses a print. -->
     <button
@@ -263,6 +237,31 @@ const marks = [
       class={round}
     >
       <Icon name="printer" class="h-4 w-4" />
+    </button>
+
+    <!-- Hidden until a document that can be changed *and* written back out is
+         open. The pen opens the document to typing, or to marking where it is
+         a pdf, and is Done while it is down; Save hands the changes to the
+         engine and downloads the file it writes. See the viewer script. -->
+    <!-- A phone's strip has no room for them. A wide one has its own. -->
+    <span data-viewer-history hidden class="flex shrink-0 items-center gap-0.5 sm:hidden">
+      <button data-viewer-undo type="button" disabled title={t('viewer.undoShortcut')} aria-label={t('viewer.undo')} class={round}>
+        <Icon name="undo" class="h-4 w-4" />
+      </button>
+      <button data-viewer-redo type="button" disabled title={t('viewer.redoShortcut')} aria-label={t('viewer.redo')} class={round}>
+        <Icon name="redo" class="h-4 w-4" />
+      </button>
+    </span>
+    <button data-viewer-save hidden disabled type="button" title={t('viewer.saveDocument')} class={`${pill} sm:px-3`}>
+      <Icon name="save" class="h-4 w-4 sm:hidden" />
+      <span class="sr-only sm:not-sr-only">{t('viewer.save')}</span>
+    </button>
+    <button data-viewer-pen hidden type="button" aria-pressed="false" class={pill}>
+      <span data-viewer-pen-icon class="flex">
+        <span data-viewer-pen-edit class="flex"><Icon name="pencil" class="h-4 w-4" /></span>
+        <span data-viewer-pen-mark hidden class="flex"><Icon name="highlighter" class="h-4 w-4" /></span>
+      </span>
+      <span data-viewer-pen-done hidden class="sr-only sm:not-sr-only">{t('viewer.done')}</span>
     </button>
 
     <slot name="trailing" />
@@ -348,10 +347,11 @@ const marks = [
      strip is narrow; `data-viewer-wide` is only there where it is wide. The
      pen's tooltip says what to do with the frame below. -->
 <div
-  data-viewer-tools
+  data-viewer-strip
   hidden
-  class="flex shrink-0 items-center overflow-x-auto border-b border-outline-variant bg-surface-container px-3 py-1.5 sm:px-4"
+  class="flex shrink-0 items-center gap-2 border-b border-outline-variant bg-surface-container px-3 py-1.5 sm:px-4"
 >
+<div data-viewer-tools role="toolbar" aria-label={t('viewer.tools')} class="flex min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none]">
   <button data-viewer-back hidden type="button" title={t('viewer.backToTools')} aria-label={t('viewer.backToTools')} class={tool}>
     <Icon name="chevron" class="h-4 w-4 rotate-90" />
   </button>
@@ -394,7 +394,6 @@ const marks = [
       </button>
       <input data-viewer-color type="color" value="#191c1e" tabindex="-1" aria-hidden="true" class="sr-only" />
     </span>
-    <span data-viewer-wide="text" data-viewer-key="color" class={divider}></span>
     <button data-viewer-in="quick" data-viewer-style="bold" type="button" title={t('viewer.boldShortcut')} aria-pressed="false" class={tool}
       ><span class="font-bold">B</span></button
     >
@@ -408,6 +407,7 @@ const marks = [
       <span aria-hidden="true">Aa</span>
       <span aria-hidden="true" class={corner}></span>
     </button>
+    <span data-viewer-wide="text" class={divider}></span>
     <button data-viewer-in="text" data-viewer-style="strikethrough" type="button" title={t('viewer.strikethrough')} aria-pressed="false" class={tool}
       ><span class="line-through">S</span></button
     >
@@ -417,7 +417,6 @@ const marks = [
     <button data-viewer-in="text" data-viewer-style="subscript" data-viewer-key="position" type="button" title={t('viewer.subscript')} aria-label={t('viewer.subscript')} aria-pressed="false" class={tool}
       ><span aria-hidden="true">x<sub class="text-[0.6rem]">2</sub></span></button
     >
-    <span data-viewer-wide="text" data-viewer-key="size" class={divider}></span>
     <select data-viewer-font data-viewer-in="text" data-viewer-key="font" title={t('viewer.font')} aria-label={t('viewer.font')} class={`${select} w-28`}>
       <option value="">&ndash;</option>
       {fonts.map((f) => <option value={f}>{f}</option>)}
@@ -451,22 +450,22 @@ const marks = [
 
   <!-- The lists. The viewer fills the select with the marks of the kind of
        list the selection is in. -->
-  <button data-viewer-group="list" hidden type="button" title={t('viewer.lists')} aria-label={t('viewer.lists')} class={`${tool} relative`}>
+  <button data-viewer-group="list" hidden type="button" title={t('viewer.listsAndIndents')} aria-label={t('viewer.listsAndIndents')} class={`${tool} relative`}>
     <Icon name="listBullet" class="h-4 w-4" />
     <span aria-hidden="true" class={corner}></span>
   </button>
   <div data-viewer-lists data-viewer-in="list" hidden class="flex shrink-0 items-center gap-0.5">
     <span data-viewer-wide="list" class={divider}></span>
-    <button data-viewer-style="unorderedList" type="button" title={t('viewer.bulletedList')} aria-label={t('viewer.bulletedList')} aria-pressed="false" class={tool}>
+    <button data-viewer-style="unorderedList" data-viewer-key="list" type="button" title={t('viewer.bulletedList')} aria-label={t('viewer.bulletedList')} aria-pressed="false" class={tool}>
       <Icon name="listBullet" class="h-4 w-4" />
     </button>
-    <button data-viewer-style="orderedList" type="button" title={t('viewer.numberedList')} aria-label={t('viewer.numberedList')} aria-pressed="false" class={tool}>
+    <button data-viewer-style="orderedList" data-viewer-key="list" type="button" title={t('viewer.numberedList')} aria-label={t('viewer.numberedList')} aria-pressed="false" class={tool}>
       <Icon name="listNumber" class="h-4 w-4" />
     </button>
-    <button data-viewer-level="-1" disabled type="button" title={t('viewer.levelUpShortcut')} aria-label={t('viewer.levelUp')} class={tool}>
+    <button data-viewer-indent="-1" type="button" title={t('viewer.lessIndent')} aria-label={t('viewer.lessIndent')} class={tool}>
       <Icon name="outdent" class="h-4 w-4" />
     </button>
-    <button data-viewer-level="1" disabled type="button" title={t('viewer.levelDownShortcut')} aria-label={t('viewer.levelDown')} class={tool}>
+    <button data-viewer-indent="1" type="button" title={t('viewer.moreIndent')} aria-label={t('viewer.moreIndent')} class={tool}>
       <Icon name="indent" class="h-4 w-4" />
     </button>
     <select data-viewer-label data-viewer-key="listLabel" data-labels={JSON.stringify(labels)} disabled title={t('viewer.listLabel')} aria-label={t('viewer.listLabel')} class={`${select} w-20`}></select>
@@ -475,37 +474,14 @@ const marks = [
     </button>
   </div>
 
-  <!-- What goes in at the caret. The viewer hides what the file cannot hold. -->
-  <button data-viewer-group="insert" hidden type="button" title={t('viewer.insert')} aria-label={t('viewer.insert')} class={`${tool} relative`}>
-    <Icon name="plus" class="h-4 w-4" />
-    <span aria-hidden="true" class={corner}></span>
-  </button>
-  <div data-viewer-inserts data-viewer-in="insert" hidden class="flex shrink-0 items-center gap-0.5">
-    <span data-viewer-wide="insert" class={divider}></span>
-    <button data-viewer-insert="picture" type="button" title={t('viewer.insertPicture')} aria-label={t('viewer.insertPicture')} class={tool}>
-      <Icon name="image" class="h-4 w-4" />
-    </button>
-    <button data-viewer-insert="table" type="button" title={t('viewer.insertTable')} aria-label={t('viewer.insertTable')} class={tool}>
-      <Icon name="tableAdd" class="h-4 w-4" />
-    </button>
-    <button data-viewer-insert="comment" type="button" title={t('viewer.commentHere')} aria-label={t('viewer.commentHere')} class={tool}>
-      <Icon name="comment" class="h-4 w-4" />
-    </button>
-    <input data-viewer-image type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" class="hidden" tabindex="-1" aria-hidden="true" />
-  </div>
-
   <button data-viewer-group="table" hidden type="button" title={t('viewer.table')} aria-label={t('viewer.table')} class={`${tool} relative`}>
     <Icon name="table" class="h-4 w-4" />
-    <span aria-hidden="true" class={corner}></span>
-  </button>
-  <button data-viewer-group="slide" hidden type="button" title={t('viewer.slide')} aria-label={t('viewer.slide')} class={`${tool} relative`}>
-    <Icon name="slide" class="h-4 w-4" />
     <span aria-hidden="true" class={corner}></span>
   </button>
 
   <!-- Rows and columns. In a sheet as many as the selection spans, and a
        header click selects a whole row or column for them. In a text, those of
-       the caret's cell, so the buttons wait for a caret in a table. Each
+       the caret's cell, so the group is there while the caret is in a table. Each
        button is one undo step. -->
   <div data-viewer-structure data-viewer-in="table" hidden class="flex shrink-0 items-center gap-0.5">
     <span data-viewer-wide="table" class={divider}></span>
@@ -527,6 +503,12 @@ const marks = [
       <Icon name="tableDelete" class="h-4 w-4" />
     </button>
   </div>
+
+  <button data-viewer-group="slide" hidden type="button" title={t('viewer.slides')} aria-label={t('viewer.slides')} class={`${tool} relative`}>
+    <Icon name="slide" class="h-4 w-4" />
+    <span aria-hidden="true" class={corner}></span>
+  </button>
+
 
   <!-- A presentation: a new slide from the layout picked beside it, after the
        slide the caret is in; a text box on that slide; and that slide
@@ -562,30 +544,56 @@ const marks = [
     </span>
   </div>
 
-  <!-- A workbook: the sheets themselves. Each button acts on the sheet shown
-       and is one undo step. -->
-  <div data-viewer-sheet-edit data-viewer-in="table" hidden class="flex shrink-0 items-center gap-0.5">
-    <span data-viewer-wide="table" class={divider}></span>
-    <button data-viewer-sheet-call="insertSheet" type="button" title={t('viewer.newSheet')} aria-label={t('viewer.newSheet')} class={tool}>
-      <Icon name="sheetAdd" class="h-4 w-4" />
+  <!-- What goes in at the caret. The viewer hides what the file cannot hold. -->
+  <button data-viewer-group="insert" hidden type="button" title={t('viewer.insert')} aria-label={t('viewer.insert')} class={`${tool} relative`}>
+    <Icon name="plus" class="h-4 w-4" />
+    <span aria-hidden="true" class={corner}></span>
+  </button>
+  <div data-viewer-inserts data-viewer-in="insert" hidden class="flex shrink-0 items-center gap-0.5">
+    <span data-viewer-wide="insert" class={divider}></span>
+    <button data-viewer-insert="picture" type="button" title={t('viewer.picture')} aria-label={t('viewer.picture')} class={tool}>
+      <Icon name="image" class="h-4 w-4" />
     </button>
-    <button data-viewer-sheet-call="moveSheet" data-viewer-sheet-step="-1" type="button" title={t('viewer.moveSheetLeft')} aria-label={t('viewer.moveSheetLeft')} class={tool}>
-      <Icon name="chevron" class="h-4 w-4 rotate-90" />
+    <button data-viewer-insert="table" type="button" title={t('viewer.table')} aria-label={t('viewer.table')} class={tool}>
+      <Icon name="tableAdd" class="h-4 w-4" />
     </button>
-    <button data-viewer-sheet-call="moveSheet" data-viewer-sheet-step="1" type="button" title={t('viewer.moveSheetRight')} aria-label={t('viewer.moveSheetRight')} class={tool}>
-      <Icon name="chevron" class="h-4 w-4 -rotate-90" />
+    <button data-viewer-insert="comment" type="button" title={t('viewer.comment')} aria-label={t('viewer.comment')} class={tool}>
+      <Icon name="comment" class="h-4 w-4" />
     </button>
-    <button data-viewer-sheet-call="removeSheet" type="button" title={t('viewer.deleteSheet')} aria-label={t('viewer.deleteSheet')} class={tool}>
-      <Icon name="sheetDelete" class="h-4 w-4" />
+    <input data-viewer-image type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" class="hidden" tabindex="-1" aria-hidden="true" />
+  </div>
+
+  <!-- The last tools of the group; a sheet inserts nothing else, so there
+       they are a group of their own, Draw. The pen stays on until it is
+       pressed again, and the eraser takes each line it touches whole. -->
+  <button data-viewer-group="draw" hidden type="button" title={t('viewer.draw')} aria-label={t('viewer.draw')} class={`${tool} relative`}>
+    <Icon name="scribble" class="h-4 w-4" />
+    <span aria-hidden="true" class={corner}></span>
+  </button>
+  <div data-viewer-drawing data-viewer-in="insert" hidden class="flex shrink-0 items-center gap-0.5">
+    <span data-viewer-wide="draw" class={divider}></span>
+    <span class="flex items-center">
+      <button data-viewer-draw="pen" type="button" title={t('viewer.draw')} aria-label={t('viewer.draw')} aria-pressed="false" class={tool}>
+        <span aria-hidden="true" class="flex flex-col items-center">
+          <Icon name="scribble" class="h-3.5 w-3.5" />
+          <span data-viewer-pen-bar class="mt-0.5 h-1 w-4 rounded-sm"></span>
+        </span>
+      </button>
+      <button data-viewer-palette-open="pen" type="button" title={t('viewer.penColors')} aria-label={t('viewer.penColors')} aria-haspopup="dialog" class={chevron}>
+        <Icon name="chevron" class="h-3 w-3" />
+      </button>
+      <input data-viewer-pen-color type="color" value="#1e88e5" tabindex="-1" aria-hidden="true" class="sr-only" />
+    </span>
+    <button data-viewer-draw="eraser" type="button" title={t('viewer.eraser')} aria-label={t('viewer.eraser')} aria-pressed="false" class={tool}>
+      <Icon name="eraser" class="h-4 w-4" />
     </button>
   </div>
 
   <!-- Every marking tool is the split button the document's highlight is:
-       the tool with a bar in its colour, and the arrow that picks it. The
-       viewer paints each bar from its input. -->
-  <div data-viewer-mark data-viewer-in="quick" hidden class="flex shrink-0 items-center gap-x-1">
+       the tool with a bar in its colour, and the arrow that picks it. -->
+  <div data-viewer-mark data-viewer-in="quick" hidden class="flex shrink-0 items-center gap-0.5">
     {
-      marks.map((m) => (
+      highlighter.map((m) => (
         <span class="flex items-center">
           <button data-viewer-tool={m.tool} type="button" title={m.label} aria-label={m.label} aria-pressed="false" class={tool}>
             <span aria-hidden="true" class="flex flex-col items-center">
@@ -593,20 +601,71 @@ const marks = [
               <span data-viewer-tool-bar={m.tool} class="mt-0.5 h-1 w-4 rounded-sm" />
             </span>
           </button>
-          <label
+          <button
+            data-viewer-palette-open={m.tool}
+            type="button"
             title={t('viewer.markColor', { tool: m.label })}
-            data-t={JSON.stringify({ title: ['viewer.markColor', { tool: `@${m.say}` }] })}
+            aria-label={t('viewer.markColor', { tool: m.label })}
+            data-t={JSON.stringify({ title: ['viewer.markColor', { tool: `@${m.say}` }], 'aria-label': ['viewer.markColor', { tool: `@${m.say}` }] })}
+            aria-haspopup="dialog"
             class={chevron}
           >
-            <span class="sr-only" data-t={JSON.stringify({ text: ['viewer.markColor', { tool: `@${m.say}` }] })}
-              >{t('viewer.markColor', { tool: m.label })}</span
-            >
             <Icon name="chevron" class="h-3 w-3" />
-            <input data-viewer-tool-color={m.tool} type="color" value={m.color} class="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-          </label>
+          </button>
+          <input data-viewer-tool-color={m.tool} type="color" value={m.color} tabindex="-1" aria-hidden="true" class="sr-only" />
         </span>
       ))
     }
+  </div>
+  <button data-viewer-group="lines" hidden type="button" title={t('viewer.lineTools')} aria-label={t('viewer.lineTools')} class={`${tool} relative`}>
+    <Icon name="lines" class="h-4 w-4" />
+    <span aria-hidden="true" class={corner}></span>
+  </button>
+  <div data-viewer-mark data-viewer-in="lines" hidden class="flex shrink-0 items-center gap-0.5">
+    <span data-viewer-wide="lines" class={divider}></span>
+    {
+      lines.map((m) => (
+        <span class="flex items-center">
+          <button data-viewer-tool={m.tool} type="button" title={m.label} aria-label={m.label} aria-pressed="false" class={tool}>
+            <span aria-hidden="true" class="flex flex-col items-center">
+              <Icon name={m.icon} class="h-3.5 w-3.5" />
+              <span data-viewer-tool-bar={m.tool} class="mt-0.5 h-1 w-4 rounded-sm" />
+            </span>
+          </button>
+          <button
+            data-viewer-palette-open={m.tool}
+            type="button"
+            title={t('viewer.markColor', { tool: m.label })}
+            aria-label={t('viewer.markColor', { tool: m.label })}
+            data-t={JSON.stringify({ title: ['viewer.markColor', { tool: `@${m.say}` }], 'aria-label': ['viewer.markColor', { tool: `@${m.say}` }] })}
+            aria-haspopup="dialog"
+            class={chevron}
+          >
+            <Icon name="chevron" class="h-3 w-3" />
+          </button>
+          <input data-viewer-tool-color={m.tool} type="color" value={m.color} tabindex="-1" aria-hidden="true" class="sr-only" />
+        </span>
+      ))
+    }
+  </div>
+  <div data-viewer-mark data-viewer-in="quick" hidden class="flex shrink-0 items-center gap-0.5">
+    <span data-viewer-wide="lines" class={divider}></span>
+    <span class="flex items-center">
+      <button data-viewer-tool="ink" type="button" title={t('viewer.draw')} aria-label={t('viewer.draw')} aria-pressed="false" class={tool}>
+        <span aria-hidden="true" class="flex flex-col items-center">
+          <Icon name="scribble" class="h-3.5 w-3.5" />
+          <span data-viewer-tool-bar="ink" class="mt-0.5 h-1 w-4 rounded-sm"></span>
+        </span>
+      </button>
+      <button data-viewer-palette-open="ink" type="button" title={t('viewer.penColors')} aria-label={t('viewer.penColors')} aria-haspopup="dialog" class={chevron}>
+        <Icon name="chevron" class="h-3 w-3" />
+      </button>
+      <input data-viewer-tool-color="ink" type="color" value="#1e88e5" tabindex="-1" aria-hidden="true" class="sr-only" />
+    </span>
+    <!-- Takes each mark it touches whole, also one the file came with. -->
+    <button data-viewer-tool="eraser" type="button" title={t('viewer.eraser')} aria-label={t('viewer.eraser')} aria-pressed="false" class={tool}>
+      <Icon name="eraser" class="h-4 w-4" />
+    </button>
     <!-- A signature drawn once and placed with a tap. It is ink on the page,
          not a certificate. The arrow, a long press or a right click draws a
          new one. -->
@@ -635,7 +694,16 @@ const marks = [
       ))
     }
   </div>
-
+</div>
+  <!-- Pinned to the end of the row, and there while a group is open. -->
+  <span class="hidden shrink-0 items-center gap-0.5 sm:flex">
+    <button data-viewer-undo type="button" disabled title={t('viewer.undoShortcut')} aria-label={t('viewer.undo')} class={tool}>
+      <Icon name="undo" class="h-4 w-4" />
+    </button>
+    <button data-viewer-redo type="button" disabled title={t('viewer.redoShortcut')} aria-label={t('viewer.redo')} class={tool}>
+      <Icon name="redo" class="h-4 w-4" />
+    </button>
+  </span>
 </div>
 
 <!-- What the comment button opens. The comment goes where the caret is; after
@@ -747,18 +815,6 @@ const marks = [
   role="dialog"
   aria-label={t('viewer.colors')}
   class="fixed z-50 w-[17.5rem] rounded-xl border border-outline-variant bg-surface p-3 shadow-lg"
->
-</div>
-
-<!-- The sheets of a workbook, one shown at a time: the page turns to a tab
-     on a click and reports the sheet it shows, which is the tab pressed. The
-     viewer fills it; it stays hidden for anything but a workbook. -->
-<div
-  data-viewer-sheets
-  hidden
-  role="tablist"
-  aria-label={t('viewer.sheets')}
-  class="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-outline-variant bg-surface-container px-3 py-1 sm:px-4"
 >
 </div>
 

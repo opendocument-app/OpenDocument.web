@@ -25,6 +25,7 @@ import Logo from '../components/Logo.astro';
 import Icon from '../components/Icon.astro';
 import AppHome from '../components/viewer/AppHome.astro';
 import Chrome from '../components/viewer/Chrome.astro';
+import SheetTabs from '../components/viewer/SheetTabs.astro';
 import { DEFAULT, rich, useT } from '../i18n';
 
 /* Built in English. `src/scripts/strings.ts` puts the page into the
@@ -88,6 +89,7 @@ const pill =
         <div data-viewer-frame-host class="h-full w-full bg-surface-container"></div>
       </div>
     </main>
+    <SheetTabs />
   </div>
 
   <div
