@@ -33,8 +33,10 @@ import {
   type Checkpoint,
   type Origin,
 } from './checkpoints';
+import { toneOf } from './files';
 import { createOverview, PICTURE_WIDTH, type Change, type Part } from './overview';
 import { createReader } from './read-aloud';
+import type { PaneEvents, Shell } from './shell';
 import { lang, num, t } from './strings';
 
 /*
@@ -392,6 +394,11 @@ export interface ViewerOptions {
   onDocument?: (doc: { name: string; handle: FileSystemFileHandle | null } | null) => void;
   /** Keeps unsaved changes in this browser, and offers them after a crash. */
   autosave?: boolean;
+  /** Where the page shows several documents: opens each in a pane of its own.
+   *  Without it, this viewer opens them itself. */
+  elsewhere?: Pick<Shell, 'open' | 'restore'>;
+  /** What a viewer in such a pane tells the shell. */
+  pane?: Omit<PaneEvents, 'onDocument'>;
 }
 
 /** What `mountViewer` gives back to the page that mounts it. */
@@ -402,6 +409,21 @@ export interface Viewer {
   /** True where the page should stand down, because changes nobody saved
    *  would be lost: the viewer says so once, and a second try goes through. */
   wouldDiscard(): boolean;
+  openBlank(name: string): Promise<void>;
+  restore(kept: Checkpoint): Promise<void>;
+  /** Asks for a file. Call it from a click. */
+  pick(): void;
+  /** Says on the start screen what did not open. */
+  fail(message: string, detail: string): void;
+  /** Looks for checkpoints again. */
+  refresh(): void;
+  /** The file of the document, and the checkpoint it came from. */
+  state(): { handle: FileSystemFileHandle | null; origin: Origin | null; kept: string | null };
+  /** The file was opened again: loads what changed in it since. */
+  lookAgain(file: File): Promise<void>;
+  /** The document goes out of sight. */
+  leave(): void;
+  dispose(): void;
 }
 
 export function mountViewer({
@@ -412,7 +434,12 @@ export function mountViewer({
   idleHint = t('viewer.idleHint'),
   onDocument,
   autosave: keepsChanges = false,
+  elsewhere,
+  pane,
 }: ViewerOptions): Viewer {
+  /** Ends what listens outside of the root, for a viewer that goes. */
+  const life = new AbortController();
+  const { signal } = life;
   const find = <T extends HTMLElement>(name: string) =>
     root.querySelector<T>(`[data-viewer-${name}]`);
   const need = <T extends HTMLElement>(name: string) => {
@@ -442,6 +469,7 @@ export function mountViewer({
   const result = need('result');
   const frameHost = need('frame-host');
   const filename = need('filename');
+  const kindDot = need('kind');
   const upBtn = need<HTMLButtonElement>('up');
   const resetBtn = need<HTMLButtonElement>('reset');
   const zoomBar = need('zoom');
@@ -677,6 +705,8 @@ export function mountViewer({
   let logBase: Uint8Array | null = null;
   /** The open document is a checkpoint, which its file does not have yet. */
   let restored = false;
+  /** The checkpoint that this document is, from the start of its restore. */
+  let keptId: string | null = null;
   /** It is on its way to the screen. */
   let restoring = false;
   /** Grows with each open and close, so that an open that is overtaken stops. */
@@ -768,11 +798,17 @@ export function mountViewer({
 
   const format = (style: Record<string, unknown>) => call('editing.format', style);
 
+  function showName() {
+    filename.textContent = currentName;
+    kindDot.className = `${kindDot.dataset.viewerKind} ${toneOf(currentName)}`;
+  }
+
   /** Swaps the page between the idle panel and a mounted document. */
   function showResult(on: boolean) {
     panel.hidden = on;
     result.hidden = !on;
     for (const el of openOnly) el.hidden = !on;
+    pane?.onShown();
   }
 
   function setBusy(message: string) {
@@ -948,7 +984,12 @@ export function mountViewer({
   }
 
   /* The bar and the strip, from the state above. */
+  let saidDirty = false;
   function paintChrome() {
+    if (dirty() !== saidDirty) {
+      saidDirty = !saidDirty;
+      pane?.onDirty(saidDirty);
+    }
     const changeable = canEdit || canMark;
     penBtn.hidden = !changeable;
     saveBtn.hidden = !(changeable && (modeOn || dirty()));
@@ -1618,7 +1659,7 @@ export function mountViewer({
       return true;
     }
     currentName = currentHandle!.name;
-    filename.textContent = currentName;
+    showName();
     onDocument?.({ name: currentName, handle: currentHandle });
     return true;
   }
@@ -1806,12 +1847,15 @@ export function mountViewer({
   /* Opens a checkpoint as the document: not saved yet, and a save goes to the
      original. If the original changed since, a save asks for another place. */
   async function restore(kept: Checkpoint, now: Origin | null = null) {
-    if (wouldDiscard()) return;
-    const lost = () => {
-      const message = t('viewer.changesNotRestored');
+    if (elsewhere) return elsewhere.restore(kept);
+    if (keptId === kept.id || wouldDiscard()) return;
+    keptId = kept.id;
+    const mine = opening;
+    /* A tab without a document goes, and one that has one stays as it is. */
+    const stop = (message: string | null) => {
+      keptId = null;
       if (currentDoc) showAlert(message);
-      else setIdle(message, '', true);
-      void paintKept();
+      else return failed(message ?? '', '');
     };
     let handle: any = saveInPlace ? kept.handle : null;
     if (handle) {
@@ -1825,19 +1869,47 @@ export function mountViewer({
     }
     // Another window can have it, since the list was painted.
     const free = await takeCheckpoint(kept.id);
-    if (!free) return void paintKept();
+    if (!free) return stop(null);
+    // Closed meanwhile.
+    if (mine !== opening) return free();
     const bytes = await checkpointBytes(kept.id);
     if (!bytes) {
       free();
-      return lost();
+      return stop(t('viewer.changesNotRestored'));
     }
+    if (mine !== opening) return free();
     const changed = !sameOrigin(kept.origin, now);
     await openSafely(bytes, kept.name, changed ? null : handle, [], { kept: { ...kept, free } });
-    if (changed && restored) {
-      showAlert(t('viewer.originalChanged', { name: kept.name }), 'warn', [
-        [t('viewer.saveCopy'), () => void saveCopy()],
-      ]);
+    if (changed && restored) sayChanged();
+  }
+
+  /*
+    The file was opened again. If it changed on the disk, it loads again. With
+    changes here too, they stay, and a save asks for another place.
+  */
+  async function lookAgain(file: File) {
+    const doc = currentDoc;
+    const handle = currentHandle;
+    if (!doc || !handle || sameOrigin(origin, originOf(file))) return;
+    const bytes = await file.arrayBuffer().catch(() => null);
+    const position = await ask('getPosition').catch(() => null);
+    if (!bytes || currentDoc !== doc || currentHandle !== handle) return;
+    if (!dirty() && (!canEdit || (await holdStill()))) {
+      if (currentDoc !== doc) return;
+      const mine = opening + 1;
+      await openSafely(new Uint8Array(bytes), file.name, handle, parents, { file });
+      if (mine === opening) positionOnReady = position;
+      return;
     }
+    if (currentDoc !== doc) return;
+    currentHandle = null;
+    sayChanged();
+  }
+
+  function sayChanged() {
+    showAlert(t('viewer.originalChanged', { name: currentName }), 'warn', [
+      [t('viewer.saveCopy'), () => void saveCopy()],
+    ]);
   }
 
   /* The checkpoints on the start screen. */
@@ -1903,6 +1975,13 @@ export function mountViewer({
     return true;
   }
 
+  /* The document goes out of sight, so a later try is a first one again. */
+  function disarm() {
+    if (!discardArmed) return;
+    discardArmed = false;
+    if (alertNote.textContent === t('viewer.unsavedWarning')) showAlert(null);
+  }
+
   /* `leaves`: the page goes, not the document, so its checkpoint stays. */
   function teardown(leaves = false) {
     // One that did not get to the screen is still there to restore.
@@ -1912,6 +1991,7 @@ export function mountViewer({
     opening++;
     maker.stop();
     restored = false;
+    keptId = null;
     origin = null;
     // A prompt that waits for a password belongs to the document that goes.
     passwordAnswer?.(null);
@@ -2219,6 +2299,7 @@ export function mountViewer({
         answered(m);
         break;
       case 'press':
+        pane?.onTouch();
         closePalette();
         showSheetMenu(null);
         overview.hideMenu();
@@ -2264,7 +2345,7 @@ export function mountViewer({
         }
         break;
     }
-  });
+  }, { signal });
 
   /*
     The document is there and says what it offers. The engine answered for the
@@ -2564,6 +2645,8 @@ export function mountViewer({
       restoring = true;
     }
     currentHandle = saveInPlace ? handle : null;
+    origin = from.kept?.origin ?? (from.file ? originOf(from.file) : null);
+    keptId = from.kept?.id ?? null;
     parents = trail;
     setBusy(t('viewer.loadingRenderer'));
 
@@ -2768,7 +2851,7 @@ export function mountViewer({
       return failed(msg, detail);
     }
 
-    filename.textContent = name;
+    showName();
     if (bytes && info?.category === odr.enums.FileCategory?.archive) archive = { bytes, name, handle };
     const up = parents.at(-1);
     upBtn.hidden = !up;
@@ -2783,7 +2866,6 @@ export function mountViewer({
       restored = true;
       positionOnReady = kept.position;
     }
-    origin = kept?.origin ?? (file ? originOf(file) : null);
     showResult(true);
     paintChrome();
     mountFrame(html);
@@ -2857,6 +2939,7 @@ export function mountViewer({
       message = t('viewer.changesNotRestored');
       detail = '';
     }
+    if (pane) return pane.onFailed(message, detail);
     teardown();
     showResult(false);
     setIdle(message, detail, true);
@@ -2897,6 +2980,7 @@ export function mountViewer({
   }
 
   async function openFile(file: File, handle: FileSystemFileHandle | null = null) {
+    if (elsewhere) return elsewhere.open((v) => v.openFile(file, handle), file.name, { file, handle });
     if (wouldDiscard()) return;
     scrollTarget?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     showResult(false);
@@ -2912,24 +2996,26 @@ export function mountViewer({
     The `<input>` stays the fallback for every other browser.
   */
   const openPicker = saveInPlace ? (window as any).showOpenFilePicker : undefined;
-  pickBtn.addEventListener('click', async () => {
+  async function pick() {
     if (!openPicker) {
       fileInput.click();
       return;
     }
-    let handle: FileSystemFileHandle;
+    let handles: FileSystemFileHandle[];
     try {
-      [handle] = await openPicker.call(window, { multiple: false });
+      handles = await openPicker.call(window, { multiple: Boolean(elsewhere) });
     } catch (e: any) {
       // A cancelled pick is an `AbortError` and needs no message.
       if (e?.name !== 'AbortError') fileInput.click();
       return;
     }
-    void openFile(await handle.getFile(), handle);
-  });
+    for (const handle of handles) void openFile(await handle.getFile(), handle);
+  }
+  pickBtn.addEventListener('click', () => void pick());
+  // Where one document shows at a time, one file at a time.
+  fileInput.multiple = Boolean(elsewhere);
   fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    if (file) void openFile(file);
+    for (const file of [...(fileInput.files ?? [])]) void openFile(file);
     fileInput.value = '';
   });
 
@@ -2960,11 +3046,12 @@ export function mountViewer({
 
   /* A blank document of a type the engine can make, named for the
      download a save gives. Nothing to fetch, so it opens straight away. */
+  async function openBlank(name: string) {
+    if (elsewhere) return elsewhere.open((v) => v.openBlank(name), name);
+    if (!wouldDiscard()) await openSafely(null, name);
+  }
   for (const btn of blankBtns) {
-    btn.addEventListener('click', () => {
-      if (wouldDiscard()) return;
-      void openSafely(null, `${t('viewer.untitled')}.${btn.dataset.viewerBlank}`);
-    });
+    btn.addEventListener('click', () => void openBlank(`${t('viewer.untitled')}.${btn.dataset.viewerBlank}`));
   }
 
   passwordForm.addEventListener('submit', (e) => {
@@ -2981,6 +3068,7 @@ export function mountViewer({
       void backToArchive();
       return;
     }
+    if (pane) return pane.onFailed();
     teardown();
     setIdle(idleTitle, idleHint);
     void paintKept();
@@ -2994,6 +3082,7 @@ export function mountViewer({
   upBtn.addEventListener('click', openParent);
 
   resetBtn.addEventListener('click', () => {
+    if (pane) return pane.onClose();
     if (wouldDiscard()) return;
     // `teardown` drops the frame along with the document.
     teardown();
@@ -3011,46 +3100,52 @@ export function mountViewer({
 
   /* Dropping anywhere on the page works; the zone is what lights up. A counter,
      because dragleave also fires when the pointer crosses a child element. */
-  let dragDepth = 0;
+  function takeDrops() {
+    let dragDepth = 0;
 
-  function highlight(on: boolean) {
-    zone.classList.toggle('border-dashed', !on);
-    for (const c of DROP_ACTIVE) zone.classList.toggle(c, on);
-  }
+    function highlight(on: boolean) {
+      zone.classList.toggle('border-dashed', !on);
+      for (const c of DROP_ACTIVE) zone.classList.toggle(c, on);
+    }
 
-  window.addEventListener('dragenter', (e) => {
-    if (!e.dataTransfer?.types.includes('Files')) return;
-    e.preventDefault();
-    if (++dragDepth === 1) highlight(true);
-  });
-  window.addEventListener('dragover', (e) => {
-    if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
-  });
-  window.addEventListener('dragleave', () => {
-    if (--dragDepth <= 0) {
+    window.addEventListener('dragenter', (e) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      if (++dragDepth === 1) highlight(true);
+    }, { signal });
+    window.addEventListener('dragover', (e) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    }, { signal });
+    window.addEventListener('dragleave', () => {
+      if (--dragDepth <= 0) {
+        dragDepth = 0;
+        highlight(false);
+      }
+    }, { signal });
+    window.addEventListener('drop', (e) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
       dragDepth = 0;
       highlight(false);
-    }
-  });
-  window.addEventListener('drop', (e) => {
-    if (!e.dataTransfer?.types.includes('Files')) return;
-    e.preventDefault();
-    dragDepth = 0;
-    highlight(false);
-    const file = e.dataTransfer.files[0];
-    if (!file) return;
-    /* A drop can give a handle too, in Chromium. The call must happen during
-       the event, because the data of the drop is gone after it. */
-    const asHandle = saveInPlace ? (e.dataTransfer.items[0] as any)?.getAsFileSystemHandle : undefined;
-    if (!asHandle) {
-      void openFile(file);
-      return;
-    }
-    const pending: Promise<any> = asHandle.call(e.dataTransfer.items[0]);
-    void pending
-      .then((h) => (h?.kind === 'file' ? openFile(file, h) : openFile(file)))
-      .catch(() => openFile(file));
-  });
+      const files = [...e.dataTransfer.files];
+      const items = [...e.dataTransfer.items].filter((item) => item.kind === 'file');
+      files.slice(0, elsewhere ? files.length : 1).forEach((file, i) => {
+        /* A drop can give a handle too, in Chromium. The call must happen during
+           the event, because the data of the drop is gone after it. */
+        const asHandle = saveInPlace ? (items[i] as any)?.getAsFileSystemHandle : undefined;
+        if (!asHandle) {
+          void openFile(file);
+          return;
+        }
+        const pending: Promise<any> = asHandle.call(items[i]);
+        void pending
+          .then((h) => (h?.kind === 'file' ? openFile(file, h) : openFile(file)))
+          .catch(() => openFile(file));
+      });
+    }, { signal });
+  }
+  // Of several panes, the start screen takes them.
+  if (!pane) takeDrops();
 
   // The markup has the words of the demo; a page can ask for its own.
   status.textContent = idleTitle;
@@ -3200,7 +3295,7 @@ export function mountViewer({
     return overviewKind === 'sheet' && canEdit && sheetEdits;
   }
 
-  const overview = createOverview(root, {
+  const overview = createOverview(root, signal, {
     label: (i) => (overviewKind ? OVERVIEW_WORDS[overviewKind].one(num(i + 1)) : ''),
     picture: async (i) => {
       const view = pictures?.views[i];
@@ -3460,7 +3555,7 @@ export function mountViewer({
   // the key.
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement && presenting) present(false);
-  });
+  }, { signal });
 
   scaleOpenBtn.addEventListener('click', () => showScale(scalePopup.hidden === true));
   pagedBtn.addEventListener('click', () => void setPaged(!paged));
@@ -3474,15 +3569,15 @@ export function mountViewer({
   document.addEventListener('mousedown', (e) => {
     const target = e.target as Node;
     if (!scalePopup.hidden && !scalePopup.contains(target) && !scaleOpenBtn.contains(target)) showScale(false);
-  });
+  }, { signal });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !scalePopup.hidden) {
       showScale(false);
       scaleOpenBtn.focus();
     }
-  });
-  window.addEventListener('scroll', () => showScale(false), { capture: true, passive: true });
-  window.addEventListener('resize', () => showScale(false));
+  }, { signal });
+  window.addEventListener('scroll', () => showScale(false), { capture: true, passive: true, signal });
+  window.addEventListener('resize', () => showScale(false), { signal });
   for (const b of scaleStepBtns) {
     b.addEventListener('click', () => {
       const next = scaleStep(textScale ?? 1, Number(b.dataset.viewerScaleStep));
@@ -3546,12 +3641,12 @@ export function mountViewer({
   document.addEventListener('mousedown', (e) => {
     const target = e.target as Node;
     if (!sheetMenu.contains(target) && !sheetMoreBtn.contains(target)) showSheetMenu(null);
-  });
+  }, { signal });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || sheetMenu.hidden) return;
     showSheetMenu(null);
     sheetMoreBtn.focus();
-  });
+  }, { signal });
   sizeSelect.addEventListener('change', () => {
     if (sizeSelect.value) format({ size: sizeSelect.value });
   });
@@ -3765,13 +3860,13 @@ export function mountViewer({
     if (!palette.hidden && !palette.contains(target) && ![...paletteOpenBtns].some((b) => b.contains(target))) {
       closePalette();
     }
-  });
+  }, { signal });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !palette.hidden) closePalette();
-  });
+  }, { signal });
   // a click into the document is the frame's, which reports it as `press`; and the palette
   // stays where it opened, so a scroll closes it
-  window.addEventListener('scroll', () => closePalette(), { capture: true, passive: true });
+  window.addEventListener('scroll', () => closePalette(), { capture: true, passive: true, signal });
   for (const b of undoBtns) b.addEventListener('click', () => call(canMark ? 'annotation.undo' : 'editing.undo'));
   for (const b of redoBtns) b.addEventListener('click', () => call(canMark ? 'annotation.redo' : 'editing.redo'));
 
@@ -3780,10 +3875,10 @@ export function mountViewer({
   // document. On the homepage it is not, unless the document has the focus.
   if (!scrollTarget) {
     document.addEventListener('keydown', (e) => {
-      if (!canPrint || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'p') return;
+      if (pane?.isActive() === false || !canPrint || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'p') return;
       e.preventDefault();
       print();
-    });
+    }, { signal });
   }
 
   findOpenBtn.addEventListener('click', () => showFind(findStrip.hidden === true));
@@ -3822,16 +3917,35 @@ export function mountViewer({
 
   reader.readVoices();
 
-  window.addEventListener('pagehide', () => teardown(true));
+  window.addEventListener('pagehide', () => teardown(true), { signal });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) autosave.now();
-  });
+  }, { signal });
   // A checkpoint takes a moment, so a close right after a change asks.
   window.addEventListener('beforeunload', (event) => {
     if (!autosave.pending()) return;
     autosave.now();
     event.preventDefault();
-  });
+  }, { signal });
 
-  return { openFile, wouldDiscard };
+  return {
+    openFile,
+    wouldDiscard,
+    openBlank,
+    restore,
+    pick: () => void pick(),
+    fail: (message, detail) => setIdle(message, detail, true),
+    refresh: () => void paintKept(),
+    lookAgain,
+    state: () => ({ handle: currentHandle, origin, kept: keptId }),
+    leave() {
+      disarm();
+      autosave.now();
+    },
+    dispose() {
+      teardown();
+      life.abort();
+      overview.stop();
+    },
+  };
 }
