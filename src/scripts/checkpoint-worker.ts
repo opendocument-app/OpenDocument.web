@@ -42,11 +42,17 @@ function make(engine: any, job: CheckpointJob) {
   }
 }
 
-self.addEventListener('message', async ({ data }: MessageEvent<CheckpointJob>) => {
+const load = () => (odr ??= import(/* @vite-ignore */ ODR_ENTRY).then((m) => m.Odr.load()));
+
+self.addEventListener('message', async ({ data }: MessageEvent<CheckpointJob | { warm: true }>) => {
+  if ('warm' in data) {
+    // A failure shows when a checkpoint is made.
+    await load().catch(() => {});
+    return;
+  }
   try {
     if (data.base !== undefined) base = data.base;
-    odr ??= import(/* @vite-ignore */ ODR_ENTRY).then((m) => m.Odr.load());
-    const bytes = make(await odr, data).slice();
+    const bytes = make(await load(), data).slice();
     self.postMessage({ id: data.id, bytes }, { transfer: [bytes.buffer] });
   } catch (e: any) {
     self.postMessage({ id: data.id, error: [e?.name, e?.message].filter(Boolean).join(': ') });

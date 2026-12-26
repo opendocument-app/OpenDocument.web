@@ -39,6 +39,8 @@ export interface OverviewHost {
 export const PICTURE_WIDTH = 180;
 /** How far a part may be from the visible ones and still have a picture. */
 const NEAR = '400px';
+/** The width from which it stands beside the document, in css pixels. */
+const BESIDE = 640;
 /** The press that picks a part up on a touch screen, in milliseconds. */
 const HOLD = 450;
 
@@ -408,8 +410,14 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
     }
   }
 
+  /* Beside the document where that leaves it room, and else over it. What
+     counts is the place of the document, which can be half of the window. */
+  const room = panel.parentElement!;
+  const measure = () => room.toggleAttribute('data-beside', room.clientWidth >= BESIDE);
+  new ResizeObserver(measure).observe(room);
+
   /** On a phone it covers the document. */
-  const covers = () => getComputedStyle(panel).position === 'fixed';
+  const covers = () => !measure();
 
   function open(from: HTMLElement | null) {
     if (!panel.hidden) return;

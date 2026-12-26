@@ -82,14 +82,35 @@ export function holdCheckpoint(id: string): () => void {
   return free;
 }
 
+/** As `holdCheckpoint`, but null where a window has it already. */
+export async function takeCheckpoint(id: string): Promise<(() => void) | null> {
+  if (!navigator.locks) return () => {};
+  return new Promise((resolve) => {
+    navigator.locks
+      .request(LOCK + id, { ifAvailable: true }, (lock) => {
+        if (!lock) return resolve(null);
+        return new Promise<void>((free) => resolve(free));
+      })
+      .catch(() => resolve(null));
+  });
+}
+
+/** Deletes one, unless a window has it open. */
+export async function discardCheckpoint(id: string) {
+  const free = await takeCheckpoint(id);
+  if (!free) return;
+  await dropCheckpoint(id);
+  free();
+}
+
 /** The checkpoints no window has open, the newest first. */
 export async function listCheckpoints(): Promise<Checkpoint[]> {
   try {
     const oldest = Date.now() - DAYS * 24 * 60 * 60 * 1000;
     const logs = await read<{ id: string; time: number }[]>('logs');
-    for (const log of logs) if (log.time < oldest) await dropCheckpoint(log.id);
+    for (const log of logs) if (log.time < oldest) await discardCheckpoint(log.id);
     const all = await read<Checkpoint[]>('about');
-    for (const c of all) if (c.time < oldest) await dropCheckpoint(c.id);
+    for (const c of all) if (c.time < oldest) await discardCheckpoint(c.id);
     const held = new Set((await navigator.locks?.query())?.held?.map((l) => l.name));
     return all
       .filter((c) => c.time >= oldest && !held.has(LOCK + c.id))
@@ -147,6 +168,11 @@ export function createMaker() {
   }
 
   return {
+    /** Loads the engine, so that the first checkpoint does not wait for it. */
+    warm() {
+      worker ??= start();
+      worker.postMessage({ warm: true });
+    },
     make(job: Omit<CheckpointJob, 'id'>): Promise<Uint8Array> {
       worker ??= start();
       const { base: from, ...rest } = job;

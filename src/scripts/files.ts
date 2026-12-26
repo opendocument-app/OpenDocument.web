@@ -6,7 +6,8 @@ export function toneOf(name: string) {
   const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
   if (/^(ods|ots|fods|xlsx|xlsm|xltx|xltm|xls|xlt|csv|numbers)$/.test(ext)) return 'text-brand-sheet';
   if (/^(odp|otp|fodp|pptx|pptm|potx|potm|ppsx|ppsm|ppt|pot|pps|key)$/.test(ext)) return 'text-brand-slide';
-  if (/^(pdf|txt|md|markdown)$/.test(ext)) return 'text-on-surface-variant';
+  if (ext === 'pdf') return 'text-brand-pdf';
+  if (/^(txt|md|markdown)$/.test(ext)) return 'text-on-surface-variant';
   return 'text-brand-text';
 }
 

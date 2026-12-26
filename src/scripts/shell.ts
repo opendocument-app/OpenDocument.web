@@ -47,6 +47,8 @@ export interface PaneEvents {
   onTouch(): void;
   onClose(): void;
   onFailed(message?: string, detail?: string): void;
+  /** The document is on the screen, or went from it. */
+  onShown(): void;
   isActive(): boolean;
 }
 
@@ -210,7 +212,11 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
       root.toggleAttribute('data-tabs', WIDE.matches && docs.length > 1);
       root.querySelector<HTMLElement>('[data-pane-main]')!.inert = !seen;
     }
-    const at = (active?.root ?? homeRoot).querySelector(active ? '[data-viewer-tabs]' : '[data-shell-tabs]');
+    // The bar of a document that still opens, or asks for its password, is not
+    // there yet.
+    const root = active?.root ?? homeRoot;
+    const opened = root.querySelector('[data-viewer-open]:not([hidden])') !== null;
+    const at = root.querySelector(opened ? '[data-viewer-tabs]' : '[data-shell-tabs]');
     if (at && bar.parentElement !== at) {
       at.append(bar);
       if (end) at.closest('[data-pane-head]')!.firstElementChild!.append(end);
@@ -323,7 +329,10 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
       showList(false);
       home.pick();
     });
-    list.replaceChildren(title, ...docs.map(rowOf), add);
+    // The one shown, then the last seen. The tabs keep the order they opened in.
+    const seen = (doc: Doc) => (doc === active ? Infinity : doc.seen);
+    const rows = [...docs].sort((a, b) => seen(b) - seen(a) || 0);
+    list.replaceChildren(title, ...rows.map(rowOf), add);
     const box = count.getBoundingClientRect();
     list.style.top = `${box.bottom + 6}px`;
     list.style.left = `${Math.max(8, Math.min(box.right - list.offsetWidth, window.innerWidth - list.offsetWidth - 8))}px`;
@@ -373,8 +382,9 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     return next(async () => {
       const place = from ? { name, handle: from.handle, origin: originOf(from.file) } : null;
       const same = place && (await sameAs(place));
-      if (same) show(same);
-      else add(job, name, place);
+      if (!same) return add(job, name, place);
+      show(same);
+      if (from && !same.loading) void same.viewer.lookAgain(from.file);
     });
   }
 
@@ -400,10 +410,15 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     doc.loading = true;
     job(doc.viewer)
       .catch((e) => failed(doc, t('viewer.couldNotOpen', { name: doc.name }), String(e?.message ?? e)))
-      .finally(() => (doc.loading = false));
+      .finally(() => {
+        doc.loading = false;
+        doc.kept = null;
+      });
   }
 
   function failed(doc: Doc, message?: string, detail = '') {
+    // Closed while it was opening.
+    if (!docs.includes(doc)) return;
     remove(doc);
     if (!message) return;
     show(null);
@@ -429,6 +444,9 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
       onTouch: () => touched(doc),
       onClose: () => close(doc),
       onFailed: (message, detail) => failed(doc, message, detail),
+      onShown: () => {
+        if (doc === active) paint();
+      },
       isActive: () => doc === active,
     });
     root.querySelector('[data-pane-main]')!.addEventListener('pointerdown', () => touched(doc));
