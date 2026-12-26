@@ -1116,6 +1116,7 @@ export function mountViewer({
     }
     paintFont(typeof style.font === 'string' ? style.font : '');
     paintList(style);
+    selectedColor = typeof style.color === 'string' ? style.color : null;
     // the bars keep the colour picked last, which a press applies, as in the apps
     highlightBtn.setAttribute('aria-pressed', String(typeof style.highlight === 'string'));
     fillBtn.setAttribute('aria-pressed', String(typeof style.fill === 'string'));
@@ -2987,7 +2988,9 @@ export function mountViewer({
   /*
     The colour tools of a document. A press puts the colour of the tool's bar
     on the selection, or the word at the caret; the highlight and the fill
-    take theirs off again where the selection has them. The arrow opens the
+    take theirs off again where the selection has them. Where the text colour
+    would show no change its press opens the palette: before one is picked, as
+    the bar starts near black, and on text that has it. The arrow opens the
     palette, whose Other color... is the browser's picker in the input.
   */
   const colourTools = {
@@ -3011,7 +3014,19 @@ export function mountViewer({
     format({ [tool]: hex });
   }
 
-  textColorBtn.addEventListener('click', () => applyColour('color', colorInput.value));
+  /** The text colour of the selection, null where it has several. */
+  let selectedColor: string | null = null;
+
+  textColorBtn.addEventListener('click', (e) => {
+    const hex = colorInput.value;
+    const arrow = [...paletteOpenBtns].find((b) => b.dataset.viewerPaletteOpen === 'color');
+    if (arrow && (hex === colorInput.defaultValue || hex === selectedColor)) {
+      openPalette('color', arrow, e.detail === 0);
+    } else {
+      closePalette();
+      applyColour('color', hex);
+    }
+  });
   // the highlight and the fill come off where the selection has them
   for (const [b, tool] of [
     [highlightBtn, 'highlight'],
@@ -3156,7 +3171,7 @@ export function mountViewer({
 
   document.addEventListener('mousedown', (e) => {
     const target = e.target as Node;
-    if (!palette.hidden && !palette.contains(target) && ![...paletteOpenBtns].some((b) => b.contains(target))) {
+    if (!palette.hidden && !palette.contains(target) && ![textColorBtn, ...paletteOpenBtns].some((b) => b.contains(target))) {
       closePalette();
     }
   });
