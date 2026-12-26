@@ -563,6 +563,8 @@ export function mountViewer({
   let armedTool: string | null = null;
   /** What the page's log holds, as it reports it. */
   let editDirty = false;
+  /** The logs that the page handed over and the engine does not have yet. */
+  let taken: string[] = [];
   let canUndo = false;
   let canRedo = false;
   /** Marks and page changes of a pdf that no save carries yet. */
@@ -1511,8 +1513,19 @@ export function mountViewer({
   */
   const savePicker = saveInPlace ? (window as any).showSaveFilePicker : undefined;
 
+  let choosing = false;
   async function chooseTarget() {
     if (currentHandle || !savePicker) return true;
+    if (choosing) return false;
+    choosing = true;
+    try {
+      return await pickTarget(savePicker);
+    } finally {
+      choosing = false;
+    }
+  }
+
+  async function pickTarget(savePicker: (options: object) => Promise<any>) {
     const ext = currentName.slice(currentName.lastIndexOf('.'));
     try {
       currentHandle = await savePicker.call(window, {
@@ -1531,9 +1544,46 @@ export function mountViewer({
     return true;
   }
 
+  /*
+    Puts the edits of the page into the engine, and gives what they were. The
+    page starts a new log: a second save must not apply them again, and what is
+    typed from here on is for the next one.
+  */
+  async function applyPageEdits() {
+    const doc = currentDoc;
+    // A cell that is still open does not count as an edit, but it goes along.
+    if (modeOn || editDirty) {
+      const before = engineDirty;
+      engineDirty ||= editDirty;
+      try {
+        await question({ odrViewer: true, type: 'take' });
+      } catch (e) {
+        if (!taken.length) engineDirty = before;
+        console.warn(e);
+        throw new Error(t('viewer.editsUnreadable'));
+      }
+    }
+    const ops: { op: string }[] = [];
+    const logs = taken;
+    while (logs.length) {
+      engineDirty = true;
+      doc.edit(logs[0]);
+      ops.push(...JSON.parse(logs.shift()!).ops);
+    }
+    return ops;
+  }
+
+  /* One save after the other: each starts with what the engine has. */
+  let last: Promise<void> = Promise.resolve();
   async function saveDocument() {
-    if (!currentDoc) return;
-    if (!(await chooseTarget())) return;
+    const doc = currentDoc;
+    if (!doc || !(await chooseTarget()) || currentDoc !== doc) return;
+    last = last.then(() => (currentDoc === doc ? writeDocument() : undefined)).catch((e) => console.warn(e));
+    await last;
+  }
+
+  async function writeDocument() {
+    const doc = currentDoc;
     showAlert(null);
     saveBtn.disabled = true;
     // The engine works synchronously, so the disabled button has to paint
@@ -1547,25 +1597,17 @@ export function mountViewer({
         const version = marksVersion;
         const bytes = currentDoc.annotate(payload);
         await writeBytes(bytes, currentName);
+        if (currentDoc !== doc) return;
         marksSaved = true;
         marksDirty = marksVersion !== version;
         if (reopen) reopen.bytes = bytes;
       } else {
-        const payload = await ask('editing.getOperations');
-        if (!payload) throw new Error(t('viewer.editsUnreadable'));
-        const ops: { op: string }[] = JSON.parse(payload).ops;
-        if (ops.length) {
-          currentDoc.edit(payload);
-          engineDirty = true;
-        }
-        // The engine holds the log now, so the page starts a new one: a second
-        // save must not apply it again, and what is typed meanwhile is kept.
-        call('editing.committed');
-        editDirty = false;
+        const ops = await applyPageEdits();
         const stale = staleCount;
         const recalc = sheet ? currentDoc.recalculate() : null;
         const bytes = encrypted ? currentDoc.save(savePassword ?? '') : currentDoc.save();
         await writeBytes(bytes, currentName);
+        if (currentDoc !== doc) return;
         engineDirty = false;
         if (reopen) reopen.bytes = bytes;
         const removed = ops.some((o) => o.op === 'removeSheet');
@@ -1578,6 +1620,7 @@ export function mountViewer({
       }
       discardArmed = false;
     } catch (e: any) {
+      if (currentDoc !== doc) return;
       const detail = e?.message || e?.name || t('viewer.unknownError');
       showAlert(t('viewer.couldNotSave', { name: currentName, detail }));
     } finally {
@@ -1655,6 +1698,7 @@ export function mountViewer({
     positionOnReady = null;
     entryOnReady = null;
     engineDirty = false;
+    taken = [];
     layoutSelect.replaceChildren();
     showFind(false);
     paintChrome();
@@ -1730,16 +1774,33 @@ export function mountViewer({
       // The file is saved already. The old frame stays, with its marks.
       return;
     }
+    if (!(await holdStill()) || currentDoc !== doc) return;
     showRead(false);
     editOnReady = modeOn;
     positionOnReady = position;
     modeOn = false;
+    drawing = null;
+    inTable = false;
     editDirty = false;
     canUndo = false;
     canRedo = false;
     showStale(0);
     paintChrome();
     mountFrame(html);
+  }
+
+  /* Stops the input of a page without changes, for another to take its place.
+     False where there are changes: they stay, and the page goes on. */
+  async function holdStill() {
+    const frame = currentFrame;
+    if (!frame) return false;
+    const focused = document.activeElement === frame;
+    frame.inert = true;
+    const log = await ask('editing.getOperations').catch(() => null);
+    if (log && !JSON.parse(log).ops.length) return true;
+    frame.inert = false;
+    if (focused) frame.focus();
+    return false;
   }
 
   /* The pages of a text document laid out so far, a moment after a turn. */
@@ -1871,6 +1932,11 @@ export function mountViewer({
         }
         break;
       case 'answer':
+        answered(m);
+        break;
+      case 'taken':
+        // Kept here and not by who asked: the page does not have them any more.
+        if (JSON.parse(m.value).ops.length) taken.push(m.value);
         answered(m);
         break;
       case 'press':
