@@ -9,6 +9,7 @@ import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
 import Panel from '../components/viewer/Panel.astro';
 import Chrome from '../components/viewer/Chrome.astro';
+import Overview from '../components/viewer/Overview.astro';
 import SheetTabs from '../components/viewer/SheetTabs.astro';
 import { pageContext } from '../i18n';
 
@@ -50,7 +51,9 @@ const { t, home } = pageContext(Astro.url);
 
       <!-- Shown once something rendered; the frame takes what the bar left. -->
       <div data-viewer-result hidden class="h-full">
-        <div data-viewer-frame-host class="h-full w-full bg-surface-container"></div>
+        <Overview>
+          <div data-viewer-frame-host class="h-full min-w-0 flex-1 bg-surface-container"></div>
+        </Overview>
       </div>
     </main>
     <SheetTabs />

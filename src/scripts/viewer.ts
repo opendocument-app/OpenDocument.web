@@ -17,6 +17,7 @@
   from.
 */
 import bridgeSource from './frame-bridge.js?raw';
+import { createOverview, PICTURE_WIDTH, type Change, type Part } from './overview';
 import { createReader } from './read-aloud';
 import { num, t } from './strings';
 
@@ -469,8 +470,12 @@ export function mountViewer({
   const commentText = need<HTMLInputElement>('comment-text');
   const commentAuthor = need<HTMLInputElement>('comment-author');
   const commentCloseBtn = need<HTMLButtonElement>('comment-close');
-  const pdfPagesGroup = need('pdf-pages');
-  const pdfPageBtns = all<HTMLButtonElement>('pdf-page');
+  const overviewOpenBtns = [...all<HTMLButtonElement>('overview-open')];
+  const overviewStrip = need('overview-strip');
+  const overviewLine = need('overview-line');
+  const overviewTitle = need('overview-title');
+  const overviewHistory = need('overview-history');
+  const partBtns = all<HTMLButtonElement>('part');
   const signOpenBtn = need<HTMLButtonElement>('sign-open');
   const signDialog = need<HTMLDialogElement>('sign');
   const signPad = need<HTMLCanvasElement>('sign-pad');
@@ -639,6 +644,12 @@ export function mountViewer({
   let positionOnReady: unknown = null;
   /** The archive entry that takes the focus once the frame reports in. */
   let entryOnReady: string | null = null;
+  /** What the logs of the page apply to: the file as it was opened. */
+  let logBase: Uint8Array | null = null;
+  /** The logs that the engine has, in order. */
+  let applied: string[] = [];
+  /** What the overview lists; null for a document without parts. */
+  let overviewKind: 'page' | 'slide' | 'sheet' | null = null;
   /** Edits the engine holds and no file does yet: a save under way, or one
       that failed. */
   let engineDirty = false;
@@ -986,7 +997,21 @@ export function mountViewer({
     for (const el of slideOnly) el.hidden = slideLayouts.length === 0;
     paintTabs();
     for (const el of markGroups) el.hidden = !canMark;
-    pdfPagesGroup.hidden = !(canMark && canArrange);
+    const changing = arranges();
+    const kind = overviewKind;
+    const inStrip = modeOn && kind !== null && kind !== 'sheet';
+    overviewStrip.hidden = !inStrip || (kind === 'page' && !canArrange);
+    overviewLine.style.display = overviewStrip.hidden ? 'none' : '';
+    for (const b of overviewOpenBtns) {
+      if (!overviewStrip.contains(b)) {
+        b.hidden = kind === null || (inStrip && !overviewStrip.hidden) || (kind === 'sheet' && sheetNames.length < 2);
+        // A wide window has the tabs of a workbook.
+        b.classList.toggle('sm:hidden', kind === 'sheet');
+      }
+      if (kind) b.title = b.ariaLabel = OVERVIEW_WORDS[kind].title();
+    }
+    overviewHistory.hidden = !changing;
+    overview.setChangeable(changing);
     for (const b of undoBtns) b.disabled = !canUndo;
     for (const b of redoBtns) b.disabled = !canRedo;
     for (const b of toolBtns) {
@@ -999,7 +1024,7 @@ export function mountViewer({
   /* What to do with the frame below while the pen is down. */
   function editHint() {
     return canMark
-      ? `${t('viewer.hintMark')}${canArrange ? ` ${t('viewer.hintMarkPages')}` : ''}`
+      ? t('viewer.hintMark')
       : sheet
         ? canFormat
           ? t('viewer.hintSheetFormat')
@@ -1026,7 +1051,7 @@ export function mountViewer({
     it does; on a phone that leaves the quick tools and a button per group. A
     group button swaps the row for that group's tools and a way back.
   */
-  const COLLAPSE = ['page', 'draw', 'insert', 'list', 'slide', 'table', 'lines', 'text'];
+  const COLLAPSE = ['draw', 'insert', 'list', 'slide', 'table', 'lines', 'text'];
   let openGroup: string | null = null;
 
   function layoutStrip() {
@@ -1564,13 +1589,27 @@ export function mountViewer({
       }
     }
     const ops: { op: string }[] = [];
-    const logs = taken;
-    while (logs.length) {
+    while (taken.length) {
       engineDirty = true;
-      doc.edit(logs[0]);
-      ops.push(...JSON.parse(logs.shift()!).ops);
+      doc.edit(taken[0]);
+      applied.push(taken[0]);
+      ops.push(...JSON.parse(taken.shift()!).ops);
     }
     return ops;
+  }
+
+  /*
+    Every change since `logBase`, in order: what the page handed over, and what
+    it still has. It keeps the ids it was rendered with, so its logs fit the
+    file as it was opened, and not as a save wrote it.
+  */
+  async function changes(): Promise<string[]> {
+    for (;;) {
+      const count = applied.length + taken.length;
+      const log: string | null = modeOn || editDirty ? await ask('editing.getOperations') : null;
+      // A save can take the log over meanwhile. It would be in here twice.
+      if (count === applied.length + taken.length) return [...applied, ...taken, ...(log ? [log] : [])];
+    }
   }
 
   /* One save after the other: each starts with what the engine has. */
@@ -1695,6 +1734,11 @@ export function mountViewer({
     paged = false;
     pageCount = 0;
     reopen = null;
+    logBase = null;
+    applied = [];
+    overviewKind = null;
+    window.clearTimeout(overviewTimer);
+    overview.close(false);
     positionOnReady = null;
     entryOnReady = null;
     engineDirty = false;
@@ -1867,6 +1911,9 @@ export function mountViewer({
     }
     currentDoc?.close();
     currentDoc = next;
+    logBase = from.bytes;
+    applied = [];
+    dropPictures();
     paged = on;
     pageIndex = 0;
     pageCount = 0;
@@ -1942,6 +1989,7 @@ export function mountViewer({
       case 'press':
         closePalette();
         showSheetMenu(null);
+        overview.hideMenu();
         if (!scalePopup.hidden) showScale(false);
         break;
       case 'table':
@@ -2030,6 +2078,7 @@ export function mountViewer({
     paintZoom(Number(zoom) || 1);
     zoomBar.hidden = false;
     paintChrome();
+    void paintOverview();
     if (editOnReady && canEdit) setMode(true);
     editOnReady = false;
     if (positionOnReady) call('setPosition', positionOnReady);
@@ -2047,6 +2096,7 @@ export function mountViewer({
     if (names.length !== sheetNames.length) showRead(false);
     sheetNames = names.map(String);
     paintChrome();
+    if (overviewKind === 'sheet') void paintOverview();
   }
 
   /*
@@ -2085,6 +2135,7 @@ export function mountViewer({
         canRedo = detail?.canRedo === true;
         // An undo can bring back a sheet, or take one.
         if (sheetEdits) ask('editing.sheetNames').then(takeSheetNames, () => {});
+        if (overviewKind === 'slide') overviewSoon();
         paintChrome();
         break;
       case 'pageChange':
@@ -2095,6 +2146,7 @@ export function mountViewer({
         // a while after the turn.
         pageCount = Number(detail?.count) || pageCount;
         if (paged && pagedKind === 'text') recount();
+        overview.setCurrent(picked ?? pageIndex);
         paintChrome();
         break;
       case 'editRefused':
@@ -2130,6 +2182,7 @@ export function mountViewer({
         marksDirty = marksSaved || Number(detail?.count) > 0;
         canUndo = detail?.canUndo === true;
         canRedo = detail?.canRedo === true;
+        void paintOverview();
         paintChrome();
         break;
       case 'annotationToolChange':
@@ -2346,6 +2399,7 @@ export function mountViewer({
       const single = odr.enums.HtmlPageLayout?.single;
       if (spreadsheet && single !== undefined) options.pageLayout = single;
       reopen = { bytes, blank, options: { ...options } };
+      logBase = bytes;
       // A renderer without the single layout has no pages to turn.
       pagedKind = single === undefined ? null : pagedKindOf(odr, info);
       paged = pagedKind !== null && keptPaged(pagedKind);
@@ -2437,6 +2491,7 @@ export function mountViewer({
         return !allowed || allowed.assemble || allowed.modifyContents;
       });
     canPresent = info?.documentType === odr.enums.DocumentType?.presentation;
+    overviewKind = markableFormat ? 'page' : canPresent ? 'slide' : spreadsheet ? 'sheet' : null;
     mayPrint =
       !markableFormat ||
       answers(() => {
@@ -2764,7 +2819,7 @@ export function mountViewer({
     ...indentBtns,
     restartBtn,
     ...insertBtns,
-    ...pdfPageBtns,
+    ...overviewOpenBtns,
     saveBtn,
     ...undoBtns,
     ...redoBtns,
@@ -2841,39 +2896,215 @@ export function mountViewer({
   });
   commentCloseBtn.addEventListener('click', () => showComment(false));
 
-  /* The page edits of a pdf act on the page the bridge names, and the view
-     follows it, so that a second press acts on the same page. */
-  async function editPdfPage(edit: string, step: number) {
-    const [pages, at] = await Promise.all([
-      ask('annotation.getPages'),
-      question({ odrViewer: true, type: 'targetPage' }),
-    ]);
-    const pick = (page: number) => post({ odrViewer: true, type: 'pickPage', page });
-    if (edit === 'rotatePage') {
-      call('annotation.rotatePage', at);
-      pick(at);
-    } else if (edit === 'removePage') {
-      // Which one went is not always plain to see.
-      if (await ask('annotation.removePage', at)) {
-        showAlert(t('viewer.pageDeleted', { page: num(at + 1) }), 'warn');
+  /*
+    The overview shows the pages, slides or sheets as they are with the edits
+    so far. Its pictures come from a second decode of the file, so the frame
+    of the document has nothing to do with them.
+  */
+  const OVERVIEW_WORDS = {
+    page: {
+      title: () => t('viewer.pages'),
+      options: () => t('viewer.pageOptions'),
+      one: (page: string) => t('viewer.pageNumber', { page }),
+      acts: { turn: 'viewer.turnPage', new: 'viewer.blankPage', up: 'viewer.movePageUp', down: 'viewer.movePageDown', delete: 'viewer.deletePage' },
+    },
+    slide: {
+      title: () => t('viewer.slides'),
+      options: () => t('viewer.slideOptions'),
+      one: (page: string) => t('viewer.slideNumber', { page }),
+      acts: { turn: null, new: 'viewer.newSlide', up: 'viewer.moveSlideUp', down: 'viewer.moveSlideDown', delete: 'viewer.deleteSlide' },
+    },
+    sheet: {
+      title: () => t('viewer.sheets'),
+      options: () => t('viewer.sheetMenu'),
+      one: (page: string) => page,
+      acts: { turn: null, new: 'viewer.newSheet', up: 'viewer.moveSheetLeft', down: 'viewer.moveSheetRight', delete: 'viewer.deleteSheet' },
+    },
+  } as const;
+
+  /** Whether the overview offers changes now. */
+  function arranges() {
+    if (!modeOn) return false;
+    if (overviewKind === 'page') return canMark && canArrange;
+    if (overviewKind === 'slide') return canEdit && slideLayouts.length > 0;
+    return overviewKind === 'sheet' && canEdit && sheetEdits;
+  }
+
+  const overview = createOverview(root, {
+    label: (i) => (overviewKind ? OVERVIEW_WORDS[overviewKind].one(num(i + 1)) : ''),
+    picture: async (i) => {
+      const view = pictures?.views[i];
+      return view ? pageMarkup(pictures!.doc.render(view.index).html) : '';
+    },
+    go: (i) => {
+      // Over the document, a part is picked first where it can be changed.
+      const picks = arranges() && i !== (picked ?? pageIndex);
+      picked = overview.covers() ? i : null;
+      call('setPage', i);
+      overview.setCurrent(i, false);
+      if (overview.covers() && !picks) {
+        overview.close(false);
+        currentFrame?.focus();
       }
-    } else if (edit === 'insertPage') {
-      call('annotation.insertPage', at + 1);
-      call('setPage', at + 1);
-      pick(at + 1);
-    } else if (edit === 'movePage') {
-      const to = at + step;
-      // Past either end is no move.
-      if (to < 0 || to >= pages.length) return;
-      call('annotation.movePage', at, to);
-      call('setPage', to);
-      pick(to);
+    },
+    change: (what, i) => inTurn(() => changePart(what, i)),
+    move: (from, to) => inTurn(() => movePart(from, to)),
+    opened: (on) => {
+      picked = null;
+      for (const b of overviewOpenBtns) b.setAttribute('aria-expanded', String(on));
+      if (on) void paintOverview();
+      else {
+        // Also the decode that is still under way.
+        overviewTurn++;
+        dropPictures();
+      }
+    },
+  });
+
+  function toggleOverview(from: HTMLElement) {
+    if (overview.isOpen()) overview.close();
+    else if (overviewKind) overview.open(from);
+  }
+  for (const b of overviewOpenBtns) b.addEventListener('click', () => toggleOverview(b));
+
+  let pictures: { doc: any; views: any[] } | null = null;
+  function dropPictures() {
+    pictures?.doc.close();
+    pictures = null;
+  }
+
+  /* A page alone, in the size of a picture. Its frame runs no script. */
+  const pageMarkup = (html: string) =>
+    `<!doctype html><style>html,body{margin:0;overflow:hidden}</style>${html.replace(/<script[\s\S]*?<\/script>/g, '')}`;
+
+  async function takePictures(logs: string[]) {
+    const from = reopen;
+    if (!from) return;
+    const odr = await loadOdr();
+    if (reopen !== from || !overview.isOpen()) return;
+    const { hostOrigin, pageLayout, textScale, ...options } = from.options;
+    Object.assign(options, {
+      editable: false,
+      lazyLayout: false,
+      fragment: true,
+      pageBorders: false,
+      viewportWidth: PICTURE_WIDTH,
+    });
+    const doc = logBase ? odr.open(logBase, options) : odr.create(from.blank, options);
+    try {
+      if (doc.isPasswordEncrypted()) doc.decrypt(savePassword ?? '');
+      for (const ops of logs) doc.edit(ops);
+      const views = doc.listViews().slice(1);
+      dropPictures();
+      pictures = { doc, views };
+    } catch (e) {
+      doc.close();
+      throw e;
     }
   }
-  for (const b of pdfPageBtns) {
-    b.addEventListener('click', () =>
-      inTurn(() => editPdfPage(b.dataset.viewerPdfPage ?? '', Number(b.dataset.viewerPdfStep) || 0)),
-    );
+
+  let overviewTurn = 0;
+  /** The part picked in an overview that covers the document. */
+  let picked: number | null = null;
+  /** What the parts shown have their pictures from. */
+  let painted: unknown = null;
+  let overviewTimer: number | undefined;
+  /** The overview again, once the typing pauses. */
+  function overviewSoon() {
+    if (!overview.isOpen()) return;
+    window.clearTimeout(overviewTimer);
+    overviewTimer = window.setTimeout(() => void paintOverview(), 400);
+  }
+
+  async function paintOverview() {
+    window.clearTimeout(overviewTimer);
+    const kind = overviewKind;
+    if (!kind || !overview.isOpen()) return;
+    const mine = ++overviewTurn;
+    const words = OVERVIEW_WORDS[kind];
+    overviewTitle.textContent = words.title();
+    for (const b of partBtns) {
+      const key = words.acts[b.dataset.viewerPart as Change];
+      b.hidden = key === null;
+      if (key) b.querySelector('span')!.textContent = t(key);
+    }
+    let parts: Part[] = [];
+    if (kind === 'sheet') {
+      parts = sheetNames.map((name, i) => ({ key: `${i}`, name, picture: null, width: 1, height: 1, turn: 0, own: true }));
+    } else {
+      try {
+        if (kind === 'slide') await takePictures(await changes());
+        else if (!pictures) await takePictures([]);
+      } catch (e) {
+        // Without pictures, the numbers still lead there.
+        console.warn(e);
+      }
+      const views = pictures?.views ?? [];
+      const size = (i: number) => ({
+        width: views[i]?.pageSize?.width || 3,
+        height: views[i]?.pageSize?.height || (kind === 'slide' ? 2 : 4),
+      });
+      if (kind === 'slide') {
+        const count = views.length || (await ask('getPageCount').catch(() => 0));
+        parts = Array.from({ length: count }, (_, i) => ({ key: `${i}`, picture: i, ...size(i), turn: 0, own: true }));
+      } else {
+        const pages: { page?: number; rotate?: number }[] = canMark
+          ? await ask('annotation.getPages').catch(() => [])
+          : views.map((_, page) => ({ page }));
+        let blanks = 0;
+        let last = size(0);
+        parts = pages.map(({ page, rotate }) => {
+          // A blank page has the size of the one before it.
+          if (page !== undefined) last = size(page);
+          return {
+            key: page === undefined ? `blank${blanks++}` : `${page}`,
+            picture: page ?? null,
+            ...last,
+            turn: rotate ?? 0,
+            own: page !== undefined,
+          };
+        });
+      }
+    }
+    if (mine !== overviewTurn || kind !== overviewKind) return;
+    overview.setOptions(words.options());
+    overview.update(parts, pictures !== painted);
+    painted = pictures;
+    overview.setCurrent(picked ?? pageIndex);
+  }
+
+  /* One part, one undo. */
+  async function changePart(what: Change, at: number) {
+    if (what === 'up' || what === 'down') return movePart(at, what === 'up' ? at - 1 : at + 1);
+    let to = at;
+    if (overviewKind === 'page') {
+      if (what === 'turn') call('annotation.rotatePage', at);
+      else if (what === 'new') call('annotation.insertPage', (to = at + 1));
+      else if (await ask('annotation.removePage', at)) {
+        // Which one went is not always plain to see.
+        showAlert(t('viewer.pageDeleted', { page: num(at + 1) }), 'warn');
+      }
+    } else if (overviewKind === 'slide') {
+      if (what === 'new') call('editing.insertSlide', { layout: Number(layoutSelect.value) || 0, index: (to = at + 1) });
+      else call('editing.removeSlide', { page: at });
+    } else if (what === 'new') call('editing.insertSheet', { index: (to = at + 1) });
+    else call('editing.removeSheet', { sheet: at });
+    if (what === 'delete') void paintOverview();
+    else follow(to);
+  }
+
+  async function movePart(from: number, to: number) {
+    if (overviewKind === 'page') call('annotation.movePage', from, to);
+    else if (overviewKind === 'slide') call('editing.moveSlide', { page: from, index: to });
+    else call('editing.moveSheet', { sheet: from, index: to });
+    follow(to);
+  }
+
+  function follow(to: number) {
+    call('setPage', to);
+    pageIndex = to;
+    if (picked !== null) picked = to;
+    void paintOverview();
   }
 
   signOpenBtn.addEventListener('click', openSignature);

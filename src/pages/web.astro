@@ -25,6 +25,7 @@ import Logo from '../components/Logo.astro';
 import Icon from '../components/Icon.astro';
 import AppHome from '../components/viewer/AppHome.astro';
 import Chrome from '../components/viewer/Chrome.astro';
+import Overview from '../components/viewer/Overview.astro';
 import SheetTabs from '../components/viewer/SheetTabs.astro';
 import { DEFAULT, rich, useT } from '../i18n';
 
@@ -86,7 +87,9 @@ const pill =
       <AppHome />
 
       <div data-viewer-result hidden class="h-full">
-        <div data-viewer-frame-host class="h-full w-full bg-surface-container"></div>
+        <Overview>
+          <div data-viewer-frame-host class="h-full min-w-0 flex-1 bg-surface-container"></div>
+        </Overview>
       </div>
     </main>
     <SheetTabs />
