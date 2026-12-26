@@ -354,6 +354,7 @@
     "unsavedWarning": "Dette dokument har ændringer, der aldrig er blevet gemt. Gem dem, eller gentag det, du lige gjorde, for at kassere dem.",
     "changesKept": "Ikke-gemte ændringer fra {time} er bevaret.",
     "changesNotKept": "Ændringer siden {time} kunne ikke bevares. Gem en kopi nu.",
+    "changesNotRestored": "De ikke-gemte ændringer kunne ikke gendannes.",
     "saveCopy": "Gem en kopi",
     "restore": "Gendan",
     "discard": "Kassér",

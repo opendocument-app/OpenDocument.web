@@ -354,6 +354,7 @@
     "unsavedWarning": "Ebben a dokumentumban nem mentett módosítások vannak. Mentse őket, vagy ha inkább elvetné őket, ismételje meg az előző műveletet.",
     "changesKept": "A nem mentett módosítások megmaradtak ({time}).",
     "changesNotKept": "A módosításokat nem sikerült megőrizni ettől kezdve: {time}. Mentsen most egy másolatot.",
+    "changesNotRestored": "A nem mentett módosításokat nem sikerült visszaállítani.",
     "saveCopy": "Másolat mentése",
     "restore": "Visszaállítás",
     "discard": "Elvetés",

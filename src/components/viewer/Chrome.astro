@@ -34,7 +34,7 @@ const {
 
 const chevron =
   'relative -ml-0.5 flex h-7 w-4 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface';
-const divider = 'mx-1.5 h-5 w-px shrink-0 bg-outline-variant';
+const divider = 'mx-0.5 sm:mx-1.5 h-5 w-px shrink-0 bg-outline-variant';
 /* The corner mark of a group button. */
 const corner =
   'absolute bottom-1 right-1 h-1.5 w-1.5 bg-current opacity-60 [clip-path:polygon(100%_0,100%_100%,0_100%)]';
@@ -507,7 +507,7 @@ const lines = [
     </button>
   </div>
 
-  <button data-viewer-group="slide" hidden type="button" title={t('viewer.slides')} aria-label={t('viewer.slides')} class={`${tool} relative`}>
+  <button data-viewer-group="slide" hidden type="button" title={t('viewer.slideOptions')} aria-label={t('viewer.slideOptions')} class={`${tool} relative`}>
     <Icon name="slide" class="h-4 w-4" />
     <span aria-hidden="true" class={corner}></span>
   </button>
@@ -685,7 +685,7 @@ const lines = [
   <!-- The pages of a pdf or the slides, each with its changes, in the
        overview beside the document. -->
   <div data-viewer-overview-strip data-viewer-in="quick" hidden class="flex shrink-0 items-center gap-0.5">
-    <span data-viewer-overview-line class={divider}></span>
+    <span data-viewer-overview-line class={`${divider} max-sm:hidden`}></span>
     <button data-viewer-overview-open type="button" aria-expanded="false" class={`${tool} aria-expanded:border-primary aria-expanded:bg-primary aria-expanded:text-on-primary`}>
       <Icon name="pages" class="h-4 w-4" />
     </button>

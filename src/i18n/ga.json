@@ -354,6 +354,7 @@
     "unsavedWarning": "Tá athruithe sa doiciméad seo nár sábháladh riamh. Sábháil iad, nó déan an rud a rinne tú díreach anois arís chun iad a chaitheamh uait.",
     "changesKept": "Coinníodh athruithe gan sábháil ó {time}.",
     "changesNotKept": "Níorbh fhéidir athruithe ó {time} a choinneáil. Sábháil cóip anois.",
+    "changesNotRestored": "Níorbh fhéidir na hathruithe gan sábháil a athchóiriú.",
     "saveCopy": "Sábháil cóip",
     "restore": "Athchóirigh",
     "discard": "Caith uait",

@@ -354,6 +354,7 @@
     "unsavedWarning": "Dieses Dokument enthält ungespeicherte Änderungen. Speichern Sie sie, oder wiederholen Sie Ihre letzte Aktion, um sie zu verwerfen.",
     "changesKept": "Nicht gespeicherte Änderungen von {time} wurden aufbewahrt.",
     "changesNotKept": "Änderungen seit {time} konnten nicht aufbewahrt werden. Speichern Sie jetzt eine Kopie.",
+    "changesNotRestored": "Die nicht gespeicherten Änderungen konnten nicht wiederhergestellt werden.",
     "saveCopy": "Kopie speichern",
     "restore": "Wiederherstellen",
     "discard": "Verwerfen",

@@ -354,6 +354,7 @@
     "unsavedWarning": "此文档有尚未保存的修改。请保存，或者重复刚才的操作以放弃修改。",
     "changesKept": "已保留 {time} 的未保存修改。",
     "changesNotKept": "无法保留 {time} 之后的修改。请立即保存副本。",
+    "changesNotRestored": "无法恢复未保存的更改。",
     "saveCopy": "保存副本",
     "restore": "恢复",
     "discard": "放弃",

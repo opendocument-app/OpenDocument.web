@@ -354,6 +354,7 @@
     "unsavedWarning": "Ta dokument ima spremembe, ki niso bile shranjene. Shranite jih ali pa ponovite, kar ste pravkar storili, da jih zavržete.",
     "changesKept": "Neshranjene spremembe so ohranjene ({time}).",
     "changesNotKept": "Sprememb od {time} ni bilo mogoče ohraniti. Shranite kopijo zdaj.",
+    "changesNotRestored": "Neshranjenih sprememb ni bilo mogoče obnoviti.",
     "saveCopy": "Shrani kopijo",
     "restore": "Obnovi",
     "discard": "Zavrzi",

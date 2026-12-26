@@ -354,6 +354,7 @@
     "unsavedWarning": "Tento dokument obsahuje neuložené změny. Uložte je, nebo je zahoďte zopakováním toho, co jste právě udělali.",
     "changesKept": "Neuložené změny byly uchovány ({time}).",
     "changesNotKept": "Změny od {time} se nepodařilo uchovat. Uložte teď kopii.",
+    "changesNotRestored": "Neuložené změny se nepodařilo obnovit.",
     "saveCopy": "Uložit kopii",
     "restore": "Obnovit",
     "discard": "Zahodit",

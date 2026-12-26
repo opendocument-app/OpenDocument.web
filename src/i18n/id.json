@@ -354,6 +354,7 @@
     "unsavedWarning": "Dokumen ini memiliki perubahan yang belum disimpan. Simpan perubahan itu, atau ulangi tindakan Anda barusan untuk membuangnya.",
     "changesKept": "Perubahan yang belum disimpan dari {time} tetap ada.",
     "changesNotKept": "Perubahan sejak {time} tidak dapat dipertahankan. Simpan salinan sekarang.",
+    "changesNotRestored": "Perubahan yang belum disimpan tidak dapat dipulihkan.",
     "saveCopy": "Simpan salinan",
     "restore": "Pulihkan",
     "discard": "Buang",

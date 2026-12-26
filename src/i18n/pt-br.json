@@ -354,6 +354,7 @@
     "unsavedWarning": "Este documento tem alterações que nunca foram salvas. Salve-as, ou repita o que você acabou de fazer para descartá-las.",
     "changesKept": "As alterações não salvas foram mantidas ({time}).",
     "changesNotKept": "Não foi possível manter as alterações desde: {time}. Salve uma cópia agora.",
+    "changesNotRestored": "Não foi possível restaurar as alterações não salvas.",
     "saveCopy": "Salvar uma cópia",
     "restore": "Restaurar",
     "discard": "Descartar",

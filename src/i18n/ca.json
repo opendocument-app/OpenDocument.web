@@ -354,6 +354,7 @@
     "unsavedWarning": "Aquest document té canvis que no s'han desat mai. Desa'ls, o repeteix el que acabes de fer per descartar-los.",
     "changesKept": "S'han conservat els canvis sense desar de: {time}.",
     "changesNotKept": "Els canvis fets des de les {time} no s'han pogut conservar. Desa'n una còpia ara.",
+    "changesNotRestored": "No s'han pogut restaurar els canvis sense desar.",
     "saveCopy": "Desa una còpia",
     "restore": "Restaura",
     "discard": "Descarta",

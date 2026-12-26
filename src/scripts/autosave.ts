@@ -43,8 +43,8 @@ export function createAutosave<T>(host: AutosaveHost<T>) {
   let told = false;
   let timer: number | undefined;
 
-  function own(id: string) {
-    mine = { id, gone: false, free: host.hold(id) };
+  function own(id: string, free = host.hold(id)) {
+    mine = { id, gone: false, free };
     return mine;
   }
 
@@ -119,8 +119,10 @@ export function createAutosave<T>(host: AutosaveHost<T>) {
       mine?.free();
       mine = null;
     },
-    /** The open document is this checkpoint. */
-    adopt: (id: string) => void own(id),
+    /** The open document is this checkpoint, held already. */
+    adopt: (id: string, free: () => void) => void own(id, free),
+    /** Whether there are changes that no checkpoint has. */
+    pending: () => since !== 0 || running,
     opened() {
       told = false;
       rest = 0;

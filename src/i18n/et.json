@@ -354,6 +354,7 @@
     "unsavedWarning": "Selles dokumendis on salvestamata muudatusi. Salvesta need või korda seda, mida just tegid, et neist loobuda.",
     "changesKept": "Salvestamata muudatused on alles ({time}).",
     "changesNotKept": "Muudatusi alates {time} ei õnnestunud alles hoida. Salvesta kohe koopia.",
+    "changesNotRestored": "Salvestamata muudatusi ei õnnestunud taastada.",
     "saveCopy": "Salvesta koopia",
     "restore": "Taasta",
     "discard": "Loobu",

@@ -354,6 +354,7 @@
     "unsavedWarning": "This document has changes that were never saved. Save them, or repeat what you just did to drop them.",
     "changesKept": "Unsaved changes from {time} were kept.",
     "changesNotKept": "Changes since {time} could not be kept. Save a copy now.",
+    "changesNotRestored": "The unsaved changes could not be restored.",
     "saveCopy": "Save a copy",
     "restore": "Restore",
     "discard": "Discard",

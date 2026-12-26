@@ -354,6 +354,7 @@
     "unsavedWarning": "Este documento tiene cambios sin guardar. Guárdalos, o repite lo que acabas de hacer para descartarlos.",
     "changesKept": "Se conservaron los cambios sin guardar ({time}).",
     "changesNotKept": "No se pudieron conservar los cambios desde: {time}. Guarda una copia ahora.",
+    "changesNotRestored": "No se han podido restaurar los cambios sin guardar.",
     "saveCopy": "Guardar una copia",
     "restore": "Restaurar",
     "discard": "Descartar",

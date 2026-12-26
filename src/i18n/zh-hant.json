@@ -354,6 +354,7 @@
     "unsavedWarning": "這份文件有尚未儲存的變更。請儲存，或重複剛才的動作來捨棄變更。",
     "changesKept": "已保留 {time} 的未儲存變更。",
     "changesNotKept": "無法保留 {time} 之後的變更。請立即儲存副本。",
+    "changesNotRestored": "無法還原未儲存的變更。",
     "saveCopy": "儲存副本",
     "restore": "還原",
     "discard": "捨棄",

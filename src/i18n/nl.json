@@ -354,6 +354,7 @@
     "unsavedWarning": "Dit document heeft wijzigingen die nog niet zijn opgeslagen. Sla ze op, of herhaal wat je net deed om ze te verwerpen.",
     "changesKept": "Niet-opgeslagen wijzigingen van {time} zijn bewaard.",
     "changesNotKept": "Wijzigingen sinds {time} konden niet worden bewaard. Sla nu een kopie op.",
+    "changesNotRestored": "De niet-opgeslagen wijzigingen konden niet worden hersteld.",
     "saveCopy": "Kopie opslaan",
     "restore": "Herstellen",
     "discard": "Verwerpen",

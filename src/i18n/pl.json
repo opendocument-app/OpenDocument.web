@@ -354,6 +354,7 @@
     "unsavedWarning": "Ten dokument ma niezapisane zmiany. Zapisz je albo powtórz ostatnią czynność, aby je odrzucić.",
     "changesKept": "Zachowano niezapisane zmiany ({time}).",
     "changesNotKept": "Nie udało się zachować zmian od: {time}. Zapisz teraz kopię.",
+    "changesNotRestored": "Nie udało się przywrócić niezapisanych zmian.",
     "saveCopy": "Zapisz kopię",
     "restore": "Przywróć",
     "discard": "Odrzuć",

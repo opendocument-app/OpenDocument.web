@@ -354,6 +354,7 @@
     "unsavedWarning": "Bu belgede hiç kaydedilmemiş değişiklikler var. Bunları kaydedin ya da vazgeçmek için az önce yaptığınızı tekrarlayın.",
     "changesKept": "Kaydedilmemiş değişiklikler korundu ({time}).",
     "changesNotKept": "{time} sonrasındaki değişiklikler korunamadı. Şimdi bir kopya kaydedin.",
+    "changesNotRestored": "Kaydedilmemiş değişiklikler geri yüklenemedi.",
     "saveCopy": "Kopya kaydet",
     "restore": "Geri yükle",
     "discard": "Vazgeç",

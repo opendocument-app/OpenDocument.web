@@ -354,6 +354,7 @@
     "unsavedWarning": "このドキュメントには保存されていない変更があります。保存するか、変更を破棄する場合はもう一度同じ操作をしてください。",
     "changesKept": "{time} の未保存の変更が残っています。",
     "changesNotKept": "{time} 以降の変更を保持できませんでした。今すぐコピーを保存してください。",
+    "changesNotRestored": "保存されていない変更を復元できませんでした。",
     "saveCopy": "コピーを保存",
     "restore": "復元",
     "discard": "破棄",
