@@ -1656,7 +1656,8 @@ export function mountViewer({
         // Not over something typed while the file was written.
         if (behind && !editDirty) await renderAgain();
         showUncomputed(recalc);
-        showDropped();
+        // else the new page says it, once it is ready
+        if (behind) showDropped();
       }
       discardArmed = false;
     } catch (e: any) {
@@ -2075,6 +2076,8 @@ export function mountViewer({
     zoomBar.hidden = false;
     paintChrome();
     if (editOnReady && canEdit) setMode(true);
+    // after the mode, which takes the last message away
+    showDropped();
     editOnReady = false;
     if (positionOnReady) call('setPosition', positionOnReady);
     positionOnReady = null;

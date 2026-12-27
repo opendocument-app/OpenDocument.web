@@ -18,8 +18,10 @@ export function applyLog(doc: any, log: string): SheetOp[] {
       doc.edit(log);
       return ops;
     } catch (e: any) {
-      // An engine that crashed, or the one operation of a plain text.
-      if (e?.name === 'RuntimeError' || ops.some((o) => o.op === 'setContent')) throw e;
+      // An engine that crashed, or that could not take the log back, or the one
+      // operation of a plain text.
+      if (e?.name === 'RuntimeError' || /could not be taken back/.test(e?.message)) throw e;
+      if (ops.some((o) => o.op === 'setContent')) throw e;
       console.warn(e);
     }
   }
