@@ -2,6 +2,7 @@
 import Icon from './Icon.astro';
 import Panel from './viewer/Panel.astro';
 import Chrome from './viewer/Chrome.astro';
+import SheetTabs from './viewer/SheetTabs.astro';
 import { repos } from '../data/links';
 import { pageContext, pathOf, rich } from '../i18n';
 
@@ -54,6 +55,7 @@ const link = 'font-medium text-primary underline-offset-4 hover:underline';
         <!-- The frame is created per document rather than reused; see the
              viewer script for why. -->
         <div data-viewer-frame-host class="h-[32rem] w-full bg-surface-container"></div>
+        <SheetTabs />
       </div>
     </div>
 
