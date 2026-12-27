@@ -166,7 +166,14 @@
     else if (m.type === 'pickPage') picked = pages()[m.page] || null;
     else if (m.type === 'targetPage') post({ type: 'answer', id: m.id, value: targetPage() });
     else if (m.type === 'take') take(m.id);
+    else if (m.type === 'closeCell') closeCell();
   });
+
+  /* The renderer takes what a cell's editor holds when it loses the focus. */
+  function closeCell() {
+    var editor = /** @type {HTMLElement | null} */ (document.querySelector('.odr-sheet-editor'));
+    if (editor) editor.blur();
+  }
 
   /*
     Hands the changes over and starts a new log, in one go: with two calls,

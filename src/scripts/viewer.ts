@@ -668,7 +668,7 @@ export function mountViewer({
     },
   });
 
-  const dirty = () => editDirty || engineDirty || marksDirty;
+  const dirty = () => editDirty || engineDirty || marksDirty || taken.length > 0;
 
   /* `*` because the frame has no origin to name. */
   function post(message: Record<string, unknown>) {
@@ -866,9 +866,12 @@ export function mountViewer({
     is rendered again with the new results. This says what the mark means
     until then.
   */
-  let staleCount = 0;
+  /** Set until the sheet is rendered again: a save takes the marks off. */
+  let wentStale = false;
+  /** The engine computed cells that the page still shows with their old value. */
+  let behind = false;
   function showStale(count: number) {
-    staleCount = count;
+    if (count) wentStale = true;
     if (!count) {
       staleNote.hidden = true;
       return;
@@ -1090,12 +1093,13 @@ export function mountViewer({
           tab.className =
             'shrink-0 rounded-md border border-transparent px-2.5 py-0.5 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface aria-selected:border-outline-variant aria-selected:bg-surface aria-selected:text-on-surface';
           tab.addEventListener('mousedown', (e) => e.preventDefault());
-          tab.addEventListener('click', () => call('setPage', i));
+          tab.addEventListener('click', () => turnToSheet(i));
           // A long press on a touch screen comes as this too.
           tab.addEventListener('contextmenu', (e) => {
             if (sheetMoreBtn.hidden) return;
             e.preventDefault();
-            call('setPage', i);
+            turnToSheet(i);
+            if (i !== pageIndex) showRead(false);
             pageIndex = i;
             paintTabs();
             showSheetMenu(tab);
@@ -1106,9 +1110,23 @@ export function mountViewer({
     }
     [...sheetList.children].forEach((tab, i) => {
       (tab as HTMLElement).textContent = sheetNames[i];
-      if (i === pageIndex && tab.getAttribute('aria-selected') !== 'true') tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (i === pageIndex && tab.getAttribute('aria-selected') !== 'true') showTab(tab);
       tab.setAttribute('aria-selected', String(i === pageIndex));
     });
+  }
+
+  /* A cell still open is taken first: its editor would stay over the other sheet. */
+  function turnToSheet(index: number) {
+    post({ odrViewer: true, type: 'closeCell' });
+    call('setPage', index);
+  }
+
+  /* Only the row of tabs moves. `scrollIntoView` could move the page around it too. */
+  function showTab(tab: Element) {
+    const row = sheetList.getBoundingClientRect();
+    const at = tab.getBoundingClientRect();
+    if (at.left < row.left) sheetList.scrollLeft -= row.left - at.left;
+    else if (at.right > row.right) sheetList.scrollLeft += at.right - row.right;
   }
 
   /* What moves or deletes the sheet shown, above the tab or the arrow. */
@@ -1545,6 +1563,20 @@ export function mountViewer({
     return true;
   }
 
+  type SheetOp = { op: string; sheet?: number };
+
+  /*
+    Whether a save changed cells the page does not show anew: ones it could not
+    compute, and ones on another sheet than the edit. The page computes only
+    the sheet that is edited.
+  */
+  function needsRender(ops: SheetOp[], recalc: any) {
+    if (!recalc || !Object.values(recalc).some((cells: any) => cells.length)) return false;
+    const sheets = new Set<number>();
+    for (const { sheet } of [...ops, ...recalc.changed]) if (sheet !== undefined) sheets.add(sheet);
+    return wentStale || sheets.size > 1 || ops.some((o) => o.op.endsWith('Sheet'));
+  }
+
   /*
     Puts the edits of the page into the engine, and gives what they were. The
     page starts a new log: a second save must not apply them again, and what is
@@ -1564,7 +1596,7 @@ export function mountViewer({
         throw new Error(t('viewer.editsUnreadable'));
       }
     }
-    const ops: { op: string }[] = [];
+    const ops: SheetOp[] = [];
     const logs = taken;
     while (logs.length) {
       engineDirty = true;
@@ -1604,19 +1636,15 @@ export function mountViewer({
         if (reopen) reopen.bytes = bytes;
       } else {
         const ops = await applyPageEdits();
-        const stale = staleCount;
         const recalc = sheet ? currentDoc.recalculate() : null;
+        behind ||= needsRender(ops, recalc);
         const bytes = encrypted ? currentDoc.save(savePassword ?? '') : currentDoc.save();
         await writeBytes(bytes, currentName);
         if (currentDoc !== doc) return;
         engineDirty = false;
         if (reopen) reopen.bytes = bytes;
-        const removed = ops.some((o) => o.op === 'removeSheet');
-        const named = recalc && Object.values(recalc).some((cells: any) => cells.length);
         // Not over something typed while the file was written.
-        if ((stale || removed) && named && !editDirty) {
-          await renderAgain();
-        }
+        if (behind && !editDirty) await renderAgain();
         showUncomputed(recalc);
       }
       discardArmed = false;
@@ -1705,6 +1733,7 @@ export function mountViewer({
     paintChrome();
     showAlert(null);
     showStale(0);
+    wentStale = behind = false;
     currentDoc?.close();
     currentDoc = null;
     currentHandle = null;
@@ -1786,6 +1815,7 @@ export function mountViewer({
     canUndo = false;
     canRedo = false;
     showStale(0);
+    wentStale = behind = false;
     paintChrome();
     mountFrame(html);
   }
@@ -1939,6 +1969,7 @@ export function mountViewer({
         // Kept here and not by who asked: the page does not have them any more.
         if (JSON.parse(m.value).ops.length) taken.push(m.value);
         answered(m);
+        paintChrome();
         break;
       case 'press':
         closePalette();
@@ -1950,7 +1981,8 @@ export function mountViewer({
         paintChrome();
         break;
       case 'escape':
-        if (!palette.hidden) closePalette();
+        if (!sheetMenu.hidden) showSheetMenu(null);
+        else if (!palette.hidden) closePalette();
         else if (!commentForm.hidden) showComment(false);
         else if (!findStrip.hidden) showFind(false);
         else if (!scalePopup.hidden) showScale(false);
@@ -2982,7 +3014,10 @@ export function mountViewer({
     }
   });
   window.addEventListener('scroll', () => showScale(false), { capture: true, passive: true });
-  window.addEventListener('resize', () => showScale(false));
+  window.addEventListener('resize', () => {
+    showScale(false);
+    showSheetMenu(null);
+  });
   for (const b of scaleStepBtns) {
     b.addEventListener('click', () => {
       const next = scaleStep(textScale ?? 1, Number(b.dataset.viewerScaleStep));
@@ -3034,13 +3069,15 @@ export function mountViewer({
     if (e.detail === 0) sheetMenu.querySelector<HTMLButtonElement>('button:enabled')?.focus();
   });
   for (const b of sheetMoveBtns) {
-    b.addEventListener('click', () => {
+    b.addEventListener('click', (e) => {
       showSheetMenu(null);
+      if (e.detail === 0) sheetMoreBtn.focus();
       inTurn(() => moveSheet(Number(b.dataset.viewerSheetMove)));
     });
   }
-  sheetDeleteBtn.addEventListener('click', () => {
+  sheetDeleteBtn.addEventListener('click', (e) => {
     showSheetMenu(null);
+    if (e.detail === 0) sheetMoreBtn.focus();
     call('editing.removeSheet', {});
   });
   document.addEventListener('mousedown', (e) => {
