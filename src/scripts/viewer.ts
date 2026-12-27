@@ -3010,17 +3010,19 @@ export function mountViewer({
       colourTools[tool].input.value = hex;
       rememberColour(hex);
       paintBars();
+      if (tool === 'color') textColourPicked = true;
     }
     format({ [tool]: hex });
   }
 
   /** The text colour of the selection, null where it has several. */
   let selectedColor: string | null = null;
+  let textColourPicked = false;
 
   textColorBtn.addEventListener('click', (e) => {
     const hex = colorInput.value;
     const arrow = [...paletteOpenBtns].find((b) => b.dataset.viewerPaletteOpen === 'color');
-    if (arrow && (hex === colorInput.defaultValue || hex === selectedColor)) {
+    if (arrow && (!textColourPicked || hex === selectedColor)) {
       openPalette('color', arrow, e.detail === 0);
     } else {
       closePalette();
