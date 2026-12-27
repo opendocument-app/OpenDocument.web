@@ -192,6 +192,10 @@ const refusals = (): Record<string, string | undefined> => ({
   lastPage: t('viewer.refusedLastSlide'),
 });
 
+/* The operations that the engine cannot take back. A log that is refused after
+   one of them would leave the document half changed. */
+const LASTING_OPS = ['deleteRows', 'deleteColumns', 'setListStart'];
+
 /* What can go in at the caret, and the call of `odr.editing` that puts it
    there. A text takes all three, a slide only the picture. */
 const INSERTS: Record<string, string> = {
@@ -870,6 +874,12 @@ export function mountViewer({
   let wentStale = false;
   /** The engine computed cells that the page still shows with their old value. */
   let behind = false;
+  /** The engine refused edits of the page, and the user has not read so yet. */
+  let dropped = false;
+  function showDropped() {
+    if (dropped) showAlert(t('viewer.editsDropped'));
+    dropped = false;
+  }
   function showStale(count: number) {
     if (count) wentStale = true;
     if (!count) {
@@ -1578,6 +1588,39 @@ export function mountViewer({
   }
 
   /*
+    Puts the operations of `log` into `doc`, and gives those that it took. The
+    engine takes a log whole or not at all, so after a refusal they go in one by
+    one. A refused operation that only sets a property or a cell is left out
+    alone. After any other, the rest could land in the wrong place, so it is
+    left out too.
+  */
+  function applyLog(doc: any, log: string): SheetOp[] {
+    const ops: SheetOp[] = JSON.parse(log).ops;
+    if (!ops.some((o) => LASTING_OPS.includes(o.op))) {
+      try {
+        doc.edit(log);
+        return ops;
+      } catch (e: any) {
+        // An engine that crashed, or the one operation of a plain text.
+        if (e?.name === 'RuntimeError' || ops.some((o) => o.op === 'setContent')) throw e;
+        console.warn(e);
+      }
+    }
+    const kept: SheetOp[] = [];
+    for (const op of ops) {
+      try {
+        doc.edit(JSON.stringify({ version: 3, ops: [op] }));
+        kept.push(op);
+      } catch (e: any) {
+        if (e?.name === 'RuntimeError') throw e;
+        console.warn(e);
+        if (!op.op.startsWith('set') || op.op === 'setText') break;
+      }
+    }
+    return kept;
+  }
+
+  /*
     Puts the edits of the page into the engine, and gives what they were. The
     page starts a new log: a second save must not apply them again, and what is
     typed from here on is for the next one.
@@ -1600,8 +1643,13 @@ export function mountViewer({
     const logs = taken;
     while (logs.length) {
       engineDirty = true;
-      doc.edit(logs[0]);
-      ops.push(...JSON.parse(logs.shift()!).ops);
+      const kept = applyLog(doc, logs[0]);
+      ops.push(...kept);
+      if (kept.length < JSON.parse(logs.shift()!).ops.length) {
+        // What came after was made on a page that has the refused edits.
+        logs.length = 0;
+        dropped = behind = true;
+      }
     }
     return ops;
   }
@@ -1646,6 +1694,7 @@ export function mountViewer({
         // Not over something typed while the file was written.
         if (behind && !editDirty) await renderAgain();
         showUncomputed(recalc);
+        showDropped();
       }
       discardArmed = false;
     } catch (e: any) {
@@ -1733,7 +1782,7 @@ export function mountViewer({
     paintChrome();
     showAlert(null);
     showStale(0);
-    wentStale = behind = false;
+    wentStale = behind = dropped = false;
     currentDoc?.close();
     currentDoc = null;
     currentHandle = null;
@@ -2836,12 +2885,32 @@ export function mountViewer({
     format({ listStart: on ? null : 1 });
   });
 
+  /* Runs `insert` if the text has a caret to put something at. If not, the pen
+     goes down, as it takes the caret away, and a message asks for one. A slide
+     takes a picture without a caret. */
+  async function atTheCaret(insert: () => void) {
+    if (!gestures.includes('insertSlide') && !(await question({ odrViewer: true, type: 'hasCaret' }))) {
+      if (drawing) await arm(null);
+      showAlert(t('viewer.insertNeedsCursor'), 'warn');
+      return;
+    }
+    insert();
+  }
+
   for (const b of insertBtns) {
     b.addEventListener('click', () => {
       const what = b.dataset.viewerInsert;
-      if (what === 'picture') imageInput.click();
-      else if (what === 'comment') showComment(commentForm.hidden === true);
-      else call('editing.insertTable', { rows: 3, columns: 3 });
+      if (what === 'comment' && !commentForm.hidden) {
+        showComment(false);
+        return;
+      }
+      inTurn(() =>
+        atTheCaret(() => {
+          if (what === 'picture') imageInput.click();
+          else if (what === 'comment') showComment(true);
+          else call('editing.insertTable', { rows: 3, columns: 3 });
+        }),
+      );
     });
   }
   imageInput.addEventListener('change', () => {

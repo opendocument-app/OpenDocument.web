@@ -165,9 +165,15 @@
     else if (m.type === 'print') print();
     else if (m.type === 'pickPage') picked = pages()[m.page] || null;
     else if (m.type === 'targetPage') post({ type: 'answer', id: m.id, value: targetPage() });
+    else if (m.type === 'hasCaret') post({ type: 'answer', id: m.id, value: hasCaret() });
     else if (m.type === 'take') take(m.id);
     else if (m.type === 'closeCell') closeCell();
   });
+
+  function hasCaret() {
+    var selection = window.getSelection();
+    return selection !== null && selection.rangeCount > 0;
+  }
 
   /* The renderer takes what a cell's editor holds when it loses the focus. */
   function closeCell() {
