@@ -3138,7 +3138,9 @@ export function mountViewer({
     overview.setOptions(words.options());
     overview.update(parts, pictures !== painted);
     painted = pictures;
-    overview.setCurrent(picked ?? pageIndex);
+    // A delete or an undo can take the last ones away.
+    if (picked !== null) picked = Math.max(0, Math.min(picked, parts.length - 1));
+    overview.setCurrent(picked ?? Math.min(pageIndex, parts.length - 1));
   }
 
   /* One part, one undo. */
@@ -3157,8 +3159,10 @@ export function mountViewer({
       else call('editing.removeSlide', { page: at });
     } else if (what === 'new') call('editing.insertSheet', { index: (to = at + 1) });
     else call('editing.removeSheet', { sheet: at });
-    if (what === 'delete') void paintOverview();
-    else follow(to);
+    if (what === 'delete') {
+      if (picked !== null) picked = at;
+      void paintOverview();
+    } else follow(to);
   }
 
   async function movePart(from: number, to: number) {
