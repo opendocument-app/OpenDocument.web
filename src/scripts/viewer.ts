@@ -163,6 +163,8 @@ const LONG_PRESS_MS = 500;
    else the browser can show goes in as a PNG. */
 const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
 const PICTURE_BYTES = 10 * 1024 * 1024;
+/** The longest side of a picture drawn anew, in pixels. */
+const REDRAWN_SIDE = 4096;
 /** The longest side a new picture gets, in centimetres. */
 const PICTURE_SIDE = 12;
 
@@ -301,19 +303,51 @@ function rgbOf(hex: string): number[] {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+/* Whether a JPEG lies on its side with an EXIF note to turn it. The browser
+   follows the note, but office suites do not. */
+async function isTurned(file: File) {
+  const view = new DataView(await file.slice(0, 128 * 1024).arrayBuffer());
+  try {
+    if (view.getUint16(0) !== 0xffd8) return false;
+    // the segments ahead of the picture; EXIF is an APP1
+    for (let at = 2; view.getUint8(at) === 0xff && view.getUint8(at + 1) !== 0xda; ) {
+      if (view.getUint8(at + 1) === 0xe1 && view.getUint32(at + 4) === 0x45786966) {
+        const tiff = at + 10;
+        const little = view.getUint16(tiff) === 0x4949;
+        const tags = tiff + view.getUint32(tiff + 4, little);
+        for (let i = 0; i < view.getUint16(tags, little); i++) {
+          const tag = tags + 2 + i * 12;
+          if (view.getUint16(tag, little) === 0x0112) return view.getUint16(tag + 8, little) > 1;
+        }
+      }
+      at += 2 + view.getUint16(at + 2);
+    }
+  } catch {
+    // cut short or damaged: whether it is a picture is for the browser to say
+  }
+  return false;
+}
+
 /* A picked picture as `odr.editing.insertImage` takes it: base64, and a size
    on the page, its own at 96 dpi unless that is too large. */
 async function pictureOf(file: File) {
+  const turned = await isTurned(file);
   const bitmap = await createImageBitmap(file);
   const { width, height } = bitmap;
   let blob: Blob = file;
-  if (!PICTURE_TYPES.includes(file.type)) {
+  if (turned || !PICTURE_TYPES.includes(file.type)) {
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+    // Safari draws nothing on a canvas much larger than this
+    const scale = Math.min(1, REDRAWN_SIDE / Math.max(width, height));
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no picture'))), 'image/png'),
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('no picture'))),
+        turned ? 'image/jpeg' : 'image/png',
+        0.9,
+      ),
     );
   }
   bitmap.close();
