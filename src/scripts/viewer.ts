@@ -335,20 +335,28 @@ async function pictureOf(file: File) {
   const bitmap = await createImageBitmap(file);
   const { width, height } = bitmap;
   let blob: Blob = file;
-  if (turned || !PICTURE_TYPES.includes(file.type)) {
+  // a gif would lose its animation, so a large one is refused
+  const large = file.size > PICTURE_BYTES && file.type !== 'image/gif';
+  if (turned || large || !PICTURE_TYPES.includes(file.type)) {
     const canvas = document.createElement('canvas');
     // Safari draws nothing on a canvas much larger than this
     const scale = Math.min(1, REDRAWN_SIDE / Math.max(width, height));
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error('no picture'))),
-        turned ? 'image/jpeg' : 'image/png',
-        0.9,
-      ),
-    );
+    const context = canvas.getContext('2d')!;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const encoded = (type: string) =>
+      new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no picture'))), type, 0.9),
+      );
+    blob = await encoded(turned || file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+    if (blob.size > PICTURE_BYTES && blob.type === 'image/png') {
+      // a jpeg has no transparency, so what is clear becomes white
+      context.globalCompositeOperation = 'destination-over';
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      blob = await encoded('image/jpeg');
+    }
   }
   bitmap.close();
   if (blob.size > PICTURE_BYTES) throw new RangeError('too large');
@@ -1115,6 +1123,13 @@ export function mountViewer({
     for (const b of redoBtns) b.disabled = !canRedo;
     for (const b of toolBtns) {
       b.setAttribute('aria-pressed', String(b.dataset.viewerTool === armedTool));
+    }
+    // a closed group shows that its pen or marker is on
+    const armed = [...drawBtns, ...toolBtns].find((b) => b.getAttribute('aria-pressed') === 'true');
+    const armedIn = armed?.closest<HTMLElement>('[data-viewer-in]')?.dataset.viewerIn;
+    for (const b of groupBtns) {
+      if (armedIn && b.dataset.viewerGroup === armedIn) b.setAttribute('aria-pressed', 'true');
+      else b.removeAttribute('aria-pressed');
     }
     signToast.hidden = armedTool !== 'stamp';
     layoutStrip();
