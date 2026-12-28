@@ -68,6 +68,7 @@ const { t, home } = pageContext(Astro.url);
     mountViewer({
       root,
       // No `scrollTarget`: the viewer is the page.
+      autosave: true,
     });
   }
 </script>

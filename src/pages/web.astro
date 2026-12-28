@@ -147,6 +147,7 @@ const pill =
     const viewer = mountViewer({
       root,
       saveInPlace: true,
+      autosave: true,
       idleTitle: t('web.start'),
       idleHint: canDrop ? t('web.hintDrop') : t('web.hint'),
       onDocument: app.documentChanged,
