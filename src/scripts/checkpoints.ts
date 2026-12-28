@@ -142,12 +142,18 @@ export function storeCheckpoint(about: Checkpoint, bytes: Uint8Array) {
 export const storeLogs = (id: string, name: string, time: number, logs: string[]) =>
   change((tx) => tx.objectStore('logs').put({ id, name, time, logs }, id));
 
+/** The document of a checkpoint. Not `whole`: the engine refused some changes. */
+export interface Made {
+  bytes: Uint8Array;
+  whole: boolean;
+}
+
 /** The worker that makes the documents, one per open document. */
 export function createMaker() {
   let worker: Worker | null = null;
   let base: Uint8Array | null | undefined;
   let next = 0;
-  const jobs = new Map<number, { resolve(b: Uint8Array): void; reject(e: Error): void }>();
+  const jobs = new Map<number, { resolve(made: Made): void; reject(e: Error): void }>();
 
   function stop(why = 'stopped') {
     worker?.terminate();
@@ -162,7 +168,7 @@ export function createMaker() {
     w.addEventListener('message', ({ data }) => {
       const job = jobs.get(data.id);
       jobs.delete(data.id);
-      if (data.bytes) job?.resolve(data.bytes);
+      if (data.bytes) job?.resolve({ bytes: data.bytes, whole: data.whole });
       else job?.reject(new Error(data.error));
     });
     w.addEventListener('error', (e) => stop(e.message || 'the worker failed'));
@@ -175,7 +181,7 @@ export function createMaker() {
       worker ??= start();
       worker.postMessage({ warm: true });
     },
-    make(job: Omit<CheckpointJob, 'id'>): Promise<Uint8Array> {
+    make(job: Omit<CheckpointJob, 'id'>): Promise<Made> {
       worker ??= start();
       const { base: from, ...rest } = job;
       const id = next++;

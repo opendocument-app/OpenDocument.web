@@ -15,6 +15,8 @@ export interface CheckpointJob {
   name: string;
   /** The logs that no file has yet, in order. */
   edits: string[];
+  /** How many of them the page's own engine has. */
+  done: number;
   /** The marks and page changes of a pdf, in place of the logs. */
   marks: string | null;
   password: string | null;
@@ -28,7 +30,12 @@ function make(engine: any, job: CheckpointJob) {
   try {
     const locked = job.password !== null;
     if (locked) doc.decrypt(job.password);
-    for (const log of job.edits) applyLog(doc, log);
+    // What the page's engine refused, the user knows of.
+    let whole = true;
+    job.edits.forEach((log, i) => {
+      const kept = applyLog(doc, log);
+      if (i >= job.done && kept.length < JSON.parse(log).ops.length) whole = false;
+    });
     const bytes: Uint8Array =
       job.marks !== null ? doc.annotate(job.marks) : locked ? doc.save(job.password) : doc.save();
     // A checkpoint of a document with a password must need it too.
@@ -38,7 +45,7 @@ function make(engine: any, job: CheckpointJob) {
       again.close();
       if (!kept) throw new Error('not encrypted');
     }
-    return bytes;
+    return { bytes, whole };
   } finally {
     doc.close();
   }
@@ -54,8 +61,9 @@ self.addEventListener('message', async ({ data }: MessageEvent<CheckpointJob | {
   }
   try {
     if (data.base !== undefined) base = data.base;
-    const bytes = make(await load(), data).slice();
-    self.postMessage({ id: data.id, bytes }, { transfer: [bytes.buffer] });
+    const made = make(await load(), data);
+    const bytes = made.bytes.slice();
+    self.postMessage({ id: data.id, bytes, whole: made.whole }, { transfer: [bytes.buffer] });
   } catch (e: any) {
     self.postMessage({ id: data.id, error: [e?.name, e?.message].filter(Boolean).join(': ') });
   }

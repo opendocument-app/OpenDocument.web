@@ -18,13 +18,16 @@ export interface AutosaveHost<T> {
   busy(): Promise<boolean>;
   /** The changes as they are now, or null where they are in flux. */
   read(): Promise<T | null>;
-  /** Decodes, applies and stores. The checkpoint before stays until this is done. */
-  keep(id: string, changes: T, time: number): Promise<void>;
+  /** Decodes, applies and stores. The checkpoint before stays until this is
+      done. False where the engine refused some of the changes. */
+  keep(id: string, changes: T, time: number): Promise<boolean>;
   drop(id: string): void;
   /** Says that this window has the checkpoint, until the answer is called. */
   hold(id: string): () => void;
   /** Said once until one works again: the changes since then are not kept. */
   failed(since: number): void;
+  /** One works again, after `failed`. */
+  works(): void;
 }
 
 const newId = () =>
@@ -53,7 +56,14 @@ export function createAutosave<T>(host: AutosaveHost<T>) {
     if (since && !running) timer = window.setTimeout(() => void run(), Math.max(0, at - Date.now()));
   }
 
-  async function run() {
+  function tell(from: number) {
+    if (told) return;
+    told = true;
+    host.failed(from);
+  }
+
+  /* `leaving`: the page may not come back, so nothing holds it up. */
+  async function run(leaving = false) {
     window.clearTimeout(timer);
     if (running || !since) return;
     running = true;
@@ -62,26 +72,29 @@ export function createAutosave<T>(host: AutosaveHost<T>) {
     const at = version;
     let retry = false;
     try {
-      const changes = (await host.busy()) ? null : await host.read();
+      // A keyboard can leave a composition open for as long as nobody types a space.
+      const waits = !leaving && Date.now() < from + LONGEST;
+      const changes = waits && (await host.busy()) ? null : await host.read();
       if (to.gone) return;
       if (!changes) {
         retry = true;
         return;
       }
       const began = Date.now();
-      await host.keep(to.id, changes, began);
+      const whole = await host.keep(to.id, changes, began);
       rest = Date.now() + (Date.now() - began) * REST;
       if (to === mine) {
         since = version === at ? 0 : began;
-        told = false;
+        if (!whole) tell(from);
+        else if (told) {
+          told = false;
+          host.works();
+        }
       }
     } catch (e) {
       console.warn(e);
       rest = Date.now() + LONGEST;
-      if (to === mine && !told) {
-        told = true;
-        host.failed(from);
-      }
+      if (to === mine) tell(from);
     } finally {
       running = false;
       // Saved or closed meanwhile.
@@ -110,7 +123,7 @@ export function createAutosave<T>(host: AutosaveHost<T>) {
       plan();
     },
     /** Now, for a page that goes to the background. */
-    now: () => void run(),
+    now: () => void run(true),
     forget,
     /** The document goes, and what is kept stays for the next start. */
     leave() {

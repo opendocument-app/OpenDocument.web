@@ -31,6 +31,7 @@ import {
   storeLogs,
   takeCheckpoint,
   type Checkpoint,
+  type Made,
   type Origin,
 } from './checkpoints';
 import { createOverview, PICTURE_WIDTH, type Change, type Part } from './overview';
@@ -898,6 +899,8 @@ export function mountViewer({
     warn: ['bg-amber-50', 'text-amber-800', 'dark:bg-amber-950/40', 'dark:text-amber-200'],
   };
   let alertTimer: number | undefined;
+  /** The alert is the one about changes that are not kept. */
+  let saysNotKept = false;
   function actionButton([label, run]: Action) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -910,6 +913,7 @@ export function mountViewer({
   /* An alert with a choice in it stays until the choice is made. */
   function showAlert(message: string | null, tone: keyof typeof ALERT_TONES = 'error', actions: Action[] = []) {
     window.clearTimeout(alertTimer);
+    saysNotKept = false;
     alertNote.textContent = message ?? '';
     if (actions.length) alertNote.append(' ', ...actions.map(actionButton));
     alertNote.hidden = !message;
@@ -933,6 +937,8 @@ export function mountViewer({
   let behind = false;
   /** The engine refused edits of the page, and the user has not read so yet. */
   let dropped = false;
+  /** Why the engine has only half of a log. No save can go on from there. */
+  let halfDone: Error | null = null;
   function showDropped() {
     if (dropped) showAlert(t('viewer.editsDropped'));
     dropped = false;
@@ -1668,6 +1674,7 @@ export function mountViewer({
     typed from here on is for the next one.
   */
   async function applyPageEdits() {
+    if (halfDone) throw halfDone;
     const doc = currentDoc;
     // A cell that is still open does not count as an edit, but it goes along.
     if (modeOn || editDirty) {
@@ -1680,11 +1687,19 @@ export function mountViewer({
         console.warn(e);
         throw new Error(t('viewer.editsUnreadable'));
       }
+      // The page counts them no more, and the save can fail.
+      if (dirty()) keepSoon();
     }
     const ops: SheetOp[] = [];
     while (taken.length) {
       engineDirty = true;
-      const kept = applyLog(doc, taken[0]);
+      let kept: SheetOp[];
+      try {
+        kept = applyLog(doc, taken[0]);
+      } catch (e: any) {
+        if (/could not be taken back/.test(e?.message)) halfDone = e;
+        throw e;
+      }
       // Whole: a replay drops the same edits again, and gives the same ids.
       applied.push(taken[0]);
       ops.push(...kept);
@@ -1801,6 +1816,7 @@ export function mountViewer({
     async read() {
       const from = reopen;
       const edits = canMark ? [] : await changes();
+      const done = applied.length;
       const marks: string | null = canMark ? await ask('annotation.getAnnotations') : null;
       const position = await ask('getPosition').catch(() => null);
       if (!from || from !== reopen || (canMark && !marks)) return null;
@@ -1810,6 +1826,7 @@ export function mountViewer({
           blank: from.blank,
           name: currentName,
           edits,
+          done,
           marks,
           password: encrypted ? (savePassword ?? '') : null,
         },
@@ -1817,9 +1834,9 @@ export function mountViewer({
       };
     },
     async keep(id, { job, about }, time) {
-      let bytes: Uint8Array;
+      let made: Made;
       try {
-        bytes = await maker.make(job);
+        made = await maker.make(job);
       } catch (e) {
         // The next one gets a new engine: this one may be broken.
         maker.stop();
@@ -1828,14 +1845,20 @@ export function mountViewer({
         }
         throw e;
       }
-      await storeCheckpoint({ ...about, id, time }, bytes);
+      await storeCheckpoint({ ...about, id, time }, made.bytes);
+      return made.whole;
     },
     drop: (id) => void dropCheckpoint(id),
     hold: holdCheckpoint,
-    failed: (since) =>
+    failed(since) {
       showAlert(t('viewer.changesNotKept', { time: time(since) }), 'error', [
         [t('viewer.saveCopy'), () => void saveCopy()],
-      ]),
+      ]);
+      saysNotKept = true;
+    },
+    works() {
+      if (saysNotKept) showAlert(null);
+    },
   });
 
   function keepSoon() {
@@ -2025,6 +2048,7 @@ export function mountViewer({
     showAlert(null);
     showStale(0);
     wentStale = behind = dropped = false;
+    halfDone = null;
     currentDoc?.close();
     currentDoc = null;
     currentHandle = null;
