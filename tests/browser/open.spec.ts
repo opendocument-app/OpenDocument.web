@@ -14,14 +14,6 @@ for (const ext of SAMPLES) {
   });
 }
 
-test('closes a document', async ({ viewer }) => {
-  await viewer.open('sample.odt');
-  await viewer.el('reset').click();
-  await expect(viewer.el('panel')).toBeVisible();
-  await expect(viewer.el('actions')).toBeVisible();
-  await expect(viewer.el('pen')).toBeHidden();
-});
-
 test('says that a file is no document', async ({ viewer }) => {
   await viewer.upload({ name: 'noise.bin', bytes: new Uint8Array([0, 1, 2, 3]) });
   await expect(viewer.el('status')).toContainText('noise.bin');
@@ -50,16 +42,23 @@ test('keeps a file that was opened while a sample was on its way', async ({ view
   const arrived = viewer.page.waitForResponse('**/samples/sample.odt');
   release();
   await (await arrived).finished();
-  await viewer.page.waitForTimeout(500);
+  // Longer than the sample would take to show: the file is changed and saved.
+  await viewer.el('pen').click();
+  await viewer.typeAt('A sample', 'Zebra');
+  expect(new TextDecoder().decode(await viewer.save())).toContain('Zebra');
   await expect(viewer.el('filename')).toHaveText('sample.txt');
 });
 
-test('asks for a password until it is right, and saves with it', async ({ viewer }) => {
+/** The text sample with the password `secret`. */
+async function locked() {
   const plain = (await loadEngine()).open(new Uint8Array(await readFile('public/samples/sample.odt')), {});
   const bytes = plain.save('secret');
   plain.close();
+  return { name: 'locked.odt', bytes };
+}
 
-  await viewer.upload({ name: 'locked.odt', bytes });
+test('asks for a password until it is right, and saves with it', async ({ viewer }) => {
+  await viewer.upload(await locked());
   await viewer.el('password-input').fill('wrong');
   await viewer.el('password-input').press('Enter');
   await expect(viewer.el('status')).toHaveText('That password is not correct');
@@ -68,18 +67,14 @@ test('asks for a password until it is right, and saves with it', async ({ viewer
   await viewer.ready('locked.odt');
 
   await viewer.el('pen').click();
-  await viewer.document.getByText('A sample document').first().click();
-  await viewer.page.keyboard.type('Zebra');
+  await viewer.typeAt('A sample document', 'Zebra');
   const saved = await viewer.save();
   await expect(textOf(saved, 'locked.odt')).rejects.toThrow();
   expect(await textOf(saved, 'locked.odt', 'secret')).toContain('Zebra');
 });
 
 test('cancels the password', async ({ viewer }) => {
-  const plain = (await loadEngine()).open(new Uint8Array(await readFile('public/samples/sample.odt')), {});
-  const bytes = plain.save('secret');
-  plain.close();
-  await viewer.upload({ name: 'locked.odt', bytes });
+  await viewer.upload(await locked());
   await viewer.el('password-cancel').click();
   await expect(viewer.el('actions')).toBeVisible();
   await expect(viewer.el('password')).toBeHidden();

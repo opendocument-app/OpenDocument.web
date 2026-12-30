@@ -1,4 +1,7 @@
-import { expect, test as base, ViewerPage } from './viewer';
+import { readFile } from 'node:fs/promises';
+import { expect, test as base, textOf, ViewerPage } from './viewer';
+
+const german = JSON.parse(await readFile('src/i18n/de.json', 'utf8'));
 
 /** `/web`: the start screen, and the pane of the document that shows. */
 const test = base.extend<{ home: ViewerPage; shown: ViewerPage }>({
@@ -20,6 +23,10 @@ test('opens each file in a tab', async ({ home, shown }) => {
   await expect(shown.page).toHaveTitle(/^sample\.pdf/);
   await tabs(shown).first().click();
   await expect(shown.page).toHaveTitle(/^sample\.odt/);
+
+  // One that is open already has its tab.
+  await home.el('file').setInputFiles('public/samples/sample.pdf');
+  await expect(shown.page).toHaveTitle(/^sample\.pdf/);
   await expect(tabs(shown)).toHaveCount(2);
 });
 
@@ -39,8 +46,7 @@ test('starts an empty document from a shortcut', async ({ page, shown }) => {
 test('asks before a changed document closes', async ({ home, shown }) => {
   await home.upload('sample.odt');
   await shown.el('pen').click();
-  await shown.document.getByText('A sample document').first().click();
-  await shown.page.keyboard.type('Zebra');
+  await shown.typeAt('A sample document', 'Zebra');
   await expect(shown.el('save')).toBeEnabled();
   await shown.el('reset').click();
   await expect(shown.el('alert')).toContainText('never saved');
@@ -57,15 +63,6 @@ test('shows two documents side by side', async ({ home, shown, page }) => {
   await expect(page.locator('[data-shell]')).toHaveAttribute('data-split', '');
   await page.locator('[data-pane=left] iframe').contentFrame().getByText('A sample document').first().click();
   await expect(page).toHaveTitle(/^sample\.odt/);
-});
-
-test('goes to the tab that has the file', async ({ home, shown }) => {
-  await home.upload('sample.odt');
-  await home.el('file').setInputFiles('public/samples/sample.txt');
-  await expect(tabs(shown)).toHaveCount(2);
-  await home.el('file').setInputFiles('public/samples/sample.odt');
-  await expect(shown.page).toHaveTitle(/^sample\.odt/);
-  await expect(tabs(shown)).toHaveCount(2);
 });
 
 test('lists the open documents on a phone', async ({ home, shown, page }) => {
@@ -87,10 +84,100 @@ test('lists the open documents on a phone', async ({ home, shown, page }) => {
   await expect(list).toBeHidden();
 });
 
+/*
+  Files on a disk that only this browser has. The handles are real ones; only
+  the dialogs of the browser are not, as nobody is there to answer them.
+*/
+const disk = test.extend<{ file(name: string): Promise<Uint8Array> }>({
+  page: async ({ page }, use) => {
+    await page.addInitScript(() => {
+      const handle = async (name: string) => (await navigator.storage.getDirectory()).getFileHandle(name, { create: true });
+      Object.assign(window, {
+        async showOpenFilePicker() {
+          const picked = await handle('letter.odt');
+          const writable = await picked.createWritable();
+          await writable.write(await (await fetch('/samples/sample.odt')).blob());
+          await writable.close();
+          return [picked];
+        },
+        showSaveFilePicker: () => handle('new.odt'),
+      });
+    });
+    await use(page);
+  },
+  file: async ({ page }, use) =>
+    use(async (name) => {
+      const bytes = await page.evaluate(async (name) => {
+        const handle = await (await navigator.storage.getDirectory()).getFileHandle(name);
+        return [...new Uint8Array(await (await handle.getFile()).arrayBuffer())];
+      }, name);
+      return new Uint8Array(bytes);
+    }),
+});
+
+disk.describe('with files on the disk', () => {
+  disk('saves to the file it opened', async ({ home, shown, page, file }) => {
+    let downloads = 0;
+    page.on('download', () => downloads++);
+    await home.el('pick').click();
+    await shown.ready('letter.odt');
+    await shown.el('pen').click();
+    for (const [at, word] of [['A sample document', 'Zebra'], ['What you are looking at', 'Quagga']]) {
+      await shown.typeAt(at, word);
+      await shown.el('save').click();
+      await expect(shown.el('save')).toBeDisabled();
+      await expect.poll(async () => textOf(await file('letter.odt'), 'letter.odt')).toContain(word);
+    }
+    expect(downloads).toBe(0);
+  });
+
+  disk('downloads where the file cannot be written', async ({ home, shown, page, file }) => {
+    await home.el('pick').click();
+    await shown.ready('letter.odt');
+    await page.evaluate(() => {
+      FileSystemFileHandle.prototype.createWritable = () => Promise.reject(new DOMException('', 'NotAllowedError'));
+    });
+    await shown.el('pen').click();
+    await shown.typeAt('A sample document', 'Zebra');
+    expect(await textOf(await shown.save(), 'letter.odt')).toContain('Zebra');
+    expect(await textOf(await file('letter.odt'), 'letter.odt')).not.toContain('Zebra');
+  });
+
+  disk('asks once where a new document goes', async ({ page, shown, file }) => {
+    await page.goto('/web?new=odt');
+    await shown.ready('Untitled.odt');
+    await shown.document.locator('x-p').first().click();
+    await page.keyboard.type('Zebra');
+    await page.evaluate(() => {
+      const pick = (window as any).showSaveFilePicker;
+      let asked = 0;
+      (window as any).showSaveFilePicker = () => {
+        asked++;
+        if (asked === 1) return Promise.reject(new DOMException('', 'AbortError'));
+        if (asked === 2) return pick();
+        throw new Error('asked again');
+      };
+    });
+    // Given up: nothing is saved, and the change is still there to save.
+    await shown.el('save').click();
+    await expect(shown.el('save')).toBeEnabled();
+    await expect(shown.el('filename')).toHaveText('Untitled.odt');
+    await shown.el('save').click();
+    await expect(shown.el('filename')).toHaveText('new.odt');
+    await expect(shown.el('save')).toBeDisabled();
+    // The paragraph is as wide as the page, so this is after its text.
+    await shown.document.locator('x-p').first().click();
+    await page.keyboard.type('Quagga');
+    await shown.el('save').click();
+    await expect(shown.el('save')).toBeDisabled();
+    await expect.poll(async () => textOf(await file('new.odt'), 'new.odt')).toMatch(/Zebra.*Quagga/s);
+  });
+});
+
 test.describe('in German', () => {
   test.use({ locale: 'de-DE' });
   test('speaks the language of the browser', async ({ page, home }) => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(home.el('pick')).not.toContainText('Open');
+    await expect(home.el('pick')).toHaveText(german.web.openFile);
   });
 });
