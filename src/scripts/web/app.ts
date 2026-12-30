@@ -4,7 +4,7 @@
   opens with the app, the shortcuts, the install button, the service worker,
   and the notice of a new version.
 */
-import type { Shell } from '../shell';
+import type { Shell } from './shell';
 import { blankRequest, fileRequest } from '../viewer/open-request';
 import { find } from './find';
 import { keepHomeOutside, offerInstall } from './install';

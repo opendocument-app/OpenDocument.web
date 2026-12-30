@@ -6,7 +6,7 @@
   hidden.
 */
 import { ago, toneOf } from '../files';
-import type { Shell } from '../shell';
+import type { Shell } from './shell';
 import { t } from '../strings';
 import { fileRequest } from '../viewer/open-request';
 import { find } from './find';

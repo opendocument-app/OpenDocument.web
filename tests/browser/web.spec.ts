@@ -68,6 +68,25 @@ test('goes to the tab that has the file', async ({ home, shown }) => {
   await expect(tabs(shown)).toHaveCount(2);
 });
 
+test('lists the open documents on a phone', async ({ home, shown, page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await home.upload('sample.odt');
+  await shown.ready('sample.odt');
+  for (const name of ['sample.csv', 'sample.txt']) {
+    await home.el('file').setInputFiles(`public/samples/${name}`);
+    await shown.ready(name);
+  }
+  await shown.root.getByRole('button', { name: '3', exact: true }).click();
+  const list = page.getByRole('dialog', { name: 'Open documents' });
+  const closers = list.getByRole('button', { name: /^Close: / });
+  await expect(closers).toHaveCount(3);
+  await list.getByRole('button', { name: /^Close: sample\.odt/ }).click();
+  await expect(closers).toHaveCount(2);
+  await list.getByRole('button', { name: /^sample\.csv/ }).click();
+  await expect(page).toHaveTitle(/^sample\.csv/);
+  await expect(list).toBeHidden();
+});
+
 test.describe('in German', () => {
   test.use({ locale: 'de-DE' });
   test('speaks the language of the browser', async ({ page, home }) => {

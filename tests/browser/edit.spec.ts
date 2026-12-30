@@ -251,3 +251,22 @@ test('closes the groups of the strip on a phone', async ({ viewer }) => {
   await expect(viewer.el('font')).toBeHidden();
   await expect(viewer.el('group', 'text')).toBeVisible();
 });
+
+test('moves a slide by a drag in the overview', async ({ viewer }) => {
+  await viewer.open('sample.odp');
+  await viewer.el('pen').click();
+  await viewer.el('overview-open').locator('visible=true').first().click();
+  const parts = viewer.el('overview-list').locator('li');
+  await expect(parts.nth(1)).toBeVisible();
+  await parts.first().locator('button').first().click();
+  await expect(parts.first().locator('[aria-current=true]')).toHaveCount(1);
+  const from = (await parts.first().boundingBox())!;
+  const to = (await parts.nth(1).boundingBox())!;
+  const { mouse } = viewer.page;
+  await mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await mouse.down();
+  await mouse.move(to.x + to.width / 2, to.y + to.height - 4, { steps: 5 });
+  await mouse.up();
+  await expect(viewer.el('undo').locator('visible=true').first()).toBeEnabled();
+  await expect(viewer.el('save')).toBeEnabled();
+});
