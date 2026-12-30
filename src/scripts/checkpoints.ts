@@ -4,6 +4,7 @@
   A transaction of IndexedDB is written whole or not at all, so the checkpoint
   before stays until the new one is complete.
 */
+import type { ReadingPosition } from '@opendocument/odr-core/page';
 import type { CheckpointJob } from './checkpoint-worker';
 
 /** What nobody restored in this time is deleted. */
@@ -18,7 +19,7 @@ export interface Checkpoint {
   handle: FileSystemFileHandle | null;
   /** The original as it was opened; null where there was no file. */
   origin: Origin | null;
-  position: unknown;
+  position: ReadingPosition | null;
   time: number;
 }
 

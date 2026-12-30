@@ -2,9 +2,9 @@
   Makes a checkpoint off the main thread: the file as it was opened, decoded
   again, with the changes in it. The page's own document is not touched.
 */
+import type { Odr } from '@opendocument/odr-core';
 import { applyLog } from './apply-log';
-
-const ODR_ENTRY = `/odr/${__ODR_VERSION__}/index.js`;
+import { loadEngine } from './viewer/engine';
 
 export interface CheckpointJob {
   id: number;
@@ -22,14 +22,13 @@ export interface CheckpointJob {
   password: string | null;
 }
 
-let odr: Promise<any> | null = null;
 let base: Uint8Array | null = null;
 
-function make(engine: any, job: CheckpointJob) {
-  const doc = base ? engine.open(base, { name: job.name }) : engine.create(job.blank, {});
+function make(engine: Odr, job: CheckpointJob) {
+  const doc = base ? engine.open(base, { name: job.name }) : engine.create(job.blank!, {});
   try {
-    const locked = job.password !== null;
-    if (locked) doc.decrypt(job.password);
+    const { password } = job;
+    if (password !== null) doc.decrypt(password);
     // What the page's engine refused, the user knows of.
     let whole = true;
     job.edits.forEach((log, i) => {
@@ -37,9 +36,9 @@ function make(engine: any, job: CheckpointJob) {
       if (i >= job.done && kept.length < JSON.parse(log).ops.length) whole = false;
     });
     const bytes: Uint8Array =
-      job.marks !== null ? doc.annotate(job.marks) : locked ? doc.save(job.password) : doc.save();
+      job.marks !== null ? doc.annotate(job.marks) : doc.save(password ?? undefined);
     // A checkpoint of a document with a password must need it too.
-    if (locked) {
+    if (password !== null) {
       const again = engine.open(bytes, { name: job.name });
       const kept = again.isPasswordEncrypted();
       again.close();
@@ -51,17 +50,15 @@ function make(engine: any, job: CheckpointJob) {
   }
 }
 
-const load = () => (odr ??= import(/* @vite-ignore */ ODR_ENTRY).then((m) => m.Odr.load()));
-
 self.addEventListener('message', async ({ data }: MessageEvent<CheckpointJob | { warm: true }>) => {
   if ('warm' in data) {
     // A failure shows when a checkpoint is made.
-    await load().catch(() => {});
+    await loadEngine().catch(() => {});
     return;
   }
   try {
     if (data.base !== undefined) base = data.base;
-    const made = make(await load(), data);
+    const made = make(await loadEngine(), data);
     const bytes = made.bytes.slice();
     self.postMessage({ id: data.id, bytes, whole: made.whole }, { transfer: [bytes.buffer] });
   } catch (e: any) {

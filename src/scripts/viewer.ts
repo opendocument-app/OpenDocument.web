@@ -16,7 +16,6 @@
   holding the one open document that an edit is applied to and a save is read
   from.
 */
-import bridgeSource from './frame-bridge.js?raw';
 import { createAutosave } from './autosave';
 import {
   checkpointBytes,
@@ -36,25 +35,36 @@ import {
 } from './checkpoints';
 import { toneOf } from './files';
 import { createOverview, PICTURE_WIDTH, type Change, type Part } from './overview';
-import { createReader } from './read-aloud';
 import type { PaneEvents, Shell } from './shell';
 import { lang, num, t } from './strings';
+import type {
+  Alignment,
+  AnnotationTool,
+  EditGesture,
+  FormatKey,
+  FormatStyle,
+  InsertTableLinesRequest,
+  PageCapabilities,
+  ReadingPosition,
+  SelectionStyle,
+  ToggleProperty,
+} from '@opendocument/odr-core/page';
 import { applyLog, type SheetOp } from './apply-log';
-
-/*
-  The renderer is ~2.2 MB gzipped, so it is never part of the page load: the
-  first drop, pick or sample click pulls it in. It is served from `/odr/`
-  rather than bundled - the emscripten glue resolves its `.wasm` sibling from
-  `import.meta.url`, which survives being copied into `public/` untouched but
-  not being run through a bundler.
-
-  Under the version, because that same sibling resolution is what makes one
-  stable path dangerous: the three files are three cache entries on their own
-  clocks, and a visitor holding yesterday's glue beside today's wasm is a
-  broken renderer rather than an old one. A versioned directory is a set of
-  urls nothing has cached, so a release lands with the page that names it.
-*/
-const ODR_ENTRY = `/odr/${__ODR_VERSION__}/index.js`;
+import { createCommentForm } from './viewer/comment';
+import { byKeyboard, controlsOf, keepFocus, selectOption } from './viewer/controls';
+import { blankType, detectedType, loadEngine, sameKind, typeInfo, typeNamed } from './viewer/engine';
+import { createFrame, type BridgeHandlers, type PageHandlers } from './viewer/frame';
+import { onLongPress } from './viewer/long-press';
+import { createPalette, rememberColour } from './viewer/palette';
+import { pictureOf } from './viewer/pictures';
+import { createPopup } from './viewer/popup';
+import { createReading } from './viewer/reading';
+import { createSearch } from './viewer/search';
+import { createSignaturePad, SIGNATURE_INK } from './viewer/signature';
+import { createSlideShow } from './viewer/slide-show';
+import { readStored, store } from './viewer/stored';
+import { createTextSize, keptScale } from './viewer/text-size';
+import { createZoom } from './viewer/zoom';
 
 /*
   A sheet is written into `srcdoc` as one string, so its markup is this page's
@@ -73,10 +83,6 @@ const ODR_ENTRY = `/odr/${__ODR_VERSION__}/index.js`;
 */
 const SHEET_CELL_BUDGET = 50000;
 
-const ZOOM_MIN = 0.25;
-const ZOOM_MAX = 4;
-const ZOOM_STEP = 1.25;
-
 const DROP_ACTIVE = ['border-primary', 'bg-primary-container/30'];
 
 /* Touch devices have no drag and drop, so "drop a document here" describes an
@@ -90,34 +96,6 @@ const idleTitleOf = () => (CAN_DROP ? t('viewer.dropHere') : t('viewer.openDocum
    own colour input, in `#rrggbb`; the annotator takes it as 0..1 rgb. */
 const INK_WIDTH = 2;
 
-/* A signature is thinner than a drawing, and the blue of a ballpoint, so it
-   looks signed on a printout and not printed. The apps use the same ink. */
-const SIGNATURE = { color: '#0d3773', width: 1.5 };
-
-/* The sizes of the text for reading, the same ten in every app. The size the
-   reader picks is kept in this browser, for every text document. */
-const SCALE_STEPS = [0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5, 3];
-const SCALE_KEY = 'odr-text-scale';
-
-/* The size the next text document opens at: the one picked last, or 100%. */
-function keptScale(): number {
-  try {
-    const kept = Number(localStorage.getItem(SCALE_KEY));
-    return SCALE_STEPS.includes(kept) ? kept : 1;
-  } catch {
-    return 1;
-  }
-}
-
-/* The step next to `scale`, smaller or larger, or null past the last one. A
-   size between two steps goes to the nearer one in that direction. */
-function scaleStep(scale: number, direction: number): number | null {
-  const next = direction < 0
-    ? SCALE_STEPS.findLast((s) => s < scale - 0.001)
-    : SCALE_STEPS.find((s) => s > scale + 0.001);
-  return next ?? null;
-}
-
 /* One page at a time, turned sideways like a book, for a pdf and for a text
    document. The two are kept apart, because a book reads well this way and a
    form does not. Off until the reader turns it on, and then kept in this
@@ -129,11 +107,7 @@ const PAGED_KEYS: Record<Paged, string> = {
 };
 
 function keptPaged(kind: Paged): boolean {
-  try {
-    return localStorage.getItem(PAGED_KEYS[kind]) === 'true';
-  } catch {
-    return false;
-  }
+  return readStored(PAGED_KEYS[kind]) === 'true';
 }
 
 /* Which of the two a file is: a pdf, or a document of text such as odt, docx,
@@ -158,44 +132,6 @@ function layOutPages(odr: any, options: Record<string, unknown>) {
   options.viewportMode = odr.enums.HtmlViewportMode?.fit_width_by_view;
 }
 
-/* How long a press on the signature tool takes to draw a new one instead. */
-const LONG_PRESS_MS = 500;
-
-/* A picture the engine takes: PNG, JPEG or GIF, of at most 10 MiB. Anything
-   else the browser can show goes in as a PNG. */
-const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
-const PICTURE_BYTES = 10 * 1024 * 1024;
-/** The longest side of a picture drawn anew, in pixels. */
-const REDRAWN_SIDE = 4096;
-/** The longest side a new picture gets, in centimetres. */
-const PICTURE_SIDE = 12;
-
-/*
-  The apps' forty colours: eight hues, each from very light to very dark, laid
-  out a hue to a column. Named as the apps read them out.
-*/
-const palette40 = () => {
-  const hues: [string, string[]][] = [
-    ['gray', ['#ffffff', '#bdbdbd', '#757575', '#424242', '#000000']],
-    ['red', ['#ffcdd2', '#ef9a9a', '#e53935', '#c62828', '#7f0000']],
-    ['orange', ['#ffe0b2', '#ffb74d', '#fb8c00', '#ef6c00', '#8a3800']],
-    ['yellow', ['#fff59d', '#ffee58', '#ffeb3b', '#c0a600', '#756500']],
-    ['green', ['#c5e1a5', '#a5d6a7', '#43a047', '#2e7d32', '#145218']],
-    ['blue', ['#b3e5fc', '#90caf9', '#1e88e5', '#1565c0', '#0d3773']],
-    ['purple', ['#e1bee7', '#ce93d8', '#8e24aa', '#6a1b9a', '#38006b']],
-    ['pink', ['#f8bbd0', '#f48fb1', '#d81b60', '#ad1457', '#6a0032']],
-  ];
-  const shades = ['VeryLight', 'Light', 'Normal', 'Dark', 'VeryDark'];
-  const hueKey = (hue: string) => `viewer.hue${hue[0].toUpperCase()}${hue.slice(1)}`;
-  const name = (hue: string, shade: number, hex: string) => {
-    if (hex === '#ffffff') return t('viewer.white');
-    if (hex === '#000000') return t('viewer.black');
-    const named = t(`viewer.shade${shades[shade]}`, { hue: t(hueKey(hue)) });
-    return named[0].toUpperCase() + named.slice(1);
-  };
-  return shades.flatMap((_, shade) => hues.map(([hue, hexes]) => ({ hex: hexes[shade], name: name(hue, shade, hexes[shade]) })));
-};
-
 /*
   What a refused edit says here. The page reports a reason and an English
   message meant for a console; the wording a visitor sees is the host's, and
@@ -217,178 +153,16 @@ const refusals = (): Record<string, string | undefined> => ({
 
 /* What can go in at the caret, and the call of `odr.editing` that puts it
    there. A text takes all three, a slide only the picture. */
-const INSERTS: Record<string, string> = {
+const INSERTS: Record<string, EditGesture> = {
   picture: 'insertImage',
   table: 'insertTable',
   comment: 'insertComment',
 };
 
-/* The row and column edits of a sheet, as the table of a text takes them at
-   the caret's cell. */
-const TABLE_EDITS: Record<string, string> = {
-  insertRows: 'insertTableRow',
-  deleteRows: 'removeTableRow',
-  insertColumns: 'insertTableColumn',
-  deleteColumns: 'removeTableColumn',
-  removeTable: 'removeTable',
-};
-
-/*
-  Loaded once per page, whatever mounts. The rejection is not cached, so a
-  failed first attempt can be retried by opening something again.
-*/
-let odrPromise: Promise<any> | null = null;
-
-function loadOdr() {
-  if (!odrPromise) {
-    odrPromise = import(/* @vite-ignore */ ODR_ENTRY)
-      .then((m) => m.Odr.load())
-      .catch((e) => {
-        odrPromise = null;
-        throw e;
-      });
-  }
-  return odrPromise;
-}
-
-/* Every type the engine knows, by ordinal: what it can do, and what to call the
-   bytes when one is handed back as a download. */
-let types: Map<number, any> | null = null;
-
-function typeInfo(odr: any, fileType: number | undefined) {
-  if (fileType === undefined) return undefined;
-  if (!types) {
-    types = new Map();
-    for (const t of odr.fileTypes()) types.set(t.fileType, t);
-  }
-  return types.get(fileType);
-}
-
-/* Only to look the type up, never to force it: `open` detects for itself, from
-   the same bytes and name. The name is what tells markdown from plain text. A
-   file it cannot place at all is not our problem here either - `open` says so
-   in a moment, with a better message. */
-function detectedType(odr: any, bytes: Uint8Array, name: string): number | undefined {
-  try {
-    const found = odr.detect(bytes, name).fileTypes;
-    return found[found.length - 1];
-  } catch {
-    return undefined;
-  }
-}
-
-/* Whether a checkpoint is still of the kind it was made of. A damaged one can
-   pass as plain text. Edits can turn a csv into plain text, so any text will
-   do for a text. */
-function sameKind(odr: any, kind: string | undefined, info: any) {
-  if (!kind || info?.mimeTypes?.[0] === kind) return true;
-  const text = odr.enums.FileCategory.text;
-  return info?.category === text && odr.fileTypes().some((t: any) => t.category === text && t.mimeTypes?.[0] === kind);
-}
-
-/* The type a file name states by its ending. */
-function typeNamed(odr: any, name: string) {
-  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
-  return odr.fileTypes().find((t: any) => t.extensions?.includes(ext) && t.capabilities?.translateHtml);
-}
-
-/* The type a blank document named `Untitled.<ext>` is made as, where the
-   engine can make one. */
-function blankType(odr: any, name: string): number | undefined {
-  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
-  return odr.fileTypes().find((t: any) => t.capabilities?.create && t.extensions?.includes(ext))?.fileType;
-}
-
 /* `#rrggbb` to the 0..1 rgb triple the annotator takes. */
-function rgbOf(hex: string): number[] {
+function rgbOf(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
-
-/* Whether a JPEG lies on its side with an EXIF note to turn it. The browser
-   follows the note, but office suites do not. */
-async function isTurned(file: File) {
-  const view = new DataView(await file.slice(0, 128 * 1024).arrayBuffer());
-  try {
-    if (view.getUint16(0) !== 0xffd8) return false;
-    // the segments ahead of the picture; EXIF is an APP1
-    for (let at = 2; view.getUint8(at) === 0xff && view.getUint8(at + 1) !== 0xda; ) {
-      if (view.getUint8(at + 1) === 0xe1 && view.getUint32(at + 4) === 0x45786966) {
-        const tiff = at + 10;
-        const little = view.getUint16(tiff) === 0x4949;
-        const tags = tiff + view.getUint32(tiff + 4, little);
-        for (let i = 0; i < view.getUint16(tags, little); i++) {
-          const tag = tags + 2 + i * 12;
-          if (view.getUint16(tag, little) === 0x0112) return view.getUint16(tag + 8, little) > 1;
-        }
-      }
-      at += 2 + view.getUint16(at + 2);
-    }
-  } catch {
-    // cut short or damaged: whether it is a picture is for the browser to say
-  }
-  return false;
-}
-
-/* A picked picture as `odr.editing.insertImage` takes it: base64, and a size
-   on the page, its own at 96 dpi unless that is too large. */
-async function pictureOf(file: File) {
-  const turned = await isTurned(file);
-  const bitmap = await createImageBitmap(file);
-  const { width, height } = bitmap;
-  let blob: Blob = file;
-  // a gif would lose its animation, so a large one is refused
-  const large = file.size > PICTURE_BYTES && file.type !== 'image/gif';
-  if (turned || large || !PICTURE_TYPES.includes(file.type)) {
-    const canvas = document.createElement('canvas');
-    // Safari draws nothing on a canvas much larger than this
-    const scale = Math.min(1, REDRAWN_SIDE / Math.max(width, height));
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const context = canvas.getContext('2d')!;
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const encoded = (type: string) =>
-      new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no picture'))), type, 0.9),
-      );
-    blob = await encoded(turned || file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
-    if (blob.size > PICTURE_BYTES && blob.type === 'image/png') {
-      // a jpeg has no transparency, so what is clear becomes white
-      context.globalCompositeOperation = 'destination-over';
-      context.fillStyle = '#fff';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      blob = await encoded('image/jpeg');
-    }
-  }
-  bitmap.close();
-  if (blob.size > PICTURE_BYTES) throw new RangeError('too large');
-  const url = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-  const cm = (pixels: number) => (pixels / 96) * 2.54;
-  const fit = Math.min(1, PICTURE_SIDE / cm(Math.max(width, height)));
-  const length = (pixels: number) => `${Math.max(0.01, cm(pixels) * fit).toFixed(2)}cm`;
-  return {
-    data: url.slice(url.indexOf(',') + 1),
-    type: blob.type,
-    width: length(width),
-    height: length(height),
-  };
-}
-
-/*
-  The bridge goes in just before `</body>`: after the renderer's own scripts,
-  which are written at the end of the body, so everything it wires exists by
-  the time it runs. A view without a body - there is none today - gets it at
-  the end, where it still runs.
-*/
-function withBridge(html: string) {
-  const script = `<script>${bridgeSource}</script>`;
-  const end = html.lastIndexOf('</body>');
-  return end < 0 ? html + script : html.slice(0, end) + script + html.slice(end);
 }
 
 /*
@@ -488,15 +262,8 @@ export function mountViewer({
   /** Ends what listens outside of the root, for a viewer that goes. */
   const life = new AbortController();
   const { signal } = life;
-  const find = <T extends HTMLElement>(name: string) =>
-    root.querySelector<T>(`[data-viewer-${name}]`);
-  const need = <T extends HTMLElement>(name: string) => {
-    const el = find<T>(name);
-    if (!el) throw new Error(`viewer: no [data-viewer-${name}] inside the root`);
-    return el;
-  };
-  const all = <T extends HTMLElement>(name: string) =>
-    root.querySelectorAll<T>(`[data-viewer-${name}]`);
+  const controls = controlsOf(root);
+  const { find, need, all } = controls;
 
   const panel = need('panel');
   const zone = need('zone');
@@ -520,10 +287,6 @@ export function mountViewer({
   const kindDot = need('kind');
   const upBtn = need<HTMLButtonElement>('up');
   const resetBtn = need<HTMLButtonElement>('reset');
-  const zoomBar = need('zoom');
-  const zoomOutBtn = need<HTMLButtonElement>('zoom-out');
-  const zoomInBtn = need<HTMLButtonElement>('zoom-in');
-  const zoomLabel = need<HTMLButtonElement>('zoom-level');
   const cutNote = need('cut');
   const staleNote = need('stale');
   const alertNote = need('alert');
@@ -538,8 +301,8 @@ export function mountViewer({
   const tools = need('tools');
   const backBtn = need<HTMLButtonElement>('back');
   const groupBtns = all<HTMLButtonElement>('group');
-  const groupedEls = [...all('in')];
-  const wideEls = [...all('wide')];
+  const groupedEls = all('in');
+  const wideEls = all('wide');
   const formatGroup = need('format');
   const styleBtns = all<HTMLButtonElement>('style');
   const highlightBtn = need<HTMLButtonElement>('highlight');
@@ -552,7 +315,6 @@ export function mountViewer({
   const fillColorInput = need<HTMLInputElement>('fill-color');
   const fillBar = need('fill-bar');
   const paletteOpenBtns = all<HTMLButtonElement>('palette-open');
-  const palette = need('palette');
   const alignBtns = all<HTMLButtonElement>('align');
   const structureGroup = need('structure');
   const structureBtns = all<HTMLButtonElement>('structure-call');
@@ -571,35 +333,20 @@ export function mountViewer({
   const drawBtns = all<HTMLButtonElement>('draw');
   const penColorInput = need<HTMLInputElement>('pen-color');
   const penBar = need('pen-bar');
-  const commentForm = need<HTMLFormElement>('comment');
-  const commentText = need<HTMLInputElement>('comment-text');
-  const commentAuthor = need<HTMLInputElement>('comment-author');
-  const commentCloseBtn = need<HTMLButtonElement>('comment-close');
-  const overviewOpenBtns = [...all<HTMLButtonElement>('overview-open')];
+  const overviewOpenBtns = all<HTMLButtonElement>('overview-open');
   const overviewStrip = need('overview-strip');
   const overviewLine = need('overview-line');
   const overviewTitle = need('overview-title');
   const overviewHistory = need('overview-history');
   const partBtns = all<HTMLButtonElement>('part');
-  const signOpenBtn = need<HTMLButtonElement>('sign-open');
-  const signDialog = need<HTMLDialogElement>('sign');
-  const signPad = need<HTMLCanvasElement>('sign-pad');
-  const signKeep = need<HTMLInputElement>('sign-keep');
-  const signClearBtn = need<HTMLButtonElement>('sign-clear');
-  const signCancelBtn = need<HTMLButtonElement>('sign-cancel');
-  const signDoneBtn = need<HTMLButtonElement>('sign-done');
   const signToast = need('sign-toast');
   const printBtn = need<HTMLButtonElement>('print');
   const presentBtn = need<HTMLButtonElement>('present');
-  const presentStopBtn = need<HTMLButtonElement>('present-stop');
   const scaleOpenBtn = need<HTMLButtonElement>('scale-open');
   const pagedBtn = need<HTMLButtonElement>('paged');
   const pageTurn = need('page-turn');
   const pageStepBtns = all<HTMLButtonElement>('page-step');
   const pageNumber = need('page-number');
-  const scalePopup = need('scale');
-  const scaleStepBtns = all<HTMLButtonElement>('scale-step');
-  const scaleLevel = need<HTMLButtonElement>('scale-level');
   const slidesGroup = need('slides');
   const slideOnly = all('slide-only');
   const slideBtns = all<HTMLButtonElement>('slide-call');
@@ -613,28 +360,14 @@ export function mountViewer({
   const sheetDeleteBtn = need<HTMLButtonElement>('sheet-delete');
   const markGroups = all('mark');
   const toolBtns = all<HTMLButtonElement>('tool');
-  const toolColors = [...all<HTMLInputElement>('tool-color')];
-  const toolBars = [...all('tool-bar')];
+  const toolColors = all<HTMLInputElement>('tool-color');
+  const toolBars = all('tool-bar');
   const history = need('history');
   /* In the bar on a phone, at the end of the strip in a wide window. */
   const undoBtns = all<HTMLButtonElement>('undo');
   const redoBtns = all<HTMLButtonElement>('redo');
   const findOpenBtn = need<HTMLButtonElement>('find-open');
-  const findStrip = need('find');
-  const findText = need<HTMLInputElement>('find-text');
-  const findCount = need('find-count');
-  const findPreviousBtn = need<HTMLButtonElement>('find-previous');
-  const findNextBtn = need<HTMLButtonElement>('find-next');
-  const findCloseBtn = need<HTMLButtonElement>('find-close');
   const readOpenBtn = need<HTMLButtonElement>('read-open');
-  const readStrip = need('read');
-  const readPreviousBtn = need<HTMLButtonElement>('read-previous');
-  const readToggleBtn = need<HTMLButtonElement>('read-toggle');
-  const readPauseIcon = need('read-pause');
-  const readPlayIcon = need('read-play');
-  const readNextBtn = need<HTMLButtonElement>('read-next');
-  const readVoice = need<HTMLSelectElement>('read-voice');
-  const readCloseBtn = need<HTMLButtonElement>('read-close');
   /* Everything about the open document. Inside the hidden box on the demo, and
      the right-hand half of the page's only bar on `/tryit`, which has to empty
      itself when the document goes. */
@@ -643,7 +376,7 @@ export function mountViewer({
      pointless on the full-screen page itself. */
   const expandLinks = all('expand');
 
-  let currentFrame: HTMLIFrameElement | null = null;
+  const frame = createFrame(frameHost, signal);
   let currentDoc: any = null;
   /** What to call the bytes a save hands back; the type the document opened as. */
   let currentMime = 'application/octet-stream';
@@ -686,17 +419,15 @@ export function mountViewer({
   /** Set once edits nobody saved have been reported, so the second attempt at
       whatever would drop them goes through. */
   let discardArmed = false;
-  /** The zoom the frame reports, 1 being actual size. */
-  let currentZoom = 1;
   /** Whether the page has `odr.search`, as the frame reports it. */
   let canFind = false;
   /** Whether the page has `odr.readAloud`, as the frame reports it. */
   let canRead = false;
 
   /** The keys `odr.editing.format` takes in this document. */
-  let formatKeys: string[] = [];
+  let formatKeys: FormatKey[] = [];
   /** The calls of `odr.editing` this page takes. */
-  let gestures: string[] = [];
+  let gestures: EditGesture[] = [];
   /** The pen or the eraser of a document, armed until it is pressed again. */
   let drawing: 'pen' | 'eraser' | null = null;
   /** What can go in at the caret: `picture`, `table`, `comment`. */
@@ -718,12 +449,6 @@ export function mountViewer({
   let printing = false;
   /** The title of the page, while a print has the document's name in its place. */
   let pageTitle: string | null = null;
-  /** A slide show runs. */
-  let presenting = false;
-  /** The scale of the text, 1 being the size the document states; null where
-      the document has none. */
-  let textScale: number | null = null;
-
   /** The layouts a new slide starts from, as the page names them, and
       whether its pages take a text box. A drawing has the box only. */
   let slideLayouts: string[] = [];
@@ -747,7 +472,7 @@ export function mountViewer({
       or the type of a blank one, and the options it opened with. */
   let reopen: { bytes: Uint8Array | null; blank: number | undefined; options: Record<string, unknown> } | null = null;
   /** Where the reader was, for the next frame to go to once it reports in. */
-  let positionOnReady: unknown = null;
+  let positionOnReady: ReadingPosition | null = null;
   /** The archive entry that takes the focus once the frame reports in. */
   let entryOnReady: string | null = null;
   /** What the logs of the page apply to: the file as it was opened. */
@@ -777,77 +502,33 @@ export function mountViewer({
   /** The password that decrypted the document, for a save that encrypts. */
   let savePassword: string | null = null;
 
-  /** Answers the frame owes, by the id of the question. */
-  const asks = new Map<number, (detail: { value?: any; error?: string }) => void>();
-  let nextAsk = 1;
-
-  const reader = createReader({
-    progress: (id, begin, end) => call('readAloud.progress', id, begin, end),
-    done: (id) => call('readAloud.done', id),
-    onVoices: () => {
-      paintVoices();
-      paintChrome();
-    },
-    onPause: paintRead,
-    onEnd: (failed) => {
-      showRead(false);
-      if (failed) showAlert(t('viewer.voiceFailed'), 'warn');
-    },
+  const comment = createCommentForm(controls, frame);
+  const zoom = createZoom(controls, frame);
+  const search = createSearch(controls, frame);
+  const textSize = createTextSize(controls, frame, signal);
+  const reading = createReading(controls, frame, {
+    onVoices: paintChrome,
+    onFailed: () => showAlert(t('viewer.voiceFailed'), 'warn'),
   }, signal);
+  const slideShow = createSlideShow(controls, frame, {
+    // The slide the edits act on, which need not be the top one in view.
+    startSlide: async () => (modeOn ? frame.ask('editing.currentSlide') : null),
+    onStart: () => reading.stop(),
+  }, signal);
+  const signature = createSignaturePad(controls, stampSignature);
+  const palette = createPalette({
+    box: need('palette'),
+    openers: [textColorBtn, ...paletteOpenBtns],
+    pageColours: async () => (canEdit ? frame.ask('editing.documentColors') : []),
+    signal,
+  });
+  const sheetMenuPopup = createPopup({ box: sheetMenu, openers: () => [sheetMoreBtn], side: 'above', signal });
 
   /** False for a document beside or behind the one in use: it must not take the focus. */
   const inFront = () => pane?.isActive() !== false;
   const dirty = () => editDirty || engineDirty || marksDirty || taken.length > 0 || restored;
 
-  /* `*` because the frame has no origin to name. */
-  function post(message: Record<string, unknown>) {
-    currentFrame?.contentWindow?.postMessage(message, '*');
-  }
-
-  /** Calls `odr.<name>` in the page, without an answer. */
-  function call(name: string, ...args: unknown[]) {
-    post({ call: name, args });
-  }
-
-  /* A call with an answer. A frame that never answers - torn down meanwhile -
-     fails the ask rather than hanging the button that waits on it. */
-  function ask(name: string, ...args: unknown[]): Promise<any> {
-    return question({ call: name, args });
-  }
-
-  function question(message: Record<string, unknown>): Promise<any> {
-    return new Promise((resolve, reject) => {
-      const id = nextAsk++;
-      const timer = window.setTimeout(() => {
-        asks.delete(id);
-        reject(new Error(t('viewer.noAnswer')));
-      }, 5000);
-      asks.set(id, ({ value, error }) => {
-        window.clearTimeout(timer);
-        if (error === undefined) resolve(value);
-        else reject(new Error(error));
-      });
-      post({ ...message, id });
-    });
-  }
-
-  function answered(detail: { id: number; value?: any; error?: string }) {
-    const settle = asks.get(detail?.id);
-    asks.delete(detail?.id);
-    settle?.(detail);
-  }
-
-  /* An edit that first asks the page where it is. One at a time, so that a
-     second press asks after the first one moved. */
-  let turn: Promise<void> = Promise.resolve();
-  function inTurn(step: () => Promise<void>) {
-    const frame = currentFrame;
-    turn = turn
-      .then(() => (frame === currentFrame ? step() : undefined))
-      .catch((e) => console.warn(e));
-  }
-
-  const format = (style: Record<string, unknown>) => call('editing.format', style);
+  const format = (style: FormatStyle) => frame.call('editing.format', style);
 
   function showName() {
     filename.textContent = currentName;
@@ -1061,7 +742,7 @@ export function mountViewer({
     penBtn.hidden = !changeable;
     saveBtn.hidden = !(changeable && (modeOn || dirty()));
     findOpenBtn.hidden = !canFind;
-    readOpenBtn.hidden = !(canRead && reader.voices().length);
+    readOpenBtn.hidden = !(canRead && reading.hasVoices());
     penEdit.hidden = canMark;
     penMark.hidden = !canMark;
     const penLabel = modeOn
@@ -1097,7 +778,7 @@ export function mountViewer({
     printBtn.hidden = !(canPrint && mayPrint);
     printBtn.disabled = printing;
     presentBtn.hidden = !canPresent;
-    scaleOpenBtn.hidden = textScale === null;
+    scaleOpenBtn.hidden = textSize.scale() === null;
     // A phone's bar has no room for them beside undo and redo.
     for (const b of [presentBtn, scaleOpenBtn, readOpenBtn]) b.classList.toggle('max-sm:hidden', modeOn);
     // Nor for Print beside Save.
@@ -1110,7 +791,7 @@ export function mountViewer({
     pageTurn.hidden = !paged;
     // A phone's bar has no room for the zoom beside them, and a page fills
     // the view.
-    zoomBar.classList.toggle('max-sm:hidden', paged);
+    zoom.makeRoom(paged);
     if (paged) {
       const count = Math.max(pageCount, pageIndex + 1);
       pageNumber.textContent = `${num(pageIndex + 1)} / ${num(count)}`;
@@ -1124,11 +805,11 @@ export function mountViewer({
     strip.hidden = !modeOn;
     history.hidden = !modeOn;
     if (!modeOn) {
-      closePalette();
-      showComment(false);
+      palette.close();
+      comment.close();
     }
     formatGroup.hidden = !canFormat;
-    for (const el of keyedEls) el.hidden = !(el.dataset.viewerKey ?? '').split(' ').some(takes);
+    for (const el of keyedEls) el.hidden = !((el.dataset.viewerKey ?? '').split(' ') as FormatKey[]).some(takes);
     listsGroup.hidden = !(canFormat && (takes('list') || gestures.includes('shiftIndent')));
     for (const b of indentBtns) b.hidden = !gestures.includes('shiftIndent');
     insertsGroup.hidden = !(canEdit && inserts.length);
@@ -1204,7 +885,7 @@ export function mountViewer({
   }
 
   /** Whether the selection can be given this property. */
-  function takes(key: string) {
+  function takes(key: FormatKey) {
     return formatKeys.includes(key);
   }
 
@@ -1250,7 +931,7 @@ export function mountViewer({
     layoutStrip();
     if (fromKeyboard) {
       (group === null
-        ? [...groupBtns].find((b) => b.dataset.viewerGroup === from)
+        ? groupBtns.find((b) => b.dataset.viewerGroup === from)
         : backBtn
       )?.focus();
     }
@@ -1266,7 +947,7 @@ export function mountViewer({
     const changing = canEdit && sheetEdits && modeOn;
     sheetTabs.hidden = !(sheet && (sheetNames.length > 1 || changing));
     sheetNewBtn.hidden = sheetMoreBtn.hidden = !changing;
-    if (!changing) showSheetMenu(null);
+    if (!changing) sheetMenuPopup.close();
     if (sheetTabs.hidden) return;
     if (sheetList.childElementCount !== sheetNames.length) {
       sheetList.replaceChildren(
@@ -1277,17 +958,17 @@ export function mountViewer({
           tab.textContent = name;
           tab.className =
             'shrink-0 rounded-md border border-transparent px-2.5 py-0.5 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface aria-selected:border-outline-variant aria-selected:bg-surface aria-selected:text-on-surface';
-          tab.addEventListener('mousedown', (e) => e.preventDefault());
+          keepFocus(tab);
           tab.addEventListener('click', () => turnToSheet(i));
           // A long press on a touch screen comes as this too.
           tab.addEventListener('contextmenu', (e) => {
             if (sheetMoreBtn.hidden) return;
             e.preventDefault();
             turnToSheet(i);
-            if (i !== pageIndex) showRead(false);
+            if (i !== pageIndex) reading.stop();
             pageIndex = i;
             paintTabs();
-            showSheetMenu(tab);
+            openSheetMenu(tab);
           });
           return tab;
         }),
@@ -1302,8 +983,8 @@ export function mountViewer({
 
   /* A cell still open is taken first: its editor would stay over the other sheet. */
   function turnToSheet(index: number) {
-    post({ odrViewer: true, type: 'closeCell' });
-    call('setPage', index);
+    frame.tellBridge({ type: 'closeCell' });
+    frame.call('setPage', index);
   }
 
   /* Only the row of tabs moves. `scrollIntoView` could move the page around it too. */
@@ -1315,18 +996,13 @@ export function mountViewer({
   }
 
   /* What moves or deletes the sheet shown, above the tab or the arrow. */
-  function showSheetMenu(from: HTMLElement | null) {
-    sheetMenu.hidden = !from;
-    sheetMoreBtn.setAttribute('aria-expanded', String(from !== null));
-    if (!from) return;
+  function openSheetMenu(at: HTMLElement, focus = false) {
     for (const b of sheetMoveBtns) {
       const to = pageIndex + Number(b.dataset.viewerSheetMove);
       b.disabled = to < 0 || to >= sheetNames.length;
     }
     sheetDeleteBtn.disabled = sheetNames.length < 2;
-    const at = from.getBoundingClientRect();
-    sheetMenu.style.bottom = `${window.innerHeight - at.top + 4}px`;
-    sheetMenu.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - sheetMenu.offsetWidth - 8))}px`;
+    sheetMenuPopup.open(sheetMoreBtn, { at, focus });
   }
 
   /* The names of the sheets, as the engine lists its views: the first is the
@@ -1342,7 +1018,7 @@ export function mountViewer({
   /* The buttons show what the selection has, as the page reports it: a key
      per property the selected runs or cells agree on, and none where they
      differ. */
-  function paintSelection(style: Record<string, unknown>) {
+  function paintSelection(style: SelectionStyle) {
     const pressed: Record<string, boolean> = {
       superscript: style.position === 'super',
       subscript: style.position === 'sub',
@@ -1351,7 +1027,7 @@ export function mountViewer({
     };
     for (const b of styleBtns) {
       const name = b.dataset.viewerStyle ?? '';
-      b.setAttribute('aria-pressed', String(pressed[name] ?? style[name] === true));
+      b.setAttribute('aria-pressed', String(pressed[name] ?? style[name as ToggleProperty & keyof SelectionStyle] === true));
     }
     paintFont(typeof style.font === 'string' ? style.font : '');
     paintList(style);
@@ -1363,7 +1039,7 @@ export function mountViewer({
       b.setAttribute('aria-pressed', String(style.align === b.dataset.viewerAlign));
     }
     const size = typeof style.size === 'string' ? style.size : '';
-    sizeSelect.value = [...sizeSelect.options].some((o) => o.value === size) ? size : '';
+    selectOption(sizeSelect, size);
     selectedSize = parseFloat(size) || null;
     paintSizeSteps();
   }
@@ -1385,7 +1061,7 @@ export function mountViewer({
   );
 
   /* A slide's list counts through, so it takes no start of its own. */
-  function paintList(style: Record<string, unknown>) {
+  function paintList(style: SelectionStyle) {
     const kind = typeof style.list === 'string' ? style.list : null;
     if (kind !== list || !labelSelect.options.length) {
       labelSelect.replaceChildren(
@@ -1395,7 +1071,7 @@ export function mountViewer({
     }
     list = kind;
     const label = style.listLabel ? JSON.stringify(style.listLabel) : '';
-    labelSelect.value = [...labelSelect.options].some((o) => o.value === label) ? label : '';
+    selectOption(labelSelect, label);
     labelSelect.disabled = list === null;
     restartBtn.disabled = !('listStart' in style) || slideLayouts.length > 0;
     restartBtn.setAttribute('aria-pressed', String(typeof style.listStart === 'number'));
@@ -1436,13 +1112,13 @@ export function mountViewer({
       if (!on) sendTool(null);
       paintChrome();
     } else if (canEdit) {
-      call(on ? 'editing.enable' : 'editing.disable');
+      frame.call(on ? 'editing.enable' : 'editing.disable');
       // A sheet computes its formula cells in the page. The module loads now,
       // so that the first edit does not wait for it.
-      if (on && sheet) call('editing.loadFormulas');
+      if (on && sheet) frame.call('editing.loadFormulas');
     }
     if (on && keepsChanges) maker.warm();
-    if (on && inFront()) currentFrame?.focus();
+    if (on && inFront()) frame.focus();
   }
 
   /** The colour a marking tool uses, from its own input. */
@@ -1463,186 +1139,36 @@ export function mountViewer({
     the tool if the tool is armed. Otherwise only the input keeps the colour.
 
     A signature goes where the next tap is and never onto a selection, so it is
-    armed without `press`. A second press disarms it too, but not right after a
-    `fresh` one was drawn.
+    armed without `press`. A second press disarms it too.
   */
-  function sendTool(tool: string | null, recolor = false, fresh = false) {
+  function sendTool(tool: AnnotationTool | null, recolor = false) {
     if (tool === 'stamp') {
-      // another document may have kept one since
-      signature ??= keptSignature();
-      if (!signature) {
-        openSignature();
-        return;
-      }
-      if (armedTool === 'stamp' && !fresh) {
-        call('annotation.setTool', null);
-        return;
-      }
-      call('annotation.setStamp', { strokes: signature });
-      call('annotation.setColor', rgbOf(SIGNATURE.color));
-      call('annotation.setWidth', SIGNATURE.width);
-      call('annotation.setTool', 'stamp');
+      const strokes = signature.current();
+      if (!strokes) signature.open();
+      else if (armedTool === 'stamp') frame.call('annotation.setTool', null);
+      else stampSignature(strokes);
     } else if (tool) {
       const style = { color: rgbOf(colorOf(tool)), width: INK_WIDTH };
-      call(recolor ? 'annotation.recolor' : 'annotation.press', tool, style);
+      frame.call(recolor ? 'annotation.recolor' : 'annotation.press', tool, style);
     } else {
-      call('annotation.setTool', null);
+      frame.call('annotation.setTool', null);
     }
   }
 
-  /*
-    The signature: strokes drawn once on the pad, as `odr.annotation.setStamp`
-    takes them. It stays in this page, and in this browser's storage only
-    where the visitor ticks the box. Without the tick it is used in this
-    document only, and a kept one goes. A drawing replaces the one before:
-    there is one signature, not a list.
-  */
-  const SIGNATURE_KEY = 'odr-signature';
-  let signature: number[][] | null = keptSignature();
-  let drawn: number[][] = [];
-
-  function keptSignature(): number[][] | null {
-    try {
-      const kept = JSON.parse(localStorage.getItem(SIGNATURE_KEY) ?? 'null');
-      const valid =
-        Array.isArray(kept) &&
-        kept.length > 0 &&
-        kept.every((s) => Array.isArray(s) && s.length >= 2 && s.length % 2 === 0 && s.every(Number.isFinite));
-      return valid ? kept : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function paintPad() {
-    const ratio = window.devicePixelRatio || 1;
-    signPad.width = signPad.clientWidth * ratio;
-    signPad.height = signPad.clientHeight * ratio;
-    const pen = signPad.getContext('2d')!;
-    pen.scale(ratio, ratio);
-    pen.strokeStyle = SIGNATURE.color;
-    pen.lineWidth = 2.5;
-    pen.lineCap = pen.lineJoin = 'round';
-    for (const stroke of drawn) {
-      pen.beginPath();
-      pen.moveTo(stroke[0], stroke[1]);
-      for (let i = 2; i < stroke.length; i += 2) pen.lineTo(stroke[i], stroke[i + 1]);
-      // a dot has no line to draw
-      if (stroke.length === 2) pen.lineTo(stroke[0], stroke[1] + 0.01);
-      pen.stroke();
-    }
-    signDoneBtn.disabled = drawn.length === 0;
-  }
-
-  function openSignature() {
-    drawn = signature ? signature.map((s) => [...s]) : [];
-    signKeep.checked = keptSignature() !== null;
-    signDialog.showModal();
-    paintPad();
-  }
-
-  function doneSignature() {
-    signature = drawn;
-    try {
-      if (signKeep.checked) localStorage.setItem(SIGNATURE_KEY, JSON.stringify(signature));
-      else localStorage.removeItem(SIGNATURE_KEY);
-    } catch {
-      // a browser that keeps nothing keeps no signature
-    }
-    signDialog.close();
-    sendTool('stamp', false, true);
-  }
-
-  /*
-    The slide show is the page's: it fits a slide to the frame and steps it.
-    Here the frame gets the whole window, and the whole screen where the
-    browser gives it. An iPhone does not, so the fixed frame and the button to
-    leave it are there without it.
-  */
-  const PRESENTING = ['!fixed', '!inset-0', '!h-auto', '!w-auto', 'z-50'];
-
-  function present(on: boolean) {
-    if (!on) {
-      call('presentation.stop');
-      return;
-    }
-    // From the slide the edits act on, which need not be the top one in view.
-    const frame = currentFrame;
-    const from = modeOn ? ask('editing.currentSlide').catch(() => null) : Promise.resolve(null);
-    void from.then((slide) => {
-      if (currentFrame !== frame) return;
-      if (typeof slide === 'number') call('presentation.start', slide);
-      else call('presentation.start');
-    });
-    showRead(false);
-    void frameHost.requestFullscreen?.().catch(() => {});
-    currentFrame?.focus();
-  }
-
-  function paintPresenting(on: boolean) {
-    presenting = on;
-    for (const c of PRESENTING) frameHost.classList.toggle(c, on);
-    presentStopBtn.hidden = !on;
-    if (!on && document.fullscreenElement === frameHost) void document.exitFullscreen().catch(() => {});
-  }
-
-  /* The text size is a popup under its button, at the button's right edge
-     and inside the window, as the palette is under its arrow. */
-  function showScale(on: boolean) {
-    scalePopup.hidden = !on;
-    scaleOpenBtn.setAttribute('aria-expanded', String(on));
-    if (!on) return;
-    const at = scaleOpenBtn.getBoundingClientRect();
-    scalePopup.style.top = `${at.bottom + 4}px`;
-    scalePopup.style.left = `${Math.max(8, Math.min(at.right - scalePopup.offsetWidth, window.innerWidth - scalePopup.offsetWidth - 8))}px`;
-  }
-
-  function paintScale() {
-    const scale = textScale ?? 1;
-    scaleLevel.textContent = `${Math.round(scale * 100)}%`;
-    for (const b of scaleStepBtns) {
-      b.disabled = scaleStep(scale, Number(b.dataset.viewerScaleStep)) === null;
-    }
-  }
-
-  /* The reader picked a size: the page takes it, and the next text document
-     opens at it. The strip shows it at once, so quick presses each take a
-     step; `textScaleChange` confirms it. */
-  function setScale(scale: number) {
-    textScale = scale;
-    paintScale();
-    call('setTextScale', scale);
-    try {
-      if (scale === 1) localStorage.removeItem(SCALE_KEY);
-      else localStorage.setItem(SCALE_KEY, String(scale));
-    } catch {
-      // a browser that keeps nothing starts each document at 100%
-    }
-  }
-
-  /* Opens the strip a comment is typed into. The name is asked here and kept
-     in this browser, because a comment carries one. */
-  const AUTHOR_KEY = 'odr-comment-author';
-
-  function showComment(on: boolean) {
-    commentForm.hidden = !on;
-    if (!on) return;
-    try {
-      commentAuthor.value ||= localStorage.getItem(AUTHOR_KEY) ?? '';
-    } catch {
-      // no name kept
-    }
-    commentText.value = '';
-    commentText.focus();
+  function stampSignature(strokes: number[][]) {
+    frame.call('annotation.setStamp', { strokes });
+    frame.call('annotation.setColor', rgbOf(SIGNATURE_INK.color));
+    frame.call('annotation.setWidth', SIGNATURE_INK.width);
+    frame.call('annotation.setTool', 'stamp');
   }
 
   async function insertPicture(file: File) {
-    const frame = currentFrame;
+    const shown = frame.current();
     try {
       const image = await pictureOf(file);
-      if (currentFrame !== frame) return;
-      call('editing.insertImage', image);
-      if (inFront()) currentFrame?.focus();
+      if (frame.current() !== shown) return;
+      frame.call('editing.insertImage', image);
+      if (inFront()) frame.focus();
     } catch (e) {
       showAlert(
         e instanceof RangeError
@@ -1782,7 +1308,7 @@ export function mountViewer({
       const before = engineDirty;
       engineDirty ||= editDirty;
       try {
-        await question({ odrViewer: true, type: 'take' });
+        await frame.askBridge('take');
       } catch (e) {
         if (!taken.length) engineDirty = before;
         console.warn(e);
@@ -1821,7 +1347,7 @@ export function mountViewer({
   async function changes(): Promise<string[]> {
     for (;;) {
       const count = applied.length + taken.length;
-      const log: string | null = modeOn || editDirty ? await ask('editing.getOperations') : null;
+      const log: string | null = modeOn || editDirty ? await frame.ask('editing.getOperations') : null;
       // A save can take the log over meanwhile. It would be in here twice.
       if (count === applied.length + taken.length) return [...applied, ...taken, ...(log ? [log] : [])];
     }
@@ -1847,7 +1373,7 @@ export function mountViewer({
 
     try {
       if (canMark) {
-        const payload = await ask('annotation.getAnnotations');
+        const payload = await frame.ask('annotation.getAnnotations');
         if (!payload) throw new Error(t('viewer.marksUnreadable'));
         const version = marksVersion;
         const bytes = currentDoc.annotate(payload);
@@ -1913,13 +1439,13 @@ export function mountViewer({
     });
 
   const autosave = createAutosave({
-    busy: () => question({ odrViewer: true, type: 'busy' }).catch(() => true),
+    busy: () => frame.askBridge('busy').catch(() => true),
     async read() {
       const from = reopen;
       const edits = canMark ? [] : await changes();
       const done = applied.length;
-      const marks: string | null = canMark ? await ask('annotation.getAnnotations') : null;
-      const position = await ask('getPosition').catch(() => null);
+      const marks: string | null = canMark ? await frame.ask('annotation.getAnnotations') : null;
+      const position = await frame.ask('getPosition').catch(() => null);
       if (!from || from !== reopen || (canMark && !marks)) return null;
       return {
         job: {
@@ -2018,7 +1544,7 @@ export function mountViewer({
     const handle = currentHandle;
     if (!doc || !handle || sameOrigin(origin, originOf(file))) return;
     const bytes = await file.arrayBuffer().catch(() => null);
-    const position = await ask('getPosition').catch(() => null);
+    const position = await frame.ask('getPosition').catch(() => null);
     if (!bytes || currentDoc !== doc || currentHandle !== handle) return;
     if (!dirty() && (!canEdit || (await holdStill()))) {
       if (currentDoc !== doc) return;
@@ -2132,8 +1658,6 @@ export function mountViewer({
     passwordAnswer = null;
     encrypted = false;
     savePassword = null;
-    for (const [, settle] of asks) settle({ error: t('viewer.documentClosed') });
-    asks.clear();
     modeOn = false;
     canEdit = false;
     canFormat = false;
@@ -2153,7 +1677,7 @@ export function mountViewer({
     selectedSize = null;
     paintSizeSteps();
     canRead = false;
-    showRead(false);
+    reading.stop();
     formatKeys = [];
     gestures = [];
     drawing = null;
@@ -2165,11 +1689,11 @@ export function mountViewer({
     canPrint = false;
     mayPrint = true;
     donePrinting();
-    paintPresenting(false);
-    textScale = null;
-    showScale(false);
-    showComment(false);
-    if (signDialog.open) signDialog.close();
+    slideShow.show(false);
+    textSize.show(null);
+    textSize.close();
+    comment.close();
+    signature.close();
     paintFont('');
     paintList({});
     slideLayouts = [];
@@ -2191,7 +1715,7 @@ export function mountViewer({
     engineDirty = false;
     taken = [];
     layoutSelect.replaceChildren();
-    showFind(false);
+    search.close();
     paintChrome();
     showAlert(null);
     showStale(0);
@@ -2204,49 +1728,15 @@ export function mountViewer({
     parents = [];
     upBtn.hidden = true;
     onDocument?.(null);
-    frameHost.replaceChildren();
-    currentFrame = null;
-    zoomBar.hidden = true;
+    frame.unmount();
+    zoom.hide();
     cutNote.hidden = true;
   }
 
-  /*
-    A fresh iframe per document, appended to a container that is already
-    visible. Reusing one long-lived frame looks tidier but races the layout:
-    assigning content to a frame the browser has not laid out yet - because it
-    was `display:none` a moment ago, or because wasm instantiation hogged the
-    main thread through the intervening frames - loads the document and never
-    paints it.
-
-    The markup goes in through `srcdoc` rather than a `blob:` URL. Both are
-    equivalent on Chrome and Firefox, but iOS Safari does not reliably render a
-    `blob:` document inside an iframe - it shows an empty frame - and that is
-    what a phone saw here. `srcdoc` also removes the object-URL lifecycle, so
-    there is no revoke to get wrong.
-
-    With `embedImages` on and the fonts inlined, the markup is self-contained and needs nothing
-    fetched, so the frame reaches no origin at all. What `sandbox` grants it is
-    the comment on the attribute below.
-  */
   function mountFrame(html: string) {
-    const frame = document.createElement('iframe');
-    frame.title = t('viewer.renderedDocument');
-    // `allow-scripts` without `allow-same-origin`: the renderer's own scripts
-    // run - they are the editor, the cell overlay, the annotator and the zoom
-    // - and the document gets an opaque origin, so a `javascript:` link in it
-    // runs there and nowhere else. This side cannot reach in either, which is
-    // what the bridge is for. Granting both would be no sandbox at all.
-    // `allow-modals`: without it the browser ignores the frame's `print`.
-    frame.setAttribute('sandbox', 'allow-scripts allow-modals');
-    // No background of our own: a rendered document paints its own canvas
-    // (white for text flow, #525659 behind paginated pages), and forcing white
-    // here is what shows through when a phone rubber-bands past the content.
-    frame.className = 'h-full w-full border-0';
-    frameHost.replaceChildren(frame);
-    currentFrame = frame;
+    frame.mount(html);
     // The old frame's print went with it.
     donePrinting();
-    frame.srcdoc = withBridge(html);
   }
 
   /*
@@ -2257,7 +1747,7 @@ export function mountViewer({
   */
   async function renderAgain() {
     const doc = currentDoc;
-    const position = await ask('getPosition').catch(() => null);
+    const position = await frame.ask('getPosition').catch(() => null);
     // Not over another document, nor over something typed meanwhile.
     if (currentDoc !== doc || editDirty) return;
     let html: string;
@@ -2268,7 +1758,7 @@ export function mountViewer({
       return;
     }
     if (!(await holdStill()) || currentDoc !== doc) return;
-    showRead(false);
+    reading.stop();
     editOnReady = modeOn;
     positionOnReady = position;
     modeOn = false;
@@ -2286,14 +1776,14 @@ export function mountViewer({
   /* Stops the input of a page without changes, for another to take its place.
      False where there are changes: they stay, and the page goes on. */
   async function holdStill() {
-    const frame = currentFrame;
-    if (!frame) return false;
-    const focused = document.activeElement === frame;
-    frame.inert = true;
-    const log = await ask('editing.getOperations').catch(() => null);
+    const shown = frame.current();
+    if (!shown) return false;
+    const focused = document.activeElement === shown;
+    shown.inert = true;
+    const log = await frame.ask('editing.getOperations').catch(() => null);
     if (log && !JSON.parse(log).ops.length) return true;
-    frame.inert = false;
-    if (focused) frame.focus();
+    shown.inert = false;
+    if (focused) shown.focus();
     return false;
   }
 
@@ -2301,10 +1791,10 @@ export function mountViewer({
   let recountTimer: number | undefined;
   function recount() {
     window.clearTimeout(recountTimer);
-    const frame = currentFrame;
+    const shown = frame.current();
     recountTimer = window.setTimeout(async () => {
-      const count = Number(await ask('getPageCount').catch(() => 0));
-      if (frame !== currentFrame || !count || count === pageCount) return;
+      const count = Number(await frame.ask('getPageCount').catch(() => 0));
+      if (frame.current() !== shown || !count || count === pageCount) return;
       pageCount = count;
       paintChrome();
     }, 600);
@@ -2333,19 +1823,19 @@ export function mountViewer({
 
   async function switchPaged(on: boolean, kind: Paged, from: NonNullable<typeof reopen>) {
     const doc = currentDoc;
-    const position = await ask('getPosition').catch(() => null);
+    const position = await frame.ask('getPosition').catch(() => null);
     if (currentDoc !== doc || modeOn || dirty()) return;
-    const odr = await loadOdr();
+    const odr = await loadEngine();
     // The engine works synchronously, so the disabled button paints first.
     await nextFrame();
     if (currentDoc !== doc || modeOn || dirty()) return;
     const options = { ...from.options };
     if (on) layOutPages(odr, options);
-    if (textScale !== null) options.textScale = textScale;
+    options.textScale = textSize.scale() ?? undefined;
     let next: any = null;
     let html: string;
     try {
-      next = from.bytes ? odr.open(from.bytes, options) : odr.create(from.blank, options);
+      next = from.bytes ? odr.open(from.bytes, options) : odr.create(from.blank!, options);
       if (next.isPasswordEncrypted()) next.decrypt(savePassword ?? '');
       html = next.render(0).html;
     } catch (e: any) {
@@ -2353,12 +1843,7 @@ export function mountViewer({
       showAlert(t('viewer.couldNotOpen', { name: currentName }));
       return;
     }
-    try {
-      if (on) localStorage.setItem(PAGED_KEYS[kind], 'true');
-      else localStorage.removeItem(PAGED_KEYS[kind]);
-    } catch {
-      // a browser that keeps nothing asks again for each document
-    }
+    store(PAGED_KEYS[kind], on ? 'true' : null);
     currentDoc?.close();
     currentDoc = next;
     logBase = from.bytes;
@@ -2372,7 +1857,7 @@ export function mountViewer({
     marksSaved = false;
     canUndo = false;
     canRedo = false;
-    showRead(false);
+    reading.stop();
     positionOnReady = position;
     paintChrome();
     mountFrame(html);
@@ -2391,7 +1876,7 @@ export function mountViewer({
     pageTitle = document.title;
     document.title = printTitle();
     paintChrome();
-    post({ odrViewer: true, type: 'print' });
+    frame.tellBridge({ type: 'print' });
   }
 
   const printTitle = () => currentName.replace(/\.[^.]+$/, '') || currentName;
@@ -2403,150 +1888,105 @@ export function mountViewer({
     pageTitle = null;
   }
 
-  /*
-    The frame's side of the conversation. Only the current frame is listened
-    to: a message from a frame that was torn down, or from anything else on
-    the page, is not ours.
-  */
-  window.addEventListener('message', (event) => {
-    if (!currentFrame || event.source !== currentFrame.contentWindow) return;
-    const m = event.data;
-    // The renderer posts strings, the bridge objects.
-    if (typeof m === 'string') {
-      onPage(m);
-      return;
-    }
-    if (!m || m.odrViewer !== true) return;
-    switch (m.type) {
-      case 'background':
-        /*
-          The renderer paints its canvas on the document's `body` - white
-          behind reflowing text, #525659 behind paginated pages - and that is
-          what a rubber-band scroll past either end should paint, not the
-          host's own colour behind a transparent root. The frame is given the
-          colour its document chose. On the element rather than in the
-          document, so what is shown stays exactly as the renderer wrote it.
-        */
-        if (m.color && !/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(m.color)) {
-          currentFrame.style.background = m.color;
-        }
-        break;
-      case 'answer':
-        answered(m);
-        break;
-      case 'taken':
-        // Kept here and not by who asked: the page does not have them any more.
-        if (JSON.parse(m.value).ops.length) taken.push(m.value);
-        answered(m);
-        paintChrome();
-        break;
-      case 'focus':
-        pane?.onTouch();
-        break;
-      case 'press':
-        pane?.onTouch();
-        closePalette();
-        showSheetMenu(null);
-        overview.hideMenu();
-        if (!scalePopup.hidden) showScale(false);
-        break;
-      case 'table':
-        inTable = m.inside === true;
-        paintChrome();
-        break;
-      case 'escape':
-        if (!sheetMenu.hidden) showSheetMenu(null);
-        else if (!palette.hidden) closePalette();
-        else if (!commentForm.hidden) showComment(false);
-        else if (!findStrip.hidden) showFind(false);
-        else if (!scalePopup.hidden) showScale(false);
-        else if (!readStrip.hidden) showRead(false);
-        else if (modeOn) setMode(false);
-        break;
-      case 'find':
-        if (canFind) showFind(true);
-        break;
-      case 'print':
-        print();
-        break;
-      case 'printed':
-        donePrinting();
-        paintChrome();
-        break;
-      case 'zoomKey':
-        // With Alt, the text size, where the document has one; the page
-        // zoom otherwise, as the browser's own keys would.
-        if (m.text === true && textScale !== null) {
-          const next = m.what === 'fit' ? 1 : scaleStep(textScale, m.what === 'in' ? 1 : -1);
-          if (next !== null) setScale(next);
-        } else if (m.what === 'fit') {
-          call('resetZoom');
-        } else {
-          nudgeZoom(m.what === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP);
-        }
-        break;
-      case 'entry':
-        if (archive && typeof m.path === 'string' && m.path) {
-          void openEntry(m.path, m.save === true, typeof m.name === 'string' ? m.name : '');
-        }
-        break;
-    }
-  }, { signal });
+  /** What the bridge in the frame reports. */
+  const onBridge: BridgeHandlers = {
+    taken({ value }) {
+      // Kept here and not by who asked: the page does not have them any more.
+      if (JSON.parse(value).ops.length) taken.push(value);
+      paintChrome();
+    },
+    focus: () => pane?.onTouch(),
+    press() {
+      pane?.onTouch();
+      palette.close();
+      sheetMenuPopup.close();
+      overview.hideMenu();
+      textSize.close();
+    },
+    table({ inside }) {
+      inTable = inside === true;
+      paintChrome();
+    },
+    escape() {
+      const open = [sheetMenuPopup, palette, comment, search, textSize].find((part) => part.isOpen());
+      if (open) open.close();
+      else if (reading.isOpen()) reading.stop();
+      else if (modeOn) setMode(false);
+    },
+    find() {
+      if (canFind) search.open();
+    },
+    print,
+    printed() {
+      donePrinting();
+      paintChrome();
+    },
+    // With Alt, the text size, where the document has one; the page zoom
+    // otherwise, as the browser's own keys would.
+    zoomKey({ what, text }) {
+      const sizes = text === true && textSize.scale() !== null;
+      if (what === 'fit') (sizes ? textSize.reset : zoom.fit)();
+      else (sizes ? textSize : zoom).step(what === 'in' ? 1 : -1);
+    },
+    entry({ path, save, name }) {
+      if (archive && typeof path === 'string' && path) {
+        void openEntry(path, save === true, typeof name === 'string' ? name : '');
+      }
+    },
+  };
 
   /*
     The document is there and says what it offers. The engine answered for the
     format and the document; the page answers for the markup it was given.
   */
-  async function onReady(page: any) {
-    const frame = currentFrame;
-    const taken: string[] = page?.editing?.editable === true ? page.editing.gestures : [];
-    const [zoom, shown, scale, layouts, count] = await Promise.all([
-      ask('getZoom').catch(() => 1),
-      page?.pages ? ask('getPage').catch(() => 0) : 0,
-      page?.textScale ? ask('getTextScale').catch(() => null) : null,
-      taken.includes('insertSlide') ? ask('editing.slideLayouts').catch(() => []) : [],
-      paged ? ask('getPageCount').catch(() => 0) : 0,
+  async function onReady(page: PageCapabilities) {
+    const mounted = frame.current();
+    const taken: EditGesture[] = page.editing?.editable === true ? page.editing.gestures : [];
+    const [zoomed, shown, scale, layouts, count] = await Promise.all([
+      frame.ask('getZoom').catch(() => 1),
+      page.pages ? frame.ask('getPage').catch(() => 0) : 0,
+      page.textScale ? frame.ask('getTextScale').catch(() => null) : null,
+      taken.includes('insertSlide') ? frame.ask('editing.slideLayouts').catch(() => []) : [],
+      paged ? frame.ask('getPageCount').catch(() => 0) : 0,
     ]);
-    if (!frame || currentFrame !== frame) return;
+    if (!mounted || frame.current() !== mounted) return;
 
-    canEdit = canEdit && page?.editing?.editable === true;
+    canEdit = canEdit && page.editing?.editable === true;
     gestures = taken;
-    sheet = page?.sheets === true;
+    sheet = page.sheets === true;
     canFormat = canEdit && gestures.includes('format');
-    formatKeys = canFormat ? page.editing.formats : [];
+    formatKeys = canFormat ? page.editing!.formats : [];
     inserts = Object.keys(INSERTS).filter((what) => gestures.includes(INSERTS[what]));
     // A csv is one sheet and stays one.
     sheetEdits = gestures.includes('insertSheet');
     textBoxes = gestures.includes('insertTextBox');
     slideLayouts = layouts;
     paintLayouts();
-    canMark = canMark && page?.annotation === true;
+    canMark = canMark && page.annotation === true;
     canArrange = canArrange && canMark;
-    canPresent = canPresent && page?.presentation === true;
+    canPresent = canPresent && page.presentation === true;
     canPrint = true;
-    canFind = page?.search === true;
-    canRead = page?.readAloud === true;
-    textScale = scale;
-    paintScale();
+    canFind = page.search === true;
+    canRead = page.readAloud === true;
+    textSize.show(scale);
     pageIndex = Number(shown) || 0;
     pageCount = Number(count) || 0;
     // A frame rendered again after a save has lost the hits, so the search
     // runs again.
-    if (canFind && !findStrip.hidden && findText.value) search(0);
-    else if (!canFind) showFind(false);
-    paintZoom(Number(zoom) || 1);
-    zoomBar.hidden = false;
+    if (canFind) search.again();
+    else search.close();
+    zoom.show(zoomed || 1);
     paintChrome();
     void paintOverview();
     if (editOnReady && canEdit) setMode(true);
     // after the mode, which takes the last message away
     showDropped();
     editOnReady = false;
-    if (positionOnReady) call('setPosition', positionOnReady);
+    if (positionOnReady) frame.call('setPosition', positionOnReady);
     positionOnReady = null;
     if (entryOnReady !== null) {
       frame.focus();
-      post({ odrViewer: true, type: 'focusEntry', path: entryOnReady });
+      frame.tellBridge({ type: 'focusEntry', path: entryOnReady });
       entryOnReady = null;
     }
   }
@@ -2554,109 +1994,71 @@ export function mountViewer({
   function takeSheetNames(names: unknown) {
     if (!Array.isArray(names) || !names.length) return;
     // The sheet that is read can be the one that went.
-    if (names.length !== sheetNames.length) showRead(false);
+    if (names.length !== sheetNames.length) reading.stop();
     sheetNames = names.map(String);
     paintChrome();
     if (overviewKind === 'sheet') void paintOverview();
   }
 
-  /*
-    What the page posts, rendered with `hostOrigin`: one JSON string of
-    `{type, detail}`, the answer to an `ask` or a callback. The page owns the
-    wording; the viewer decides what a visitor sees.
-  */
-  function onPage(message: string) {
-    let type: unknown;
-    let detail: any;
-    try {
-      ({ type, detail } = JSON.parse(message));
-    } catch {
-      return;
-    }
-    switch (type) {
-      case 'answer':
-        answered(detail);
-        break;
-      case 'ready':
-        void onReady(detail);
-        break;
-      case 'zoomChange':
-        paintZoom(Number(detail?.zoom) || 1);
-        break;
-      case 'editModeChange':
-        modeOn = detail?.editing === true;
-        // The page puts the pen away with the mode.
-        if (!modeOn) drawing = null;
-        if (detail?.reason) showAlert(refusals()[detail.reason] ?? detail.message, 'warn');
-        paintChrome();
-        break;
-      case 'editChange':
-        editDirty = detail?.dirty === true;
-        canUndo = detail?.canUndo === true;
-        canRedo = detail?.canRedo === true;
-        // An undo can bring back a sheet, or take one.
-        if (sheetEdits) ask('editing.sheetNames').then(takeSheetNames, () => {});
-        if (overviewKind === 'slide') overviewSoon();
-        keepSoon();
-        paintChrome();
-        break;
-      case 'pageChange':
-        // Only the sheet shown is read, so another tab ends the reading.
-        if (sheet && pageIndex !== (Number(detail?.page) || 0)) showRead(false);
-        pageIndex = Number(detail?.page) || 0;
-        // A text document has more pages as the pagination lays them out,
-        // a while after the turn.
-        pageCount = Number(detail?.count) || pageCount;
-        if (paged && pagedKind === 'text') recount();
-        overview.setCurrent(picked ?? pageIndex);
-        paintChrome();
-        break;
-      case 'editRefused':
-        showAlert(refusals()[detail?.reason] ?? detail?.message ?? t('viewer.refused'), 'warn');
-        break;
-      case 'annotationRefused':
-        showAlert(t('viewer.refusedLastPage'), 'warn');
-        break;
-      case 'cellsStale':
-        showStale(Array.isArray(detail?.cells) ? detail.cells.length : 0);
-        break;
-      case 'selectionChange':
-        paintSelection(detail ?? {});
-        break;
-      case 'searchChange':
-        paintFind(detail ?? {});
-        break;
-      case 'readAloud':
-        // A message can still come after the strip was closed.
-        if (!readStrip.hidden) reader.take(detail ?? null);
-        break;
-      case 'presentationChange':
-        paintPresenting(detail?.running === true);
-        break;
-      case 'textScaleChange':
-        textScale = Number(detail) || 1;
-        paintScale();
-        break;
-      case 'annotationChange':
-        // `count` only says whether something is pending. After an erase it
-        // can be 0 with an undo left.
-        marksVersion++;
-        marksDirty = marksSaved || Number(detail?.count) > 0;
-        canUndo = detail?.canUndo === true;
-        canRedo = detail?.canRedo === true;
-        void paintOverview();
-        keepSoon();
-        paintChrome();
-        break;
-      case 'annotationToolChange':
-        armedTool = typeof detail?.tool === 'string' ? detail.tool : null;
-        paintChrome();
-        break;
-      case 'error':
-        console.warn(`renderer error ${detail?.code}: ${detail?.message}`);
-        break;
-    }
-  }
+  /** What the renderer in the frame reports. */
+  const onPage: PageHandlers = {
+    ready: (page) => void onReady(page),
+    zoomChange: (detail) => zoom.show(detail.zoom || 1),
+    textScaleChange: (scale) => textSize.show(scale || 1),
+    editModeChange({ editing, reason, message }) {
+      modeOn = editing === true;
+      // The page puts the pen away with the mode.
+      if (!modeOn) drawing = null;
+      if (reason) showAlert(refusals()[reason] ?? message, 'warn');
+      paintChrome();
+    },
+    editChange(detail) {
+      editDirty = detail.dirty === true;
+      canUndo = detail.canUndo === true;
+      canRedo = detail.canRedo === true;
+      // An undo can bring back a sheet, or take one.
+      if (sheetEdits) frame.ask('editing.sheetNames').then(takeSheetNames, () => {});
+      if (overviewKind === 'slide') overviewSoon();
+      keepSoon();
+      paintChrome();
+    },
+    pageChange({ page, count }) {
+      // Only the sheet shown is read, so another tab ends the reading.
+      if (sheet && pageIndex !== (page ?? 0)) reading.stop();
+      pageIndex = page ?? 0;
+      // A text document has more pages as the pagination lays them out,
+      // a while after the turn.
+      pageCount = count || pageCount;
+      if (paged && pagedKind === 'text') recount();
+      overview.setCurrent(picked ?? pageIndex);
+      paintChrome();
+    },
+    editRefused: ({ reason, message }) =>
+      showAlert(refusals()[reason] ?? message ?? t('viewer.refused'), 'warn'),
+    annotationRefused: () => showAlert(t('viewer.refusedLastPage'), 'warn'),
+    cellsStale: ({ cells }) => showStale(cells.length),
+    selectionChange: paintSelection,
+    searchChange: search.show,
+    readAloud: reading.take,
+    presentationChange: ({ running }) => slideShow.show(running),
+    annotationChange(detail) {
+      // `count` only says whether something is pending. After an erase it
+      // can be 0 with an undo left.
+      marksVersion++;
+      marksDirty = marksSaved || detail.count > 0;
+      canUndo = detail.canUndo === true;
+      canRedo = detail.canRedo === true;
+      void paintOverview();
+      keepSoon();
+      paintChrome();
+    },
+    annotationToolChange({ tool }) {
+      armedTool = tool;
+      paintChrome();
+    },
+    error: ({ code, message }) => console.warn(`renderer error ${code}: ${message}`),
+  };
+  frame.listen(onPage, onBridge);
 
   /* The layouts of the open presentation, in the order `insertSlide` counts
      them. The one picked stays picked while the document is open; a new one
@@ -2673,108 +2075,6 @@ export function mountViewer({
     );
     const fallback = Math.max(0, slideLayouts.indexOf('Title and Content'));
     layoutSelect.value = picked && Number(picked) < slideLayouts.length ? picked : String(fallback);
-  }
-
-  /* The zoom is the renderer's: it fits the document to the frame, refits on
-     a rotation, and reports every change. These only ask, and show. */
-  function paintZoom(zoom: number) {
-    currentZoom = zoom;
-    zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
-    zoomOutBtn.disabled = zoom <= ZOOM_MIN;
-    zoomInBtn.disabled = zoom >= ZOOM_MAX;
-  }
-
-  /* The label follows at once, so quick presses each take a step; the
-     page's `zoomChange` confirms it. */
-  function nudgeZoom(factor: number) {
-    const value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, currentZoom * factor));
-    paintZoom(value);
-    call('setZoom', value);
-  }
-
-  /*
-    The search is the page's: `odr.search` marks every hit, also in the parts
-    that the page has not laid out, and scrolls to the selected one. The
-    strip only sends the text and the steps, and shows the count that comes
-    back. Closing the strip takes the marks away.
-  */
-  let findTimer: number | undefined;
-  function showFind(on: boolean) {
-    window.clearTimeout(findTimer);
-    findStrip.hidden = !on;
-    findOpenBtn.setAttribute('aria-expanded', String(on));
-    if (on) {
-      findText.focus();
-      findText.select();
-      return;
-    }
-    if (findText.value) call('resetSearch');
-    findText.value = '';
-    paintFind({});
-  }
-
-  /* `current` is the place of the selected hit, from 0. While `complete` is
-     false, the parts that have not loaded can still add hits. */
-  function paintFind(state: { count?: number; current?: number; complete?: boolean }) {
-    const count = Number(state.count) || 0;
-    const more = state.complete === false;
-    findPreviousBtn.disabled = count === 0;
-    findNextBtn.disabled = count === 0;
-    if (!findText.value) findCount.textContent = '';
-    else if (count === 0) findCount.textContent = more ? t('viewer.searching') : t('viewer.noHits');
-    else {
-      const at = t('viewer.hitOf', { current: num((state.current ?? 0) + 1), count: num(count) });
-      findCount.textContent = more ? `${at}…` : at;
-    }
-  }
-
-  function search(step: number) {
-    window.clearTimeout(findTimer);
-    const text = findText.value;
-    if (!text) call('resetSearch');
-    else call(step > 0 ? 'searchNext' : step < 0 ? 'searchPrevious' : 'search', text);
-  }
-
-  /*
-    Reading aloud. The page walks its text and highlights the word, and
-    `read-aloud.ts` speaks it. The strip is open exactly while there is a
-    reading, so closing it is the stop.
-  */
-  function showRead(on: boolean) {
-    if (on === !readStrip.hidden) return;
-    readStrip.hidden = !on;
-    readOpenBtn.setAttribute('aria-expanded', String(on));
-    if (on) {
-      reader.unlock();
-      // From the selection, or else the top of the view, and a presentation
-      // to its end rather than a slide at a time.
-      call('readAloud.start', 'selection', { continuous: true });
-    } else {
-      reader.stop();
-      call('readAloud.stop');
-    }
-    paintRead();
-  }
-
-  function paintRead() {
-    const paused = reader.isPaused();
-    readPauseIcon.hidden = paused;
-    readPlayIcon.hidden = !paused;
-    const label = paused ? t('viewer.goOnReading') : t('viewer.pause');
-    readToggleBtn.title = label;
-    readToggleBtn.setAttribute('aria-label', label);
-  }
-
-  /* The document seldom states its language, so the voice is a choice. The
-     first option leaves it to the language of the document or the browser. */
-  function paintVoices() {
-    const picked = readVoice.value;
-    readVoice.replaceChildren(
-      new Option(t('viewer.defaultVoice'), ''),
-      ...reader.voices().map((v) => new Option(`${v.lang} – ${v.name}`, v.voiceURI)),
-    );
-    readVoice.value = picked;
-    if (readVoice.selectedIndex < 0) readVoice.value = '';
   }
 
   /* `bytes` null opens a blank document of the type that `name` says.
@@ -2801,7 +2101,7 @@ export function mountViewer({
     const mine = opening;
     let odr;
     try {
-      odr = await loadOdr();
+      odr = await loadEngine();
     } catch (e: any) {
       if (mine !== opening) return;
       const detail = [e?.name, e?.message].filter(Boolean).join(': ');
@@ -2816,7 +2116,7 @@ export function mountViewer({
     await nextFrame();
     if (mine !== opening) return;
 
-    const blank = bytes ? undefined : blankType(odr, name);
+    const blank = bytes ? undefined : blankType(odr, name)?.fileType;
     /*
       Editable output carries an address on every run and the editor's script,
       which is markup nobody can use where the format cannot be written back
@@ -2825,7 +2125,7 @@ export function mountViewer({
       what turns it on, and only in the frame, so a phone does not raise its
       keyboard over a document being read.
     */
-    let info = typeInfo(odr, bytes ? detectedType(odr, bytes, name) : blank);
+    let info = bytes ? detectedType(odr, bytes, name) : typeInfo(odr, blank);
     // An encrypted Office file does not say what is inside, so its name does
     // until the password opens it.
     if (info?.capabilities?.decrypt && !info.capabilities.translateHtml) info = typeNamed(odr, name) ?? info;
@@ -2934,7 +2234,7 @@ export function mountViewer({
     if (encrypted && currentDoc.fileType !== info?.fileType) {
       info = typeInfo(odr, currentDoc.fileType);
       currentDoc.close();
-      currentDoc = odr.open(bytes, optionsFor());
+      currentDoc = odr.open(bytes!, optionsFor());
       currentDoc.decrypt(password);
     }
     if (from.kept && !sameKind(odr, from.kept.kind, info)) return failed(t('viewer.changesNotRestored'), '');
@@ -3050,8 +2350,8 @@ export function mountViewer({
       saveBytes(new Uint8Array(entry.bytes), name, entry.mimeType || 'application/octet-stream');
       return;
     }
-    const odr = await loadOdr();
-    const info = typeInfo(odr, detectedType(odr, entry.bytes, name));
+    const odr = await loadEngine();
+    const info = detectedType(odr, entry.bytes, name);
     if (!info?.capabilities?.translateHtml) {
       showAlert(t('viewer.cannotShowEntry', { name }), 'warn');
       return;
@@ -3321,8 +2621,7 @@ export function mountViewer({
     mousedown keeps the caret where it is - on touch too, through the mouse
     events a tap synthesises.
   */
-  const keepFocus = (e: Event) => e.preventDefault();
-  for (const b of [
+  keepFocus(
     ...styleBtns,
     highlightBtn,
     fillBtn,
@@ -3347,31 +2646,29 @@ export function mountViewer({
     saveBtn,
     ...undoBtns,
     ...redoBtns,
-  ]) {
-    b.addEventListener('mousedown', keepFocus);
-  }
+  );
   for (const b of styleBtns) {
-    b.addEventListener('click', () => call('editing.toggle', b.dataset.viewerStyle));
+    b.addEventListener('click', () => frame.call('editing.toggle', b.dataset.viewerStyle as ToggleProperty));
   }
   fontSelect.addEventListener('change', () => {
     if (fontSelect.value) format({ font: fontSelect.value });
   });
   // An item of a list moves by a level, any other paragraph by half an inch.
   for (const b of indentBtns) {
-    b.addEventListener('click', () => call('editing.shiftIndent', Number(b.dataset.viewerIndent) < 0));
+    b.addEventListener('click', () => frame.call('editing.shiftIndent', Number(b.dataset.viewerIndent) < 0));
   }
 
   /* The pen stays on until it is pressed again. The page does not say which
      tool is armed, so it is asked after each press. */
   async function arm(tool: 'pen' | 'eraser' | null) {
-    if (tool === 'pen') call('editing.setPen', { color: penColorInput.value, width: `${INK_WIDTH}pt` });
-    call('editing.setTool', tool);
-    drawing = await ask('editing.getTool').catch(() => null);
+    if (tool === 'pen') frame.call('editing.setPen', { color: penColorInput.value, width: `${INK_WIDTH}pt` });
+    frame.call('editing.setTool', tool);
+    drawing = await frame.ask('editing.getTool').catch(() => null);
     paintChrome();
   }
   for (const b of drawBtns) {
     const tool = b.dataset.viewerDraw as 'pen' | 'eraser';
-    b.addEventListener('click', () => inTurn(() => arm(drawing === tool ? null : tool)));
+    b.addEventListener('click', () => frame.inTurn(() => arm(drawing === tool ? null : tool)));
   }
   labelSelect.addEventListener('change', () => {
     if (labelSelect.value) format({ listLabel: JSON.parse(labelSelect.value) });
@@ -3387,7 +2684,7 @@ export function mountViewer({
      and a drawing take a picture without a caret. */
   async function atTheCaret(insert: () => void, what?: string) {
     const free = gestures.includes('insertSlide') || (isDrawing && what === 'picture');
-    if (!free && !(await question({ odrViewer: true, type: 'hasCaret' }))) {
+    if (!free && !(await frame.askBridge('hasCaret'))) {
       if (drawing) await arm(null);
       showAlert(t('viewer.insertNeedsCursor'), 'warn');
       return;
@@ -3398,15 +2695,15 @@ export function mountViewer({
   for (const b of insertBtns) {
     b.addEventListener('click', () => {
       const what = b.dataset.viewerInsert;
-      if (what === 'comment' && !commentForm.hidden) {
-        showComment(false);
+      if (what === 'comment' && comment.isOpen()) {
+        comment.close();
         return;
       }
-      inTurn(() =>
+      frame.inTurn(() =>
         atTheCaret(() => {
           if (what === 'picture') imageInput.click();
-          else if (what === 'comment') showComment(true);
-          else call('editing.insertTable', { rows: 3, columns: 3 });
+          else if (what === 'comment') comment.open();
+          else frame.call('editing.insertTable', { rows: 3, columns: 3 });
         }, what),
       );
     });
@@ -3416,31 +2713,6 @@ export function mountViewer({
     imageInput.value = '';
     if (file) void insertPicture(file);
   });
-  commentForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    // a comment holds no tab
-    const text = commentText.value.trim().replace(/\t/g, ' ');
-    if (!text) return;
-    const author = commentAuthor.value.trim();
-    try {
-      localStorage.setItem(AUTHOR_KEY, author);
-    } catch {
-      // the name is asked again
-    }
-    const frame = currentFrame;
-    const taken = await ask('editing.insertComment', { text, author }).catch(() => false);
-    // Where the page refused, the alert says why and the text stays.
-    if (taken !== true || currentFrame !== frame) return;
-    showComment(false);
-    currentFrame?.focus();
-  });
-  commentForm.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    showComment(false);
-    currentFrame?.focus();
-  });
-  commentCloseBtn.addEventListener('click', () => showComment(false));
-
   /*
     The overview shows the pages, slides or sheets as they are with the edits
     so far. Its pictures come from a second decode of the file, so the frame
@@ -3485,15 +2757,15 @@ export function mountViewer({
       // Over the document, a part is picked first where it can be changed.
       const picks = arranges() && i !== (picked ?? pageIndex);
       picked = overview.covers() ? i : null;
-      call('setPage', i);
+      frame.call('setPage', i);
       overview.setCurrent(i, false);
       if (overview.covers() && !picks) {
         overview.close(false);
-        currentFrame?.focus();
+        frame.focus();
       }
     },
-    change: (what, i) => inTurn(() => changePart(what, i)),
-    move: (from, to) => inTurn(() => movePart(from, to)),
+    change: (what, i) => frame.inTurn(() => changePart(what, i)),
+    move: (from, to) => frame.inTurn(() => movePart(from, to)),
     opened: (on) => {
       picked = null;
       for (const b of overviewOpenBtns) b.setAttribute('aria-expanded', String(on));
@@ -3525,7 +2797,7 @@ export function mountViewer({
   async function takePictures(logs: string[]) {
     const from = reopen;
     if (!from) return;
-    const odr = await loadOdr();
+    const odr = await loadEngine();
     if (reopen !== from || !overview.isOpen()) return;
     const { hostOrigin, pageLayout, textScale, ...options } = from.options;
     Object.assign(options, {
@@ -3535,7 +2807,7 @@ export function mountViewer({
       pageBorders: false,
       viewportWidth: PICTURE_WIDTH,
     });
-    const doc = logBase ? odr.open(logBase, options) : odr.create(from.blank, options);
+    const doc = logBase ? odr.open(logBase, options) : odr.create(from.blank!, options);
     try {
       if (doc.isPasswordEncrypted()) doc.decrypt(savePassword ?? '');
       for (const log of logs) applyLog(doc, log);
@@ -3590,11 +2862,11 @@ export function mountViewer({
         height: views[i]?.pageSize?.height || (kind === 'slide' ? 2 : 4),
       });
       if (kind === 'slide') {
-        const count = views.length || (await ask('getPageCount').catch(() => 0));
+        const count = views.length || (await frame.ask('getPageCount').catch(() => 0));
         parts = Array.from({ length: count }, (_, i) => ({ key: `${i}`, picture: i, ...size(i), turn: 0, own: true }));
       } else {
         const pages: { page?: number; rotate?: number }[] = canMark
-          ? await ask('annotation.getPages').catch(() => [])
+          ? await frame.ask('annotation.getPages').catch(() => [])
           : views.map((_, page) => ({ page }));
         let blanks = 0;
         let last = size(0);
@@ -3625,17 +2897,17 @@ export function mountViewer({
     if (what === 'up' || what === 'down') return movePart(at, what === 'up' ? at - 1 : at + 1);
     let to = at;
     if (overviewKind === 'page') {
-      if (what === 'turn') call('annotation.rotatePage', at);
-      else if (what === 'new') call('annotation.insertPage', (to = at + 1));
-      else if (await ask('annotation.removePage', at)) {
+      if (what === 'turn') frame.call('annotation.rotatePage', at);
+      else if (what === 'new') frame.call('annotation.insertPage', (to = at + 1));
+      else if (await frame.ask('annotation.removePage', at)) {
         // Which one went is not always plain to see.
         showAlert(t('viewer.pageDeleted', { page: num(at + 1) }), 'warn');
       }
     } else if (overviewKind === 'slide') {
-      if (what === 'new') call('editing.insertSlide', { layout: Number(layoutSelect.value) || 0, index: (to = at + 1) });
-      else call('editing.removeSlide', { page: at });
-    } else if (what === 'new') call('editing.insertSheet', { index: (to = at + 1) });
-    else call('editing.removeSheet', { sheet: at });
+      if (what === 'new') frame.call('editing.insertSlide', { layout: Number(layoutSelect.value) || 0, index: (to = at + 1) });
+      else frame.call('editing.removeSlide', { page: at });
+    } else if (what === 'new') frame.call('editing.insertSheet', { index: (to = at + 1) });
+    else frame.call('editing.removeSheet', { sheet: at });
     if (what === 'delete') {
       if (picked !== null) picked = at;
       void paintOverview();
@@ -3643,199 +2915,95 @@ export function mountViewer({
   }
 
   async function movePart(from: number, to: number) {
-    if (overviewKind === 'page') call('annotation.movePage', from, to);
-    else if (overviewKind === 'slide') call('editing.moveSlide', { page: from, index: to });
-    else call('editing.moveSheet', { sheet: from, index: to });
+    if (overviewKind === 'page') frame.call('annotation.movePage', from, to);
+    else if (overviewKind === 'slide') frame.call('editing.moveSlide', { page: from, index: to });
+    else frame.call('editing.moveSheet', { sheet: from, index: to });
     follow(to);
   }
 
   function follow(to: number) {
-    call('setPage', to);
+    frame.call('setPage', to);
     pageIndex = to;
     if (picked !== null) picked = to;
     void paintOverview();
   }
 
-  signOpenBtn.addEventListener('click', openSignature);
-  /*
-    A long press on the tool draws a new signature, for a touch screen, where
-    the arrow is small. The click that ends the press is then not a tap on the
-    tool. A long touch may also bring the context menu, which goes the same way,
-    as does a right click.
-  */
-  const stampBtn = [...toolBtns].find((b) => b.dataset.viewerTool === 'stamp');
-  if (stampBtn) {
-    let pressTimer = 0;
-    // a pointer is down on the tool, and the click it ends with is its own
-    let down = false;
-    // that click comes after the pad opened, and is not a tap on the tool
-    let pressed = false;
-    const drawNew = () => {
-      window.clearTimeout(pressTimer);
-      pressed = down;
-      openSignature();
-    };
-    stampBtn.addEventListener('pointerdown', (e) => {
-      pressed = false;
-      if (e.button !== 0) return;
-      down = true;
-      pressTimer = window.setTimeout(drawNew, LONG_PRESS_MS);
-    });
-    for (const type of ['pointerup', 'pointerleave', 'pointercancel'] as const) {
-      stampBtn.addEventListener(type, () => {
-        window.clearTimeout(pressTimer);
-        // the click comes after pointerup, and still belongs to the press
-        if (type !== 'pointerup') down = false;
-      });
-    }
-    // by then the press is over, whether a click ended it or not
-    signDialog.addEventListener('close', () => {
-      pressed = false;
-      down = false;
-    });
-    stampBtn.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      if (!signDialog.open) drawNew();
-    });
-    stampBtn.addEventListener(
-      'click',
-      (e) => {
-        down = false;
-        if (!pressed) return;
-        pressed = false;
-        e.stopImmediatePropagation();
-      },
-      { capture: true },
-    );
-  }
-  signClearBtn.addEventListener('click', () => {
-    drawn = [];
-    paintPad();
-  });
-  signCancelBtn.addEventListener('click', () => signDialog.close());
-  signDoneBtn.addEventListener('click', doneSignature);
-  let signing = false;
-  signPad.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0) return;
-    signing = true;
-    signPad.setPointerCapture(e.pointerId);
-    drawn.push([e.offsetX, e.offsetY]);
-    paintPad();
-  });
-  signPad.addEventListener('pointermove', (e) => {
-    if (!signing || !e.isPrimary) return;
-    drawn.at(-1)?.push(e.offsetX, e.offsetY);
-    paintPad();
-  });
-  for (const type of ['pointerup', 'pointercancel'] as const) {
-    signPad.addEventListener(type, () => {
-      signing = false;
-    });
-  }
+  const stampBtn = toolBtns.find((b) => b.dataset.viewerTool === 'stamp');
+  if (stampBtn) signature.onClose(onLongPress(stampBtn, signature.open, signature.isOpen));
 
-  presentBtn.addEventListener('click', () => present(true));
-  presentStopBtn.addEventListener('click', () => present(false));
-  // Escape leaves the full screen of the browser, and the page does not see
-  // the key.
-  document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && presenting) present(false);
-  }, { signal });
-
-  scaleOpenBtn.addEventListener('click', () => showScale(scalePopup.hidden === true));
   pagedBtn.addEventListener('click', () => void setPaged(!paged));
   for (const b of pageStepBtns) {
     // The focus stays in the document, for its keys to turn on.
-    b.addEventListener('mousedown', (e) => e.preventDefault());
-    b.addEventListener('click', () => call('setPage', pageIndex + Number(b.dataset.viewerPageStep)));
+    keepFocus(b);
+    b.addEventListener('click', () => frame.call('setPage', pageIndex + Number(b.dataset.viewerPageStep)));
   }
-  // A press outside closes it, in the page here or in the document, which
-  // reports it as `press`; so do Escape and a scroll, as for the palette.
-  document.addEventListener('mousedown', (e) => {
-    const target = e.target as Node;
-    if (!scalePopup.hidden && !scalePopup.contains(target) && !scaleOpenBtn.contains(target)) showScale(false);
-  }, { signal });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !scalePopup.hidden) {
-      showScale(false);
-      scaleOpenBtn.focus();
-    }
-  }, { signal });
-  window.addEventListener('scroll', () => showScale(false), { capture: true, passive: true, signal });
-  window.addEventListener('resize', () => {
-    showScale(false);
-    showSheetMenu(null);
-  }, { signal });
-  for (const b of scaleStepBtns) {
-    b.addEventListener('click', () => {
-      const next = scaleStep(textScale ?? 1, Number(b.dataset.viewerScaleStep));
-      if (next !== null) setScale(next);
-    });
-  }
-  scaleLevel.addEventListener('click', () => setScale(1));
-
   // On a sheet, a second press sets the cells back to the alignment of their
   // value: text to the start, a number or a date to the right.
   for (const b of alignBtns) {
     b.addEventListener('click', () => {
       const off = sheet && b.getAttribute('aria-pressed') === 'true';
-      format({ align: off ? null : b.dataset.viewerAlign });
+      format({ align: off ? null : (b.dataset.viewerAlign as Alignment) });
     });
   }
+  /* The rows and columns of a sheet, at the selected cells. */
+  const SHEET_EDITS: Record<string, (where?: string) => void> = {
+    insertRows: (where) => frame.call('editing.insertRows', where as 'above' | 'below'),
+    deleteRows: () => frame.call('editing.deleteRows'),
+    insertColumns: (where) => frame.call('editing.insertColumns', where as 'left' | 'right'),
+    deleteColumns: () => frame.call('editing.deleteColumns'),
+  };
+  /* The same of the table of a text, at the cell of the caret. */
+  const TABLE_EDITS: Record<string, (request: InsertTableLinesRequest) => void> = {
+    insertRows: (request) => frame.call('editing.insertTableRow', request),
+    deleteRows: () => frame.call('editing.removeTableRow'),
+    insertColumns: (request) => frame.call('editing.insertTableColumn', request),
+    deleteColumns: () => frame.call('editing.removeTableColumn'),
+    removeTable: () => frame.call('editing.removeTable'),
+  };
   for (const b of structureBtns) {
     b.addEventListener('click', () => {
       const edit = b.dataset.viewerStructureCall ?? '';
       const where = b.dataset.viewerStructureWhere;
-      if (!sheet) call(`editing.${TABLE_EDITS[edit]}`, { after: where === 'below' || where === 'right' });
-      else if (where) call(`editing.${edit}`, where);
-      else call(`editing.${edit}`);
+      if (sheet) SHEET_EDITS[edit](where);
+      else TABLE_EDITS[edit]({ after: where === 'below' || where === 'right' });
     });
   }
 
   /* The page takes the slide the caret is in, or else the one shown. */
   async function moveSlide(by: number) {
-    const [at, count] = await Promise.all([ask('editing.currentSlide'), ask('getPageCount')]);
+    const [at, count] = await Promise.all([frame.ask('editing.currentSlide'), frame.ask('getPageCount')]);
     // Past either end is no move, and no refusal either.
-    if (at !== null && at + by >= 0 && at + by < count) call('editing.moveSlide', { by });
+    if (at !== null && at + by >= 0 && at + by < count) frame.call('editing.moveSlide', { by });
   }
   for (const b of slideBtns) {
     b.addEventListener('click', () => {
       const edit = b.dataset.viewerSlideCall;
-      if (edit === 'moveSlide') inTurn(() => moveSlide(Number(b.dataset.viewerSlideStep) || 0));
-      else if (edit === 'insertSlide') call('editing.insertSlide', { layout: Number(layoutSelect.value) || 0 });
-      else call(`editing.${edit}`, {});
+      if (edit === 'moveSlide') frame.inTurn(() => moveSlide(Number(b.dataset.viewerSlideStep) || 0));
+      else if (edit === 'insertSlide') frame.call('editing.insertSlide', { layout: Number(layoutSelect.value) || 0 });
+      else if (edit === 'removeSlide') frame.call('editing.removeSlide', {});
+      else frame.call('editing.insertTextBox', {});
     });
   }
 
   async function moveSheet(step: number) {
-    const to = (await ask('getPage')) + step;
-    if (to >= 0 && to < sheetNames.length) call('editing.moveSheet', { index: to });
+    const to = ((await frame.ask('getPage')) ?? 0) + step;
+    if (to >= 0 && to < sheetNames.length) frame.call('editing.moveSheet', { index: to });
   }
-  sheetNewBtn.addEventListener('click', () => call('editing.insertSheet', {}));
+  sheetNewBtn.addEventListener('click', () => frame.call('editing.insertSheet', {}));
   sheetMoreBtn.addEventListener('click', (e) => {
-    showSheetMenu(sheetMenu.hidden ? sheetMoreBtn : null);
-    if (e.detail === 0) sheetMenu.querySelector<HTMLButtonElement>('button:enabled')?.focus();
+    if (sheetMenuPopup.isOpen()) sheetMenuPopup.close();
+    else openSheetMenu(sheetMoreBtn, byKeyboard(e));
   });
   for (const b of sheetMoveBtns) {
-    b.addEventListener('click', (e) => {
-      showSheetMenu(null);
-      if (e.detail === 0) sheetMoreBtn.focus();
-      inTurn(() => moveSheet(Number(b.dataset.viewerSheetMove)));
+    b.addEventListener('click', () => {
+      sheetMenuPopup.close();
+      frame.inTurn(() => moveSheet(Number(b.dataset.viewerSheetMove)));
     });
   }
-  sheetDeleteBtn.addEventListener('click', (e) => {
-    showSheetMenu(null);
-    if (e.detail === 0) sheetMoreBtn.focus();
-    call('editing.removeSheet', {});
+  sheetDeleteBtn.addEventListener('click', () => {
+    sheetMenuPopup.close();
+    frame.call('editing.removeSheet', {});
   });
-  document.addEventListener('mousedown', (e) => {
-    const target = e.target as Node;
-    if (!sheetMenu.contains(target) && !sheetMoreBtn.contains(target)) showSheetMenu(null);
-  }, { signal });
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || sheetMenu.hidden) return;
-    showSheetMenu(null);
-    sheetMoreBtn.focus();
-  }, { signal });
   sizeSelect.addEventListener('change', () => {
     if (sizeSelect.value) format({ size: sizeSelect.value });
   });
@@ -3843,9 +3011,9 @@ export function mountViewer({
     b.addEventListener('click', () => stepSize(Number(b.dataset.viewerSizeStep)));
   }
   for (const b of groupBtns) {
-    b.addEventListener('click', (e) => openStripGroup(b.dataset.viewerGroup ?? null, e.detail === 0));
+    b.addEventListener('click', (e) => openStripGroup(b.dataset.viewerGroup ?? null, byKeyboard(e)));
   }
-  backBtn.addEventListener('click', (e) => openStripGroup(null, e.detail === 0));
+  backBtn.addEventListener('click', (e) => openStripGroup(null, byKeyboard(e)));
   new ResizeObserver(() => layoutStrip()).observe(tools);
 
   /*
@@ -3855,7 +3023,7 @@ export function mountViewer({
     annotator's `press` does it, and the page reports what is armed.
   */
   for (const b of toolBtns) {
-    b.addEventListener('click', () => sendTool(b.dataset.viewerTool ?? 'highlight'));
+    b.addEventListener('click', () => sendTool(b.dataset.viewerTool as AnnotationTool));
   }
 
   /*
@@ -3896,9 +3064,9 @@ export function mountViewer({
       paintBars();
       if (tool === 'color') textColourPicked = true;
     }
-    if (tool.startsWith('mark:')) sendTool(tool.slice(5), true);
+    if (tool.startsWith('mark:')) sendTool(tool.slice(5) as AnnotationTool, true);
     // The pen takes the colour at once, and a colour picked for it arms it.
-    else if (tool === 'pen') inTurn(() => arm('pen'));
+    else if (tool === 'pen') frame.inTurn(() => arm('pen'));
     else format({ [tool]: hex });
   }
 
@@ -3908,11 +3076,11 @@ export function mountViewer({
 
   textColorBtn.addEventListener('click', (e) => {
     const hex = colorInput.value;
-    const arrow = [...paletteOpenBtns].find((b) => b.dataset.viewerPaletteOpen === 'color');
+    const arrow = paletteOpenBtns.find((b) => b.dataset.viewerPaletteOpen === 'color');
     if (arrow && (!textColourPicked || hex === selectedColor)) {
-      openPalette('color', arrow, e.detail === 0);
+      openPalette('color', arrow, byKeyboard(e));
     } else {
-      closePalette();
+      palette.close();
       applyColour('color', hex);
     }
   });
@@ -3929,151 +3097,17 @@ export function mountViewer({
     input.addEventListener('change', () => applyColour(tool, input.value));
   }
   for (const b of paletteOpenBtns) {
-    b.addEventListener('click', (e) => openPalette(toolOf(b), b, e.detail === 0));
+    b.addEventListener('click', (e) => openPalette(toolOf(b), b, byKeyboard(e)));
   }
 
-  const RECENT_KEY = 'odr-recent-colors';
-
-  function recentColours(): string[] {
-    try {
-      const saved = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
-      return Array.isArray(saved) ? saved.filter((c) => /^#[0-9a-f]{6}$/.test(c)) : [];
-    } catch {
-      return [];
-    }
+  function openPalette(tool: string, from: HTMLElement, focus: boolean) {
+    const { input, none } = colourTools[tool];
+    const other = () => ('showPicker' in input ? input.showPicker() : (input as HTMLInputElement).click());
+    palette.open(from, { none, pick: (hex) => applyColour(tool, hex), other }, focus);
   }
 
-  function rememberColour(hex: string) {
-    const colour = hex.toLowerCase();
-    const recent = [colour, ...recentColours().filter((c) => c !== colour)].slice(0, 8);
-    try {
-      localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
-    } catch {
-      // a browser that keeps nothing keeps no recent colours
-    }
-  }
-
-  /*
-    The palette under the arrow of `tool`: the colours picked last, the
-    colours the page states once it has listed them, the apps' forty, no
-    colour where the tool can take it off, and the browser's picker. A pdf mark's
-    colour marks a selection once, or recolours the tool if it is armed.
-  */
-  let paletteTool: string | null = null;
-
-  /** The arrow that opened the palette, which the keyboard goes back to. */
-  let paletteOpener: HTMLElement | null = null;
-
-  function openPalette(tool: string, from: HTMLElement, fromKeyboard: boolean) {
-    if (paletteTool === tool && !palette.hidden) {
-      closePalette();
-      return;
-    }
-    paletteTool = tool;
-    const row = (label: string, pick: () => void) => {
-      const b = paletteButton(
-        'block w-full rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-container',
-        pick,
-      );
-      b.textContent = label;
-      return b;
-    };
-    const recent = recentColours();
-    const { none } = colourTools[tool];
-    palette.replaceChildren(
-      ...(recent.length
-        ? [paletteSection('recent', t('viewer.recentColors'), recent.map((hex) => ({ hex, name: hex })))]
-        : []),
-      paletteSection('all', t('viewer.colors'), palette40()),
-      ...(none ? [row(none, () => pickColour(null))] : []),
-      row(t('viewer.otherColor'), () => {
-        closePalette();
-        const input = colourTools[tool].input;
-        if (typeof input.showPicker === 'function') input.showPicker();
-        else input.click();
-      }),
-    );
-    const at = from.getBoundingClientRect();
-    palette.hidden = false;
-    palette.style.top = `${at.bottom + 4}px`;
-    palette.style.left = `${Math.max(8, Math.min(at.left - 8, window.innerWidth - palette.offsetWidth - 8))}px`;
-    for (const b of paletteOpenBtns) b.setAttribute('aria-expanded', String(b === from));
-    paletteOpener = from;
-    if (fromKeyboard) palette.querySelector('button')?.focus();
-    if (canEdit) ask('editing.documentColors').then(showPageColours, () => {});
-  }
-
-  /* The page's own colours, between the recent ones and the forty. */
-  function showPageColours(colours: unknown) {
-    if (palette.hidden || !Array.isArray(colours)) return;
-    const seen = new Set<string>();
-    const hexes = colours
-      .map((c) => String(c).toLowerCase())
-      .filter((c) => /^#[0-9a-f]{6}$/.test(c) && !seen.has(c) && seen.add(c))
-      .slice(0, 32);
-    if (!hexes.length || palette.querySelector('[data-palette-section="page"]')) return;
-    palette
-      .querySelector('[data-palette-section="all"]')
-      ?.before(paletteSection('page', t('viewer.pageColors'), hexes.map((hex) => ({ hex, name: hex }))));
-  }
-
-  function paletteSection(id: string, title: string, colours: { hex: string; name: string }[]) {
-    const box = document.createElement('div');
-    box.dataset.paletteSection = id;
-    const heading = document.createElement('p');
-    heading.textContent = title;
-    heading.className = 'mb-1.5 text-xs text-on-surface-variant';
-    const grid = document.createElement('div');
-    grid.className = 'mb-3 grid grid-cols-8 gap-1';
-    for (const { hex, name } of colours) {
-      const swatch = paletteButton('h-7 w-7 rounded-full border border-outline-variant', () => pickColour(hex));
-      swatch.style.background = hex;
-      swatch.title = name;
-      swatch.setAttribute('aria-label', name);
-      grid.append(swatch);
-    }
-    box.append(heading, grid);
-    return box;
-  }
-
-  function paletteButton(className: string, pick: () => void) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = className;
-    b.addEventListener('mousedown', keepFocus);
-    b.addEventListener('click', pick);
-    return b;
-  }
-
-  function pickColour(hex: string | null) {
-    const tool = paletteTool;
-    closePalette();
-    if (tool) applyColour(tool, hex);
-  }
-
-  function closePalette() {
-    if (palette.hidden) return;
-    const hadFocus = palette.contains(document.activeElement);
-    palette.hidden = true;
-    paletteTool = null;
-    for (const b of paletteOpenBtns) b.setAttribute('aria-expanded', 'false');
-    if (hadFocus) paletteOpener?.focus();
-  }
-
-  document.addEventListener('mousedown', (e) => {
-    const target = e.target as Node;
-    if (!palette.hidden && !palette.contains(target) && ![textColorBtn, ...paletteOpenBtns].some((b) => b.contains(target))) {
-      closePalette();
-    }
-  }, { signal });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !palette.hidden) closePalette();
-  }, { signal });
-  // a click into the document is the frame's, which reports it as `press`; and the palette
-  // stays where it opened, so a scroll closes it
-  window.addEventListener('scroll', () => closePalette(), { capture: true, passive: true, signal });
-  for (const b of undoBtns) b.addEventListener('click', () => call(canMark ? 'annotation.undo' : 'editing.undo'));
-  for (const b of redoBtns) b.addEventListener('click', () => call(canMark ? 'annotation.redo' : 'editing.redo'));
+  for (const b of undoBtns) b.addEventListener('click', () => frame.call(canMark ? 'annotation.undo' : 'editing.undo'));
+  for (const b of redoBtns) b.addEventListener('click', () => frame.call(canMark ? 'annotation.redo' : 'editing.redo'));
 
   printBtn.addEventListener('click', print);
   // Where the viewer is the whole page, a print of the page is meant for the
@@ -4086,41 +3120,7 @@ export function mountViewer({
     }, { signal });
   }
 
-  findOpenBtn.addEventListener('click', () => showFind(findStrip.hidden === true));
-  findCloseBtn.addEventListener('click', () => showFind(false));
-  findPreviousBtn.addEventListener('click', () => search(-1));
-  findNextBtn.addEventListener('click', () => search(1));
-  // A search per pause in the typing, not per key.
-  findText.addEventListener('input', () => {
-    window.clearTimeout(findTimer);
-    findTimer = window.setTimeout(() => search(0), 200);
-  });
-  findText.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      search(e.shiftKey ? -1 : 1);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      showFind(false);
-      currentFrame?.focus();
-    }
-  });
-
-  for (const b of [readOpenBtn, readPreviousBtn, readToggleBtn, readNextBtn, readCloseBtn]) {
-    b.addEventListener('mousedown', keepFocus);
-  }
-  readOpenBtn.addEventListener('click', () => showRead(readStrip.hidden === true));
-  readCloseBtn.addEventListener('click', () => showRead(false));
-  readPreviousBtn.addEventListener('click', () => call('readAloud.previous'));
-  readNextBtn.addEventListener('click', () => call('readAloud.next'));
-  readToggleBtn.addEventListener('click', () => reader.toggle());
-  readVoice.addEventListener('change', () => reader.pick(readVoice.value));
-
-  zoomInBtn.addEventListener('click', () => nudgeZoom(ZOOM_STEP));
-  zoomOutBtn.addEventListener('click', () => nudgeZoom(1 / ZOOM_STEP));
-  zoomLabel.addEventListener('click', () => call('resetZoom'));
-
-  reader.readVoices();
+  reading.readVoices();
 
   window.addEventListener('pagehide', () => teardown(true), { signal });
   document.addEventListener('visibilitychange', () => {
@@ -4154,15 +3154,12 @@ export function mountViewer({
     // An entry stands for its archive.
     state: () => ({ handle: currentHandle ?? parents[0]?.handle ?? null, origin, kept: keptId }),
     leave() {
-      if (signDialog.open) signDialog.close();
-      if (presenting) {
-        present(false);
-        paintPresenting(false);
-      }
-      closePalette();
-      showScale(false);
-      showSheetMenu(null);
-      showRead(false);
+      signature.close();
+      slideShow.end();
+      palette.close();
+      textSize.close();
+      sheetMenuPopup.close();
+      reading.stop();
       disarm();
       autosave.now();
     },

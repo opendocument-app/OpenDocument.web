@@ -9,6 +9,7 @@ import { ago, toneOf } from './files';
 import { t } from './strings';
 import { listCheckpoints, originOf, type Checkpoint, type Origin } from './checkpoints';
 import type { Viewer } from './viewer';
+import { createPopup } from './viewer/popup';
 
 /** Room for tabs and for two documents beside each other. */
 const WIDE = window.matchMedia('(min-width: 800px)');
@@ -124,6 +125,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   );
   count.title = t('viewer.openDocuments');
   count.setAttribute('aria-haspopup', 'dialog');
+  count.ariaExpanded = 'false';
   const splitBtn = iconButton('split', t('viewer.sideBySide'), ROUND);
   const addBtn = iconButton('add', t('viewer.openAnother'), ROUND);
   bar.append(tabs, count, splitBtn, addBtn);
@@ -136,6 +138,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   list.setAttribute('role', 'dialog');
   list.ariaLabel = t('viewer.openDocuments');
   document.body.append(list);
+  const listPopup = createPopup({ box: list, openers: () => [count], align: 'end' });
 
   const home = mountHome(homeRoot, { open, restore });
 
@@ -268,7 +271,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   const warned = new Set<Doc>();
 
   function bring(doc: Doc | null) {
-    showList(false);
+    listPopup.close();
     const before = active;
     if (before !== doc) before?.viewer.leave();
     if (before) before.seen = Date.now();
@@ -289,7 +292,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     if (doc.viewer.wouldDiscard()) {
       // The question is in the bar, and the list would cover it.
       if (doc !== active) show(doc);
-      else showList(false);
+      else listPopup.close();
       return;
     }
     remove(doc);
@@ -309,7 +312,9 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     }
     doc.viewer.dispose();
     doc.root.remove();
-    if (!list.hidden) showList(docs.length > 0);
+    if (!listPopup.isOpen()) return;
+    if (docs.length) showList();
+    else listPopup.close();
   }
 
   splitBtn.addEventListener('click', () => {
@@ -344,14 +349,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     return row;
   }
 
-  function showList(on: boolean) {
-    const focused = list.contains(document.activeElement);
-    list.hidden = !on;
-    count.setAttribute('aria-expanded', String(on));
-    if (!on) {
-      if (focused) count.focus();
-      return;
-    }
+  function showList() {
     const title = element('p', 'px-2 pb-1 pt-1.5 text-xs font-medium text-on-surface-variant');
     title.textContent = t('viewer.openDocuments');
     const add = element(
@@ -361,31 +359,21 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     add.innerHTML = svg(ICONS.add);
     add.append(t('viewer.openAFile'));
     add.addEventListener('click', () => {
-      showList(false);
+      listPopup.close();
       home.pick();
     });
     // The one shown, then the last seen. The tabs keep the order they opened in.
     const seen = (doc: Doc) => (doc === active ? Infinity : doc.seen);
     const rows = [...docs].sort((a, b) => seen(b) - seen(a) || 0);
     list.replaceChildren(title, ...rows.map(rowOf), add);
-    const box = count.getBoundingClientRect();
-    list.style.top = `${box.bottom + 6}px`;
-    list.style.left = `${Math.max(8, Math.min(box.right - list.offsetWidth, window.innerWidth - list.offsetWidth - 8))}px`;
-    list.querySelector('button')?.focus();
+    listPopup.open(count, { focus: true });
   }
 
-  count.addEventListener('click', () => showList(list.hidden === true));
-  document.addEventListener('mousedown', (e) => {
-    const target = e.target as Node;
-    if (!list.hidden && !list.contains(target) && !count.contains(target)) showList(false);
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !list.hidden) showList(false);
-  });
+  count.addEventListener('click', () => (listPopup.isOpen() ? listPopup.close() : showList()));
 
   /* A press on a half, outside of its document, which reports its own. */
   function touched(doc: Doc) {
-    if (!list.hidden) showList(false);
+    listPopup.close();
     if (doc !== active && two() && inPair(doc)) show(doc);
   }
 
@@ -522,7 +510,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   new ResizeObserver(() => {
     if (bar.clientWidth === width) return;
     width = bar.clientWidth;
-    showList(false);
+    listPopup.close();
     paintTabs();
   }).observe(bar);
   paint();
