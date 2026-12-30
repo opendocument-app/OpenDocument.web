@@ -5,36 +5,66 @@ test('edits a text, takes it back, and saves it', async ({ viewer }) => {
   await expect(viewer.el('save')).toBeHidden();
   await viewer.el('pen').click();
   await expect(viewer.el('save')).toBeDisabled();
-  await viewer.document.getByText('A sample document').first().click();
-  await viewer.page.keyboard.type('Zebra');
+  await viewer.typeAt('A sample document', 'X');
+  await expect(viewer.document.getByText('A sample document')).toHaveCount(0);
   await expect(viewer.el('save')).toBeEnabled();
 
   await viewer.el('undo').locator('visible=true').click();
-  await expect(viewer.document.getByText('Zebra')).toHaveCount(0);
-  await viewer.document.getByText('What you are looking at').first().click();
-  await viewer.page.keyboard.type('Quagga');
+  await expect(viewer.document.getByText('A sample document')).not.toHaveCount(0);
+  await viewer.typeAt('What you are looking at', 'Quagga');
 
   const saved = await viewer.save();
   expect(await textOf(saved, 'sample.odt')).toContain('Quagga');
   await expect(viewer.el('save')).toBeDisabled();
 
   // The page goes on, and a second save has both changes.
-  await viewer.document.getByText('Quagga').first().click();
-  await viewer.page.keyboard.type('Okapi');
+  await viewer.typeAt('A sample document', 'Okapi');
   const again = await textOf(await viewer.save(), 'sample.odt');
-  expect(again).toMatch(/Quagga|Okapi/);
+  expect(again).toContain('Quagga');
   expect(again).toContain('Okapi');
 });
+
+for (const { name, at } of [
+  { name: 'sample.docx', at: 'What you are looking at' },
+  { name: 'sample.pptx', at: 'A sample presentation' },
+]) {
+  test(`saves a changed ${name}`, async ({ viewer }) => {
+    await viewer.open(name);
+    await viewer.el('pen').click();
+    await viewer.typeAt(at, 'Zebra');
+    expect(await textOf(await viewer.save(), name)).toContain('Zebra');
+    await expect(viewer.el('save')).toBeDisabled();
+  });
+}
+
+for (const name of ['sample.ods', 'sample.xlsx']) {
+  test(`saves a changed cell of ${name} with what depends on it`, async ({ viewer }) => {
+    await viewer.open(name);
+    await viewer.el('pen').click();
+    const row = viewer.document.locator('tr').filter({ hasText: 'Canoe rental' });
+    await row.locator('td').filter({ hasText: /^3$/ }).click();
+    await viewer.page.keyboard.type('5');
+    await viewer.page.keyboard.press('Enter');
+    await expect(row).toContainText('75.00');
+    expect(await textOf(await viewer.save(), name)).toMatch(/Canoe rental\t5\t15\.00\t75\.00/);
+    await expect(viewer.el('save')).toBeDisabled();
+  });
+}
 
 test('warns once before changes are dropped', async ({ viewer }) => {
   await viewer.open('sample.odt');
   await viewer.el('pen').click();
-  await viewer.document.getByText('A sample document').first().click();
-  await viewer.page.keyboard.type('Zebra');
+  await viewer.typeAt('A sample document', 'Zebra');
   await expect(viewer.el('save')).toBeEnabled();
   await viewer.el('reset').click();
   await expect(viewer.el('alert')).toContainText('never saved');
   await expect(viewer.el('filename')).toHaveText('sample.odt');
+  await viewer.el('reset').click();
+  await expect(viewer.el('actions')).toBeVisible();
+  await expect(viewer.el('pen')).toBeHidden();
+
+  // Without a change there is nothing to warn about.
+  await viewer.open('sample.odt');
   await viewer.el('reset').click();
   await expect(viewer.el('actions')).toBeVisible();
 });
@@ -50,10 +80,10 @@ test('formats the selection and shows what it has', async ({ viewer }) => {
   await viewer.el('font').selectOption('Georgia');
   await expect(viewer.el('font')).toHaveValue('Georgia');
 
-  await viewer.el('palette-open', 'color').click();
+  await viewer.openPopup(viewer.el('palette-open', 'color'));
   await viewer.el('palette').getByRole('button', { name: 'Red', exact: true }).click();
   await expect(viewer.el('palette')).toBeHidden();
-  await viewer.el('palette-open', 'color').click();
+  await viewer.openPopup(viewer.el('palette-open', 'color'));
   await expect(viewer.el('palette').locator('[data-palette-section="recent"]')).toBeVisible();
   await viewer.page.keyboard.press('Escape');
   await expect(viewer.el('palette')).toBeHidden();
@@ -97,10 +127,10 @@ test('adds, moves and deletes a sheet', async ({ viewer }) => {
   const added = await tabs.nth(before).textContent();
   await tabs.nth(before).click();
   await expect(tabs.nth(before)).toHaveAttribute('aria-selected', 'true');
-  await viewer.el('sheet-more').click();
+  await viewer.openPopup(viewer.el('sheet-more'));
   await viewer.el('sheet-move', '-1').click();
   await expect(tabs.nth(before - 1)).toHaveText(added!);
-  await viewer.el('sheet-more').click();
+  await viewer.openPopup(viewer.el('sheet-more'));
   await viewer.el('sheet-delete').click();
   await expect(tabs).toHaveCount(before);
 });
@@ -113,7 +143,7 @@ test('adds a slide in the overview', async ({ viewer }) => {
   await expect(parts).not.toHaveCount(0);
   const before = await parts.count();
   await expect(parts.first().locator('iframe')).toHaveCount(1);
-  await parts.first().locator('[aria-haspopup=menu]').click();
+  await viewer.openPopup(parts.first().locator('[aria-haspopup=menu]'));
   await viewer.el('part', 'new').click();
   await expect(parts).toHaveCount(before + 1);
 });
@@ -129,7 +159,7 @@ test('marks a pdf, changes its pages, and saves both', async ({ viewer }) => {
   const parts = viewer.el('overview-list').locator('li');
   await expect(parts).not.toHaveCount(0);
   const before = await parts.count();
-  await parts.first().locator('[aria-haspopup=menu]').click();
+  await viewer.openPopup(parts.first().locator('[aria-haspopup=menu]'));
   await viewer.el('part', 'new').click();
   await expect(parts).toHaveCount(before + 1);
 
@@ -169,8 +199,7 @@ test('starts an empty document in the edit mode', async ({ viewer }) => {
 test('restores changes that were never saved', async ({ viewer }) => {
   await viewer.open('sample.odt');
   await viewer.el('pen').click();
-  await viewer.document.getByText('A sample document').first().click();
-  await viewer.page.keyboard.type('Zebra');
+  await viewer.typeAt('A sample document', 'Zebra');
   await expect(viewer.el('save')).toBeEnabled();
   const stored = () =>
     viewer.page.evaluate(
@@ -194,18 +223,6 @@ test('restores changes that were never saved', async ({ viewer }) => {
   await expect.poll(stored).toBe(0);
 });
 
-test('saves an edited cell with what depends on it', async ({ viewer }) => {
-  await viewer.open('sample.ods');
-  await viewer.el('pen').click();
-  const cell = viewer.document.locator('td').filter({ hasText: /^\d+$/ }).first();
-  await cell.click();
-  await viewer.page.keyboard.type('4242');
-  await viewer.page.keyboard.press('Enter');
-  await expect(viewer.el('save')).toBeEnabled();
-  expect(await textOf(await viewer.save(), 'sample.ods')).toMatch(/4[.,]?242/);
-  await expect(viewer.el('save')).toBeDisabled();
-});
-
 test('saves a cell that is still open', async ({ viewer }) => {
   await viewer.open('sample.csv');
   await viewer.el('pen').click();
@@ -227,6 +244,14 @@ test('draws on a text with the pen', async ({ viewer }) => {
   const pen = viewer.el('draw', 'pen');
   await pen.click();
   await expect(pen).toHaveAttribute('aria-pressed', 'true');
+  const at = (await viewer.document.getByText('What you are looking at').first().boundingBox())!;
+  const lines = await viewer.document.locator('svg path').count();
+  await viewer.page.mouse.move(at.x + 20, at.y + 5);
+  await viewer.page.mouse.down();
+  await viewer.page.mouse.move(at.x + 120, at.y + 25, { steps: 5 });
+  await viewer.page.mouse.up();
+  await expect(viewer.document.locator('svg path')).not.toHaveCount(lines);
+  await expect(viewer.el('save')).toBeEnabled();
   await pen.click();
   await expect(pen).toHaveAttribute('aria-pressed', 'false');
 });
@@ -267,6 +292,7 @@ test('moves a slide by a drag in the overview', async ({ viewer }) => {
   await mouse.down();
   await mouse.move(to.x + to.width / 2, to.y + to.height - 4, { steps: 5 });
   await mouse.up();
-  await expect(viewer.el('undo').locator('visible=true').first()).toBeEnabled();
   await expect(viewer.el('save')).toBeEnabled();
+  const text = await textOf(await viewer.save(), 'sample.odp');
+  expect(text).toMatch(/Slide by slide.*A sample presentation.*Now try your own/s);
 });

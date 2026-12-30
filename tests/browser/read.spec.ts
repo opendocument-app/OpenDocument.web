@@ -25,31 +25,17 @@ test('zooms in steps and back to the fit', async ({ viewer }) => {
 
 test('opens the next text at the size picked last', async ({ viewer }) => {
   await viewer.open('sample.odt');
-  // Chrome can give a press on a popup that has just opened to the frame
-  // under it, which closes the popup.
-  await expect(async () => {
-    if (await viewer.el('scale').isHidden()) await viewer.el('scale-open').click();
-    await viewer.el('scale-step', '1').click({ timeout: 500 });
-    await expect(viewer.el('scale-level')).toHaveText('115%', { timeout: 500 });
-  }).toPass();
+  await viewer.openPopup(viewer.el('scale-open'));
+  await viewer.el('scale-step', '1').click();
+  await expect(viewer.el('scale-level')).toHaveText('115%');
   await viewer.page.keyboard.press('Escape');
   await expect(viewer.el('scale')).toBeHidden();
   await viewer.page.reload();
   await viewer.open('sample.docx');
-  await viewer.el('scale-open').click();
+  await viewer.openPopup(viewer.el('scale-open'));
   await expect(viewer.el('scale-level')).toHaveText('115%');
   await viewer.el('scale-level').click();
   await expect(viewer.el('scale-level')).toHaveText('100%');
-});
-
-test('shows a text page by page', async ({ viewer }) => {
-  await viewer.open('sample.odt');
-  await viewer.el('paged').click();
-  await expect(viewer.el('page-turn')).toBeVisible();
-  await expect(viewer.el('page-number')).toHaveText(/^1 \/ \d+$/);
-  await expect(viewer.el('paged')).toHaveAttribute('aria-pressed', 'true');
-  await viewer.el('paged').click();
-  await expect(viewer.el('page-turn')).toBeHidden();
 });
 
 test('presents the slides', async ({ viewer }) => {
@@ -77,7 +63,7 @@ test('takes its keys and presses from the document', async ({ viewer }) => {
   await viewer.page.keyboard.press('Escape');
   await expect(viewer.el('find')).toBeHidden();
   await viewer.el('pen').click();
-  await viewer.el('palette-open', 'color').click();
+  await viewer.openPopup(viewer.el('palette-open', 'color'));
   await expect(viewer.el('palette')).toBeVisible();
   await viewer.document.getByText('A sample document').first().click();
   await expect(viewer.el('palette')).toBeHidden();
@@ -85,17 +71,19 @@ test('takes its keys and presses from the document', async ({ viewer }) => {
   await expect(viewer.el('strip')).toBeHidden();
 });
 
-test('keeps a text page by page over an edit', async ({ viewer }) => {
+test('shows a text page by page, also after an edit', async ({ viewer }) => {
   await viewer.open('sample.odt');
-  await viewer.el('paged').click();
-  await expect(viewer.el('page-turn')).toBeVisible();
+  const paged = viewer.el('paged');
+  await paged.click();
+  await expect(viewer.el('page-number')).toHaveText(/^1 \/ \d+$/);
+  await expect(paged).toHaveAttribute('aria-pressed', 'true');
   await viewer.el('pen').click();
-  await expect(viewer.el('paged')).toBeHidden();
-  await viewer.document.getByText('A sample document').first().click();
-  await viewer.page.keyboard.type('Zebra');
+  await expect(paged).toBeHidden();
+  await viewer.typeAt('A sample document', 'Zebra');
   await viewer.save();
   await viewer.el('pen').click();
-  await viewer.el('paged').click();
+  await expect(viewer.el('page-number')).toBeVisible();
+  await paged.click();
   await expect(viewer.el('page-turn')).toBeHidden();
   await expect(viewer.document.getByText('Zebra')).not.toHaveCount(0);
 });

@@ -39,6 +39,19 @@ export class ViewerPage {
     await expect(this.el('zoom')).toBeVisible();
   }
 
+  /** Opens a popup with its button. Until the popup is painted, Chrome can
+      give a press on it to the frame that is under it. */
+  async openPopup(button: Locator) {
+    await button.click();
+    await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+
+  /** Types into the document where it says `at`. The pen is down. */
+  async typeAt(at: string, text: string) {
+    await this.document.getByText(at).first().click();
+    await this.page.keyboard.type(text);
+  }
+
   async save(): Promise<Uint8Array> {
     const [download] = await Promise.all([this.page.waitForEvent('download'), this.el('save').click()]);
     return bytesOf(download);
