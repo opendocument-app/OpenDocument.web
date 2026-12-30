@@ -31,7 +31,7 @@ export interface ReaderOptions {
   onEnd(failed: boolean): void;
 }
 
-export function createReader({ progress, done, onVoices, onPause, onEnd }: ReaderOptions) {
+export function createReader({ progress, done, onVoices, onPause, onEnd }: ReaderOptions, signal: AbortSignal) {
   const synth: SpeechSynthesis | undefined = window.speechSynthesis;
   let voices: SpeechSynthesisVoice[] = [];
   /** The voice picked in the strip; null follows the document's language. */
@@ -93,8 +93,13 @@ export function createReader({ progress, done, onVoices, onPause, onEnd }: Reade
       queue = queue.filter((e) => e !== entry);
       done(id);
     };
-    speech.onerror = () => {
-      if (live.has(speech)) fail();
+    // The documents share one voice: another one that starts to read ends this one.
+    speech.onerror = (e) => {
+      if (!live.has(speech)) return;
+      if (e.error !== 'interrupted' && e.error !== 'canceled') return fail();
+      queue = [];
+      live = new Set();
+      onEnd(false);
     };
     synth.speak(speech);
   }
@@ -117,7 +122,7 @@ export function createReader({ progress, done, onVoices, onPause, onEnd }: Reade
     onPause();
   }
 
-  synth?.addEventListener?.('voiceschanged', readVoices);
+  synth?.addEventListener?.('voiceschanged', readVoices, { signal });
 
   return {
     /** Call it once the page can take `onVoices`. */

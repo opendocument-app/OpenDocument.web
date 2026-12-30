@@ -459,7 +459,9 @@ export interface Viewer {
   pick(): void;
   /** Says on the start screen what did not open. */
   fail(message: string, detail: string): void;
-  /** Looks for checkpoints again. */
+  /** Says it over the document. False where a question is there already. */
+  warn(message: string): boolean;
+  /** The start screen shows again: looks for checkpoints, and what did not open is old. */
   refresh(): void;
   /** The file of the document, and the checkpoint it came from. */
   state(): { handle: FileSystemFileHandle | null; origin: Origin | null; kept: string | null };
@@ -789,8 +791,10 @@ export function mountViewer({
       showRead(false);
       if (failed) showAlert(t('viewer.voiceFailed'), 'warn');
     },
-  });
+  }, signal);
 
+  /** False for a document beside or behind the one in use: it must not take the focus. */
+  const inFront = () => pane?.isActive() !== false;
   const dirty = () => editDirty || engineDirty || marksDirty || taken.length > 0 || restored;
 
   /* `*` because the frame has no origin to name. */
@@ -915,7 +919,7 @@ export function mountViewer({
     lockIcon.hidden = false;
     passwordForm.hidden = false;
     passwordInput.value = '';
-    passwordInput.focus();
+    if (inFront()) passwordInput.focus();
     return new Promise((resolve) => {
       passwordAnswer = resolve;
     });
@@ -1000,6 +1004,8 @@ export function mountViewer({
     if (message && tone === 'warn' && !actions.length) {
       alertTimer = window.setTimeout(() => showAlert(null), 6000);
     }
+    // Its bar does not show now. The question of a close comes to the front itself.
+    if (message && tone === 'error' && !inFront() && message !== t('viewer.unsavedWarning')) pane?.onAlert(message);
   }
 
   /*
@@ -1434,7 +1440,7 @@ export function mountViewer({
       if (on && sheet) call('editing.loadFormulas');
     }
     if (on && keepsChanges) maker.warm();
-    if (on) currentFrame?.focus();
+    if (on && inFront()) currentFrame?.focus();
   }
 
   /** The colour a marking tool uses, from its own input. */
@@ -1460,6 +1466,8 @@ export function mountViewer({
   */
   function sendTool(tool: string | null, recolor = false, fresh = false) {
     if (tool === 'stamp') {
+      // another document may have kept one since
+      signature ??= keptSignature();
       if (!signature) {
         openSignature();
         return;
@@ -1632,7 +1640,7 @@ export function mountViewer({
       const image = await pictureOf(file);
       if (currentFrame !== frame) return;
       call('editing.insertImage', image);
-      currentFrame?.focus();
+      if (inFront()) currentFrame?.focus();
     } catch (e) {
       showAlert(
         e instanceof RangeError
@@ -2370,14 +2378,17 @@ export function mountViewer({
     printing = true;
     // A browser names a print, and the pdf it saves one as, after the page.
     pageTitle = document.title;
-    document.title = currentName.replace(/\.[^.]+$/, '') || currentName;
+    document.title = printTitle();
     paintChrome();
     post({ odrViewer: true, type: 'print' });
   }
 
+  const printTitle = () => currentName.replace(/\.[^.]+$/, '') || currentName;
+
   function donePrinting() {
     printing = false;
-    if (pageTitle !== null) document.title = pageTitle;
+    // Another document that came to the front meanwhile has its own.
+    if (pageTitle !== null && document.title === printTitle()) document.title = pageTitle;
     pageTitle = null;
   }
 
@@ -2417,6 +2428,9 @@ export function mountViewer({
         if (JSON.parse(m.value).ops.length) taken.push(m.value);
         answered(m);
         paintChrome();
+        break;
+      case 'focus':
+        pane?.onTouch();
         break;
       case 'press':
         pane?.onTouch();
@@ -4106,10 +4120,28 @@ export function mountViewer({
     restore,
     pick: () => void pick(),
     fail: (message, detail) => setIdle(message, detail, true),
-    refresh: () => void paintKept(),
+    warn(message) {
+      if (alertNote.querySelector('button')) return false;
+      showAlert(message, 'warn');
+      return true;
+    },
+    refresh: () => {
+      setIdle(idleTitle, idleHint);
+      void paintKept();
+    },
     lookAgain,
-    state: () => ({ handle: currentHandle, origin, kept: keptId }),
+    // An entry stands for its archive.
+    state: () => ({ handle: currentHandle ?? parents[0]?.handle ?? null, origin, kept: keptId }),
     leave() {
+      if (signDialog.open) signDialog.close();
+      if (presenting) {
+        present(false);
+        paintPresenting(false);
+      }
+      closePalette();
+      showScale(false);
+      showSheetMenu(null);
+      showRead(false);
       disarm();
       autosave.now();
     },

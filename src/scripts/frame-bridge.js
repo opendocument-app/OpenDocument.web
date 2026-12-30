@@ -160,6 +160,7 @@
 
   // A press in the document closes what the page has open over it, such as the palette.
   document.addEventListener('pointerdown', function () { post({ type: 'press' }); }, true);
+  window.addEventListener('focus', function () { post({ type: 'focus' }); });
 
   /*
     Escape leaves whatever mode the pen turned on, unless something in the

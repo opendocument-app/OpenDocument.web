@@ -50,6 +50,8 @@ export interface PaneEvents {
   /** The document is on the screen, or went from it. */
   onShown(): void;
   isActive(): boolean;
+  /** It says something while its bar does not show. */
+  onAlert(message: string): void;
 }
 
 export interface ShellOptions {
@@ -178,7 +180,27 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     return tab;
   }
 
+  /* New tabs under a pressed pointer would take the click away. So they wait
+     until it is up. */
+  let pressed = false;
+  let waiting = false;
+  tabs.addEventListener('pointerdown', () => (pressed = true));
+  const up = () => {
+    if (!pressed) return;
+    // The click comes after it.
+    window.setTimeout(() => {
+      pressed = false;
+      if (waiting) paintTabs();
+    });
+  };
+  for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, up);
+  window.addEventListener('pointermove', (e) => {
+    if (!e.buttons) up();
+  });
+
   function paintTabs() {
+    waiting = pressed;
+    if (pressed) return;
     const many = docs.length > (active ? 1 : 0);
     const wide = WIDE.matches;
     tabs.hidden = !(wide && many);
@@ -217,11 +239,18 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     const root = active?.root ?? homeRoot;
     const opened = root.querySelector('[data-viewer-open]:not([hidden])') !== null;
     const at = root.querySelector(opened ? '[data-viewer-tabs]' : '[data-shell-tabs]');
+    // The bar loses the focus as it moves, and the tabs as they are made again.
+    const focused = bar.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
     if (at && bar.parentElement !== at) {
       at.append(bar);
       if (end) at.closest('[data-pane-head]')!.firstElementChild!.append(end);
     }
     paintTabs();
+    if (focused && !bar.contains(document.activeElement)) {
+      const tab = tabs.querySelector<HTMLElement>('[aria-selected=true], [role=tab]');
+      const next = tabs.contains(focused) || !bar.contains(focused) || focused.hidden ? (tab ?? count) : focused;
+      next.focus();
+    }
     shown(active?.name ?? null);
   }
 
@@ -254,7 +283,9 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
 
   function close(doc: Doc) {
     if (doc.viewer.wouldDiscard()) {
+      // The question is in the bar, and the list would cover it.
       if (doc !== active) show(doc);
+      else showList(false);
       return;
     }
     remove(doc);
@@ -419,8 +450,10 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   function failed(doc: Doc, message?: string, detail = '') {
     // Closed while it was opening.
     if (!docs.includes(doc)) return;
+    const inUse = doc !== active ? active : null;
     remove(doc);
     if (!message) return;
+    if (inUse?.viewer.warn(`${message} ${detail}`.trim())) return;
     show(null);
     home.fail(message, detail);
   }
@@ -448,6 +481,9 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
         if (doc === active) paint();
       },
       isActive: () => doc === active,
+      onAlert: (message) => {
+        active?.viewer.warn(message.includes(doc.name) ? message : `${doc.name}: ${message}`);
+      },
     });
     root.querySelector('[data-pane-main]')!.addEventListener('pointerdown', () => touched(doc));
     root.querySelector('[data-pane-foot]')!.addEventListener('pointerdown', () => touched(doc));
@@ -456,11 +492,13 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     run(doc, job);
   }
 
-  /* A document without changes that nobody saw for a day. */
+  /* A document without changes that nobody saw for a day. Without a handle it stays, because the
+     recent files do not have it. */
   function tidy() {
     if (WIDE.matches) return;
     for (const doc of [...docs]) {
-      if (doc !== active && !doc.dirty && Date.now() - doc.seen > UNSEEN) remove(doc);
+      const isUnseen = doc !== active && Date.now() - doc.seen > UNSEEN;
+      if (isUnseen && !doc.dirty && !doc.loading && doc.viewer.state().handle) remove(doc);
     }
   }
   window.setInterval(tidy, 60 * 60 * 1000);

@@ -207,6 +207,13 @@ const pill =
   [data-pane='away'] > [data-pane-main] {
     visibility: hidden;
   }
+  /* A half too narrow for the overview beside its page: over that half only. */
+  [data-split] [data-pane-main] {
+    position: relative;
+  }
+  [data-split] :not([data-beside]) > [data-viewer-overview] {
+    position: absolute;
+  }
   /* The half the toolbar acts on. */
   [data-split] [data-pane-main] {
     border-top: 2px solid transparent;
