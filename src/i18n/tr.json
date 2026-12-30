@@ -380,7 +380,6 @@
     "backTo": "{name} belgesine dön",
     "couldNotReadEntry": "{name}, {archive} arşivinden okunamadı — {detail}",
     "cannotShowEntry": "{name} burada gösterilemiyor. Yanındaki ↓ onu kaydeder.",
-    "viewerFailed": "Görüntüleyicide bir sorun oluştu.",
     "sampleFailed": "Örnek indirilemedi",
     "expandEmpty": "Tam ekran görüntüleyiciyi açın — boş başlar, dosyayı orada yeniden seçin.",
     "pageDeleted": "Sayfa {page} silindi. Geri al ile geri getirebilirsiniz.",

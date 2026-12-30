@@ -380,7 +380,6 @@
     "backTo": "Terug naar {name}",
     "couldNotReadEntry": "{name} kon niet worden gelezen uit {archive} – {detail}",
     "cannotShowEntry": "{name} kan hier niet worden weergegeven. Met de ↓ ernaast sla je het op.",
-    "viewerFailed": "Er ging iets mis in de viewer.",
     "sampleFailed": "Het voorbeeld kon niet worden opgehaald",
     "expandEmpty": "Open de viewer op volledig scherm – die begint leeg, dus kies het bestand daar opnieuw.",
     "pageDeleted": "Pagina {page} is verwijderd. Met Ongedaan maken komt die terug.",

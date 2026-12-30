@@ -7,7 +7,7 @@
   what to do; the page reports what it did, the session takes that down, and
   `paint` shows the session on every control.
 */
-import type { EditingCapabilities, EditRefusedReason, PageCapabilities } from '@opendocument/odr-core/page';
+import type { EditingCapabilities, PageCapabilities } from '@opendocument/odr-core/page';
 import type { Checkpoint, Origin } from '../checkpoints';
 import { t } from '../strings';
 import { createAlert } from './alert';
@@ -26,6 +26,7 @@ import { createPaging } from './paging';
 import type { Panel } from './panel';
 import { createPrinting } from './printing';
 import { createReading } from './reading';
+import { refusalOf } from './refusals';
 import { createSaving } from './saving';
 import { createSearch } from './search';
 import { newSession, type Session } from './session';
@@ -97,25 +98,6 @@ export interface DocumentView {
   leave(): void;
   dispose(): void;
 }
-
-/*
-  What a refused edit says here. The page reports a reason and an English
-  message meant for a console; the wording a visitor sees is the host's, and
-  this is the host.
-*/
-const REFUSALS: Partial<Record<EditRefusedReason, string>> = {
-  formula: 'viewer.refusedFormula',
-  formulaInput: 'viewer.refusedFormulaInput',
-  formulaInvalid: 'viewer.refusedFormulaInvalid',
-  array: 'viewer.refusedArray',
-  rich: 'viewer.refusedRich',
-  readOnly: 'viewer.refusedReadOnly',
-  unsupportedEdit: 'viewer.refusedUnsupported',
-  range: 'viewer.refusedRange',
-  outOfScope: 'viewer.refusedOutOfScope',
-  sheetCut: 'viewer.refusedSheetCut',
-  lastPage: 'viewer.refusedLastSlide',
-};
 
 const NO_EDITING: Pick<EditingCapabilities, 'gestures' | 'formats'> = { gestures: [], formats: [] };
 
@@ -582,8 +564,3 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     },
   };
 }
-
-const refusalOf = (reason: EditRefusedReason, message: string) => {
-  const key = REFUSALS[reason];
-  return key ? t(key) : message || t('viewer.refused');
-};

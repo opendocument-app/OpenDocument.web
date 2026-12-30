@@ -7,10 +7,11 @@
 
   It carries the same `data-viewer-*` elements as `Panel.astro`, because the
   viewer finds its idle, busy, error and password states by those attributes.
-  The recent files are not the viewer's business: `web-app.ts` fills
+  The recent files are not the viewer's business: `web/app.ts` fills
   `data-web-recent` from the handles it keeps.
 */
 import Icon from '../Icon.astro';
+import PasswordForm from './PasswordForm.astro';
 import { pageContext } from '../../i18n';
 
 const { t } = pageContext(Astro.url);
@@ -115,32 +116,7 @@ const ink = {
         </div>
       </div>
 
-      <form data-viewer-password hidden class="mt-6 flex w-full max-w-sm flex-col gap-3">
-        <input
-          data-viewer-password-input
-          aria-label={t('viewer.password')}
-          type="password"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder={t('viewer.password')}
-          class="w-full rounded-full border border-outline-variant bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
-        />
-        <div class="flex items-center gap-3">
-          <button
-            type="submit"
-            class="rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
-          >
-            {t('viewer.open')}
-          </button>
-          <button
-            data-viewer-password-cancel
-            type="button"
-            class="rounded-full border border-outline-variant px-5 py-2.5 text-sm font-medium transition-colors hover:bg-surface-container"
-          >
-            {t('viewer.cancel')}
-          </button>
-        </div>
-      </form>
+      <PasswordForm />
 
       <div data-viewer-actions class="mt-10 flex flex-col gap-10">
         <!-- Changes nobody saved, from before a crash. The viewer fills it. -->
@@ -251,7 +227,7 @@ const ink = {
           </div>
         </section>
 
-        <!-- Filled by `web-app.ts`. Shown only where the browser can keep a
+        <!-- Filled by `web/app.ts`. Shown only where the browser can keep a
              handle to a file, which is Chromium. -->
         <section data-web-recent hidden aria-labelledby="home-recent">
           <h2 id="home-recent" class="mb-4 text-sm font-medium text-on-surface-variant">{t('web.recent')}</h2>

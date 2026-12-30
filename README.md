@@ -37,7 +37,7 @@ registered in a build.
 | `src/scripts/shell.ts` | several documents on `/web`: a pane and a viewer each, the tabs, side by side |
 | `src/scripts/autosave.ts`, `checkpoints.ts` | when unsaved changes are kept, and where in the browser |
 | `src/scripts/frame-bridge.js` | the script injected into the document frame; tells `viewer.ts` what core does not |
-| `src/scripts/web-app.ts` | PWA features: launched files, install button, updates, recent files |
+| `src/scripts/web/app.ts` | PWA features: launched files, install button, updates, recent files |
 | `src/components/viewer/` | viewer markup shared by the pages |
 | `src/data/links.ts` | every outbound URL |
 | `src/styles/global.css` | design tokens (the Android app's Material 3 colours) |

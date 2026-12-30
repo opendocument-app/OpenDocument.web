@@ -2,11 +2,12 @@
 /*
   The pages of a pdf, the slides of a presentation or the sheets of a workbook,
   beside the document in a wide window and over it on a phone. The document's
-  frame goes into the slot. The script is `src/scripts/overview.ts`; the viewer
+  frame goes into the slot. The script is `src/scripts/viewer/overview.ts`; the viewer
   sets the title and picks the entries of the menu.
 */
 import Icon from '../Icon.astro';
 import { pageContext } from '../../i18n';
+import { menuRow, round } from './styles';
 
 const { t } = pageContext(Astro.url);
 
@@ -14,11 +15,6 @@ interface Props {
   class?: string;
 }
 const { class: className = 'h-full' } = Astro.props;
-
-const round =
-  'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-outline transition-colors hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent';
-const row =
-  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-container disabled:opacity-40 disabled:hover:bg-transparent';
 ---
 
 <div class:list={['flex w-full', className]}>
@@ -57,19 +53,19 @@ const row =
   role="menu"
   class="fixed z-50 w-52 rounded-xl border border-outline-variant bg-surface p-1.5 text-on-surface shadow-lg"
 >
-  <button data-viewer-part="turn" role="menuitem" type="button" class={row}>
+  <button data-viewer-part="turn" role="menuitem" type="button" class={menuRow}>
     <Icon name="pageRotate" class="h-4 w-4" /><span></span>
   </button>
-  <button data-viewer-part="new" role="menuitem" type="button" class={row}>
+  <button data-viewer-part="new" role="menuitem" type="button" class={menuRow}>
     <Icon name="pageAdd" class="h-4 w-4" /><span></span>
   </button>
-  <button data-viewer-part="up" role="menuitem" type="button" class={row}>
+  <button data-viewer-part="up" role="menuitem" type="button" class={menuRow}>
     <Icon name="chevron" class="h-4 w-4 rotate-180" /><span></span>
   </button>
-  <button data-viewer-part="down" role="menuitem" type="button" class={row}>
+  <button data-viewer-part="down" role="menuitem" type="button" class={menuRow}>
     <Icon name="chevron" class="h-4 w-4" /><span></span>
   </button>
-  <button data-viewer-part="delete" role="menuitem" type="button" class={row}>
+  <button data-viewer-part="delete" role="menuitem" type="button" class={menuRow}>
     <Icon name="pageDelete" class="h-4 w-4" /><span></span>
   </button>
 </div>

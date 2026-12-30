@@ -380,7 +380,6 @@
     "backTo": "返回 {name}",
     "couldNotReadEntry": "无法从 {archive} 中读取 {name} — {detail}",
     "cannotShowEntry": "无法在此显示 {name}。点击旁边的 ↓ 可保存它。",
-    "viewerFailed": "查看器内部出错。",
     "sampleFailed": "无法获取示例文件",
     "expandEmpty": "打开全屏查看器 — 它会以空白状态启动，请在那里重新选择文件。",
     "pageDeleted": "第 {page} 页已删除。撤销即可恢复。",

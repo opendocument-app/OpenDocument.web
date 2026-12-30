@@ -380,7 +380,6 @@
     "backTo": "Ar ais go {name}",
     "couldNotReadEntry": "Níorbh fhéidir {name} a léamh ó {archive} — {detail}",
     "cannotShowEntry": "Ní féidir {name} a thaispeáint anseo. Sábhálann an ↓ in aice leis é.",
-    "viewerFailed": "Chuaigh rud éigin mícheart taobh istigh den amharcán.",
     "sampleFailed": "Níorbh fhéidir an sampla a fháil",
     "expandEmpty": "Oscail an t-amharcán lánscáileáin — tosaíonn sé folamh, mar sin roghnaigh an comhad arís ansin.",
     "pageDeleted": "Scriosadh leathanach {page}. Tugann Cealaigh ar ais é.",

@@ -380,7 +380,6 @@
     "backTo": "Tagasi: {name}",
     "couldNotReadEntry": "Faili {name} ei saanud arhiivist {archive} lugeda — {detail}",
     "cannotShowEntry": "Faili {name} ei saa siin kuvada. Selle kõrval olev ↓ salvestab selle.",
-    "viewerFailed": "Vaaturis läks midagi valesti.",
     "sampleFailed": "Näidist ei saanud alla laadida",
     "expandEmpty": "Ava täisekraanvaatur — see avaneb tühjana, seega vali fail seal uuesti.",
     "pageDeleted": "Lehekülg {page} kustutati. Nupp „Võta tagasi“ toob selle tagasi.",
