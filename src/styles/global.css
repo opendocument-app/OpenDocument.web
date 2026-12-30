@@ -30,6 +30,8 @@
   --brand-text: #4bb3e8;
   --brand-sheet: #62bc77;
   --brand-slide: #fca110;
+  /* The red of a pdf, as in the apps. */
+  --brand-pdf: #d93025;
 
   color-scheme: light dark;
 }
@@ -80,6 +82,7 @@
   --color-brand-text: var(--brand-text);
   --color-brand-sheet: var(--brand-sheet);
   --color-brand-slide: var(--brand-slide);
+  --color-brand-pdf: var(--brand-pdf);
 
   /* No webfont: a document reader that promises nothing leaves the machine
      should not open a connection to a font CDN to say so. */
