@@ -8,6 +8,8 @@
   so there is no second renderer. Only the parts near the visible ones have a
   picture. A part without one shows its number on a blank sheet.
 */
+import { byKeyboard, controlsOf } from './viewer/controls';
+import { createPopup } from './viewer/popup';
 
 export interface Part {
   /** Tells this part from the others, and stays with it through a move. */
@@ -60,22 +62,19 @@ interface Card {
 
 /** `signal` ends what it hears outside of the root. */
 export function createOverview(root: HTMLElement, signal: AbortSignal, host: OverviewHost) {
-  const need = <T extends HTMLElement = HTMLElement>(name: string) => {
-    const el = root.querySelector<T>(`[data-viewer-${name}]`);
-    if (!el) throw new Error(`no overview element: ${name}`);
-    return el;
-  };
+  const { need, all } = controlsOf(root);
   const panel = need('overview');
   const list = need('overview-list');
-  const menu = need('overview-menu');
   const closeBtn = need<HTMLButtonElement>('overview-close');
-  const acts = [...root.querySelectorAll<HTMLButtonElement>('[data-viewer-part]')];
+  const acts = all<HTMLButtonElement>('part');
+  const menu = createPopup({ box: need('overview-menu'), openers: () => cards.map((c) => c.more), signal });
 
   let cards: Card[] = [];
   let current = 0;
   let changeable = false;
   let options = '';
-  let menuAt = -1;
+  /** The part the menu is for. */
+  let menuOf: Card | null = null;
   let opener: HTMLElement | null = null;
 
   const observer = new IntersectionObserver(
@@ -193,11 +192,11 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
       if (dropped) return;
       host.go(cards.indexOf(card));
     });
-    more.addEventListener('click', (e) => showMenu(cards.indexOf(card), more, e.detail === 0));
+    more.addEventListener('click', (e) => toggleMenu(card, byKeyboard(e)));
     item.addEventListener('contextmenu', (e) => {
       if (!changeable) return;
       e.preventDefault();
-      if (!drag) showMenu(cards.indexOf(card), more, false);
+      if (!drag) toggleMenu(card);
     });
     open.addEventListener('pointerdown', (e) => pick(card, e));
     observer.observe(item);
@@ -239,7 +238,7 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
       if (list.children[i] !== card.item) list.insertBefore(card.item, list.children[i] ?? null);
     });
     cards.forEach(paint);
-    showMenu(-1);
+    menu.close();
     void draw();
   }
 
@@ -253,34 +252,27 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
     if (on === changeable) return;
     changeable = on;
     cards.forEach(paint);
-    if (!on) showMenu(-1);
+    if (!on) menu.close();
   }
 
-  function showMenu(index: number, from?: HTMLElement, byKey = false) {
-    const same = index >= 0 && index === menuAt;
-    menuAt = same ? -1 : index;
-    menu.hidden = menuAt < 0;
-    if (menuAt < 0 || !from) return;
+  function toggleMenu(card: Card, focus = false) {
+    if (menu.isOpen() && menuOf === card) return menu.close();
+    menuOf = card;
+    const at = cards.indexOf(card);
     const own = cards.filter((c) => c.part.own).length;
     for (const b of acts) {
       const what = b.dataset.viewerPart;
-      if (what === 'up') b.disabled = menuAt === 0;
-      if (what === 'down') b.disabled = menuAt === cards.length - 1;
-      if (what === 'delete') b.disabled = own < 2 && cards[menuAt].part.own;
+      if (what === 'up') b.disabled = at === 0;
+      if (what === 'down') b.disabled = at === cards.length - 1;
+      if (what === 'delete') b.disabled = own < 2 && card.part.own;
     }
-    const at = from.getBoundingClientRect();
-    const below = at.bottom + 4 + menu.offsetHeight < window.innerHeight;
-    menu.style.top = `${below ? at.bottom + 4 : Math.max(8, at.top - 4 - menu.offsetHeight)}px`;
-    menu.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - menu.offsetWidth - 8))}px`;
-    if (byKey) menu.querySelector<HTMLButtonElement>('button:enabled:not([hidden])')?.focus();
+    menu.open(card.more, { focus });
   }
 
   for (const b of acts) {
     b.addEventListener('click', () => {
-      const index = menuAt;
-      const back = cards[index]?.more;
-      showMenu(-1);
-      back?.focus();
+      menu.close();
+      const index = menuOf ? cards.indexOf(menuOf) : -1;
       if (index >= 0) host.change(b.dataset.viewerPart as Change, index);
     });
   }
@@ -308,7 +300,7 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
       list.append(line);
       drag = { from, gap: from, pointer: pointerId, line };
       card.item.classList.add('opacity-50');
-      showMenu(-1);
+      menu.close();
       roll();
     };
     const timer = touch ? window.setTimeout(start, HOLD) : 0;
@@ -429,7 +421,7 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
 
   function close(focus = true) {
     if (panel.hidden) return;
-    showMenu(-1);
+    menu.close();
     panel.hidden = true;
     for (const card of cards) {
       observer.unobserve(card.item);
@@ -441,23 +433,11 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
   }
 
   closeBtn.addEventListener('click', () => close());
-  const pressed = (e: MouseEvent) => {
-    const target = e.target as Element;
-    if (!menu.hidden && !menu.contains(target) && !cards.some((c) => c.more.contains(target))) showMenu(-1);
-  };
-  const keyed = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || panel.hidden) return;
-    if (!menu.hidden) {
-      const back = cards[menuAt]?.more;
-      showMenu(-1);
-      back?.focus();
-    } else if (panel.contains(document.activeElement)) {
-      close();
-    }
-  };
-  document.addEventListener('mousedown', pressed, { signal });
-  document.addEventListener('keydown', keyed, { signal });
-  list.addEventListener('scroll', () => showMenu(-1), { passive: true });
+  document.addEventListener('keydown', (e) => {
+    // The menu takes the key for itself first.
+    if (e.key === 'Escape' && !e.defaultPrevented && panel.contains(document.activeElement)) close();
+  }, { signal });
+  list.addEventListener('scroll', menu.close, { passive: true });
 
   return {
     isOpen: () => !panel.hidden,
@@ -467,7 +447,7 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
     update,
     setCurrent,
     setChangeable,
-    hideMenu: () => showMenu(-1),
+    hideMenu: menu.close,
     stop() {
       observer.disconnect();
       resized.disconnect();
