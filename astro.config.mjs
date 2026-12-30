@@ -6,6 +6,8 @@ import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
 
+import { LOCALES } from './src/i18n/locales.ts';
+
 /*
   The renderer is imported by url at runtime, out of the versioned directory
   `scripts/sync-odr.mjs` copies it into, so the bundle needs the version as a
@@ -15,12 +17,8 @@ import sitemap from '@astrojs/sitemap';
 const manifest = createRequire(import.meta.url).resolve('@opendocument/odr-core/package.json');
 const { version: odrVersion } = JSON.parse(readFileSync(manifest, 'utf8'));
 
-// The languages of the site, for the sitemap's alternates: the path segment
-// and the hreflang. The list itself is in `src/i18n/locales.ts`.
-const localesSource = readFileSync(new URL('./src/i18n/locales.ts', import.meta.url), 'utf8');
-const locales = Object.fromEntries(
-  [...localesSource.matchAll(/segment: '([^']+)', hreflang: '([^']+)'/g)].map((m) => [m[1], m[2]]),
-);
+// For the sitemap's alternates.
+const locales = Object.fromEntries(LOCALES.map((l) => [l.segment, l.hreflang]));
 
 export default defineConfig({
   site: 'https://opendocument.app',

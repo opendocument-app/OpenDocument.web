@@ -12,7 +12,7 @@ const LASTING_OPS = ['deleteRows', 'deleteColumns', 'setListStart'];
   left out too.
 */
 export function applyLog(doc: any, log: string): SheetOp[] {
-  const ops: SheetOp[] = JSON.parse(log).ops;
+  const { version, ops }: { version: number; ops: SheetOp[] } = JSON.parse(log);
   if (!ops.some((o) => LASTING_OPS.includes(o.op))) {
     try {
       doc.edit(log);
@@ -28,7 +28,7 @@ export function applyLog(doc: any, log: string): SheetOp[] {
   const kept: SheetOp[] = [];
   for (const op of ops) {
     try {
-      doc.edit(JSON.stringify({ version: 3, ops: [op] }));
+      doc.edit(JSON.stringify({ version, ops: [op] }));
       kept.push(op);
     } catch (e: any) {
       if (e?.name === 'RuntimeError') throw e;
