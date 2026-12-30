@@ -1,7 +1,7 @@
 /*
   A viewer for one document at a time: the demo on the homepage, and the
   full-screen page at `/tryit`. The start screen and the document take turns in
-  the same place. `shell.ts` puts the same two parts together for `/web`, where
+  the same place. `web/shell.ts` puts the same two parts together for `/web`, where
   every document has a view of its own.
 */
 import { t } from './strings';

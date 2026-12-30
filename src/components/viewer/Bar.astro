@@ -37,7 +37,7 @@ const { class: className } = Astro.props;
 
     <!-- Opens the search strip. The page lays out only what is near the
          viewport, so the find of the browser misses the rest; `odr.search`
-         does not. See the viewer script. -->
+         does not. See `viewer/search.ts`. -->
     <button
       data-viewer-find-open
       hidden
@@ -160,7 +160,7 @@ const { class: className } = Astro.props;
     <!-- Hidden until a document that can be changed *and* written back out is
          open. The pen opens the document to typing, or to marking where it is
          a pdf, and is Done while it is down; Save hands the changes to the
-         engine and downloads the file it writes. See the viewer script. -->
+         engine and downloads the file it writes. See `viewer/saving.ts`. -->
     <!-- A phone's strip has no room for them. A wide one has its own. -->
     <span data-viewer-history hidden class="flex shrink-0 items-center gap-0.5 sm:hidden">
       <button data-viewer-undo type="button" disabled title={t('viewer.undoShortcut')} aria-label={t('viewer.undo')} class={round}>
