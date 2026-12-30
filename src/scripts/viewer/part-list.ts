@@ -1,6 +1,6 @@
 /*
-  The overview: every page of a pdf, every slide of a presentation, or every
-  sheet of a workbook, beside the document in a wide window and over it on a
+  The list of the overview: every page of a pdf, every slide of a presentation,
+  or every sheet of a workbook, beside the document in a wide window and over it on a
   phone. A press goes there. Where the document takes page changes, each part
   has a menu, and a drag moves it.
 
@@ -8,8 +8,8 @@
   so there is no second renderer. Only the parts near the visible ones have a
   picture. A part without one shows its number on a blank sheet.
 */
-import { byKeyboard, controlsOf } from './viewer/controls';
-import { createPopup } from './viewer/popup';
+import { byKeyboard, type Controls } from './controls';
+import { createPopup } from './popup';
 
 export interface Part {
   /** Tells this part from the others, and stays with it through a move. */
@@ -27,7 +27,7 @@ export interface Part {
 
 export type Change = 'turn' | 'new' | 'up' | 'down' | 'delete';
 
-export interface OverviewHost {
+export interface PartListHost {
   /** The markup of one part, `PICTURE_WIDTH` wide. */
   picture(index: number): Promise<string>;
   go(index: number): void;
@@ -60,9 +60,9 @@ interface Card {
   stale: boolean;
 }
 
-/** `signal` ends what it hears outside of the root. */
-export function createOverview(root: HTMLElement, signal: AbortSignal, host: OverviewHost) {
-  const { need, all } = controlsOf(root);
+/** `signal` ends what it hears outside of its controls. */
+export function createPartList(controls: Controls, signal: AbortSignal, host: PartListHost) {
+  const { need, all } = controls;
   const panel = need('overview');
   const list = need('overview-list');
   const closeBtn = need<HTMLButtonElement>('overview-close');

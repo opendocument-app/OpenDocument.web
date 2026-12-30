@@ -25,9 +25,12 @@ test('zooms in steps and back to the fit', async ({ viewer }) => {
 
 test('opens the next text at the size picked last', async ({ viewer }) => {
   await viewer.open('sample.odt');
-  await viewer.el('scale-open').click();
-  await viewer.el('scale-step', '1').click();
-  await expect(viewer.el('scale-level')).toHaveText('115%');
+  // A page that still settles scrolls, which closes the popup.
+  await expect(async () => {
+    if (await viewer.el('scale').isHidden()) await viewer.el('scale-open').click();
+    await viewer.el('scale-step', '1').click({ timeout: 500 });
+    await expect(viewer.el('scale-level')).toHaveText('115%', { timeout: 500 });
+  }).toPass();
   await viewer.page.keyboard.press('Escape');
   await expect(viewer.el('scale')).toBeHidden();
   await viewer.page.reload();
@@ -62,4 +65,36 @@ test('speaks the language of the page', async ({ viewer }) => {
   await viewer.page.goto('/de/tryit');
   await viewer.open('sample.odt');
   await expect(viewer.el('pen')).toHaveAttribute('aria-label', 'Dieses Dokument bearbeiten');
+});
+
+test('takes its keys and presses from the document', async ({ viewer }) => {
+  await viewer.open('sample.odt');
+  await viewer.document.getByText('A sample document').first().click();
+  await viewer.page.keyboard.press('ControlOrMeta+f');
+  await expect(viewer.el('find')).toBeVisible();
+  await viewer.document.getByText('A sample document').first().click();
+  await viewer.page.keyboard.press('Escape');
+  await expect(viewer.el('find')).toBeHidden();
+  await viewer.el('pen').click();
+  await viewer.el('palette-open', 'color').click();
+  await expect(viewer.el('palette')).toBeVisible();
+  await viewer.document.getByText('A sample document').first().click();
+  await expect(viewer.el('palette')).toBeHidden();
+  await viewer.page.keyboard.press('Escape');
+  await expect(viewer.el('strip')).toBeHidden();
+});
+
+test('keeps a text page by page over an edit', async ({ viewer }) => {
+  await viewer.open('sample.odt');
+  await viewer.el('paged').click();
+  await expect(viewer.el('page-turn')).toBeVisible();
+  await viewer.el('pen').click();
+  await expect(viewer.el('paged')).toBeHidden();
+  await viewer.document.getByText('A sample document').first().click();
+  await viewer.page.keyboard.type('Zebra');
+  await viewer.save();
+  await viewer.el('pen').click();
+  await viewer.el('paged').click();
+  await expect(viewer.el('page-turn')).toBeHidden();
+  await expect(viewer.document.getByText('Zebra')).not.toHaveCount(0);
 });

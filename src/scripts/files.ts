@@ -22,3 +22,10 @@ export function ago(time: number) {
   if (days > -30) return words.format(days, 'day');
   return t('web.onDate', { date: new Date(time).toLocaleDateString(lang()) });
 }
+
+/** The time of today, with the date on any other day. */
+export function shortTime(at: number) {
+  const date = new Date(at);
+  const isToday = date.toDateString() === new Date().toDateString();
+  return date.toLocaleString(lang(), { timeStyle: 'short', ...(!isToday && { dateStyle: 'medium' }) });
+}

@@ -176,7 +176,7 @@ test('restores changes that were never saved', async ({ viewer }) => {
     viewer.page.evaluate(
       () =>
         new Promise<number>((resolve) => {
-          const request = indexedDB.open('odr-checkpoints', 1);
+          const request = indexedDB.open('odr-checkpoints');
           request.onsuccess = () => {
             const count = request.result.transaction('about').objectStore('about').count();
             count.onsuccess = () => resolve(count.result);
@@ -192,4 +192,62 @@ test('restores changes that were never saved', async ({ viewer }) => {
   await expect(viewer.el('save')).toBeEnabled();
   expect(await textOf(await viewer.save(), 'sample.odt')).toContain('Zebra');
   await expect.poll(stored).toBe(0);
+});
+
+test('saves an edited cell with what depends on it', async ({ viewer }) => {
+  await viewer.open('sample.ods');
+  await viewer.el('pen').click();
+  const cell = viewer.document.locator('td').filter({ hasText: /^\d+$/ }).first();
+  await cell.click();
+  await viewer.page.keyboard.type('4242');
+  await viewer.page.keyboard.press('Enter');
+  await expect(viewer.el('save')).toBeEnabled();
+  expect(await textOf(await viewer.save(), 'sample.ods')).toMatch(/4[.,]?242/);
+  await expect(viewer.el('save')).toBeDisabled();
+});
+
+test('saves a cell that is still open', async ({ viewer }) => {
+  await viewer.open('sample.csv');
+  await viewer.el('pen').click();
+  await viewer.document.locator('td').filter({ hasText: /\w/ }).nth(1).dblclick();
+  await viewer.page.keyboard.type('Zebra');
+  // The disc waits for a change that counts; the first one closes the cell.
+  await viewer.page.keyboard.press('Enter');
+  await expect(viewer.el('save')).toBeEnabled();
+  await viewer.document.locator('td').filter({ hasText: /\w/ }).nth(2).dblclick();
+  await viewer.page.keyboard.type('Quagga');
+  const saved = new TextDecoder().decode(await viewer.save());
+  expect(saved).toContain('Zebra');
+  expect(saved).toContain('Quagga');
+});
+
+test('draws on a text with the pen', async ({ viewer }) => {
+  await viewer.open('sample.odt');
+  await viewer.el('pen').click();
+  const pen = viewer.el('draw', 'pen');
+  await pen.click();
+  await expect(pen).toHaveAttribute('aria-pressed', 'true');
+  await pen.click();
+  await expect(pen).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('adds a row to the table of a text', async ({ viewer }) => {
+  await viewer.open('sample.odt');
+  await viewer.el('pen').click();
+  const cell = viewer.document.locator('td').first();
+  await cell.click();
+  const rows = await viewer.document.locator('tr').count();
+  await viewer.page.locator('[data-viewer-structure-call=insertRows][data-viewer-structure-where=below]').click();
+  await expect(viewer.document.locator('tr')).not.toHaveCount(rows);
+});
+
+test('closes the groups of the strip on a phone', async ({ viewer }) => {
+  await viewer.page.setViewportSize({ width: 390, height: 800 });
+  await viewer.open('sample.odt');
+  await viewer.el('pen').click();
+  await viewer.el('group', 'text').click();
+  await expect(viewer.el('font')).toBeVisible();
+  await viewer.el('back').click();
+  await expect(viewer.el('font')).toBeHidden();
+  await expect(viewer.el('group', 'text')).toBeVisible();
 });
