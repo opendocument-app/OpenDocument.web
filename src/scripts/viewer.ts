@@ -3136,7 +3136,14 @@ export function mountViewer({
     showResult(false);
     setBusy(t('viewer.reading', { name: file.name }));
     const mine = ++opening;
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch (e: any) {
+      // A folder, which a drop hands over as a file, or a file that is gone.
+      if (mine === opening) await failed(t('viewer.couldNotRead', { name: file.name }), e?.message ?? '');
+      return;
+    }
     if (mine === opening) await openSafely(bytes, file.name, handle, [], { file });
   }
 
@@ -3176,6 +3183,7 @@ export function mountViewer({
       const path = btn.dataset.viewerSample ?? '';
       const name = path.slice(path.lastIndexOf('/') + 1) || 'sample';
       setBusy(t('viewer.fetching', { name }));
+      const mine = ++opening;
 
       // Only the fetch is inside this: opening the bytes can fail for reasons
       // that have nothing to do with the network, and saying "could not be
@@ -3186,11 +3194,12 @@ export function mountViewer({
         if (!response.ok) throw new Error(String(response.status));
         bytes = new Uint8Array(await response.arrayBuffer());
       } catch {
-        setIdle(t('viewer.sampleFailed'), t('viewer.checkConnection'), true);
+        if (mine === opening) setIdle(t('viewer.sampleFailed'), t('viewer.checkConnection'), true);
         return;
       }
 
-      await openSafely(bytes, name);
+      // Not over a file that was opened meanwhile.
+      if (mine === opening) await openSafely(bytes, name);
     });
   }
 

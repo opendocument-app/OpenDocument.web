@@ -8,7 +8,7 @@ the apps' C++ engine compiled to WebAssembly. Nothing is uploaded.
 
 ## Running it
 
-Node 22.12+ (see `.nvmrc`).
+Node 22.18+ (see `.nvmrc`).
 
 ```sh
 npm install

@@ -27,12 +27,16 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          # Astro 7 needs >= 22.12. `.nvmrc` is what local shells read too, so
-          # there is one place to bump it.
+          # `astro.config.mjs` imports typescript, which needs >= 22.18.
+          # `.nvmrc` is what local shells read too, so there is one place to
+          # bump it.
           node-version-file: .nvmrc
           cache: npm
 
       - run: npm ci
+
+      # The build does not check types.
+      - run: npm run check
 
       # `prebuild` vendors @opendocument/odr-core into public/odr/, so the wasm
       # ships at whatever version package-lock pins.
