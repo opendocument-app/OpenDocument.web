@@ -111,13 +111,17 @@ const lines = [
 
   <!-- On a phone the buttons leave the name no room, so it has its own row. -->
   <div data-viewer-open hidden class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-1.5 sm:flex-nowrap sm:gap-3">
-    <span class="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-brand-sheet sm:block"></span>
+    <span
+      data-viewer-kind="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-current [[data-tabs]_&]:!hidden sm:block"
+      class="hidden h-2.5 w-2.5 shrink-0 rounded-full bg-current sm:block"></span>
     <div class="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-0">
       <!-- Shown for a file opened from an archive: back to the archive's list. -->
       <button data-viewer-up hidden type="button" class={round}>
         <Icon name="chevron" class="h-4 w-4 rotate-90" />
       </button>
-      <p data-viewer-filename class="min-w-0 flex-1 truncate text-sm font-medium"></p>
+      <p data-viewer-filename class="min-w-0 flex-1 truncate text-sm font-medium [[data-tabs]_&]:hidden"></p>
+      <!-- Where a page shows several documents, the tabs come here. -->
+      <div data-viewer-tabs class="flex min-w-0 empty:hidden [[data-tabs]_&]:flex-1"></div>
     </div>
 
     <!-- Opens the search strip. The page lays out only what is near the
