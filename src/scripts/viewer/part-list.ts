@@ -9,6 +9,7 @@
   picture. A part without one shows its number on a blank sheet.
 */
 import { byKeyboard, type Controls } from './controls';
+import { createPartDrag } from './part-drag';
 import { createPopup } from './popup';
 
 export interface Part {
@@ -43,8 +44,6 @@ export const PICTURE_WIDTH = 180;
 const NEAR = '400px';
 /** The width from which it stands beside the document, in css pixels. */
 const BESIDE = 640;
-/** The press that picks a part up on a touch screen, in milliseconds. */
-const HOLD = 450;
 
 interface Card {
   part: Part;
@@ -76,6 +75,13 @@ export function createPartList(controls: Controls, signal: AbortSignal, host: Pa
   /** The part the menu is for. */
   let menuOf: Card | null = null;
   let opener: HTMLElement | null = null;
+
+  const drag = createPartDrag({
+    list,
+    items: () => cards.map((c) => c.item),
+    onStart: menu.close,
+    onDrop: host.move,
+  });
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -189,16 +195,18 @@ export function createPartList(controls: Controls, signal: AbortSignal, host: Pa
     item.append(open, more);
     const card: Card = { part, item, open, more, sheet, number, frame: null, html: '', near: false, stale: true };
     open.addEventListener('click', () => {
-      if (dropped) return;
+      if (drag.justDropped()) return;
       host.go(cards.indexOf(card));
     });
     more.addEventListener('click', (e) => toggleMenu(card, byKeyboard(e)));
     item.addEventListener('contextmenu', (e) => {
       if (!changeable) return;
       e.preventDefault();
-      if (!drag) toggleMenu(card);
+      if (!drag.isRunning()) toggleMenu(card);
     });
-    open.addEventListener('pointerdown', (e) => pick(card, e));
+    open.addEventListener('pointerdown', (e) => {
+      if (changeable) drag.pick(cards.indexOf(card), e);
+    });
     observer.observe(item);
     return card;
   }
@@ -245,7 +253,7 @@ export function createPartList(controls: Controls, signal: AbortSignal, host: Pa
   function setCurrent(index: number, reveal = true) {
     current = index;
     cards.forEach((c, i) => c.open.setAttribute('aria-current', String(i === index)));
-    if (reveal && !panel.hidden && !drag) cards[index]?.item.scrollIntoView({ block: 'nearest' });
+    if (reveal && !panel.hidden && !drag.isRunning()) cards[index]?.item.scrollIntoView({ block: 'nearest' });
   }
 
   function setChangeable(on: boolean) {
@@ -275,131 +283,6 @@ export function createPartList(controls: Controls, signal: AbortSignal, host: Pa
       const index = menuOf ? cards.indexOf(menuOf) : -1;
       if (index >= 0) host.change(b.dataset.viewerPart as Change, index);
     });
-  }
-
-  /*
-    The drag. A mouse picks a part up as it moves, a finger by a longer press,
-    since a finger that moves at once scrolls. A line shows the gap.
-  */
-  let drag: { from: number; gap: number; pointer: number; line: HTMLElement } | null = null;
-  let dropped = false;
-
-  function pick(card: Card, down: PointerEvent) {
-    dropped = false;
-    if (!changeable || drag || down.button !== 0) return;
-    const { clientX: x, clientY: y, pointerId } = down;
-    const touch = down.pointerType === 'touch';
-    let at = { x, y };
-    let frame = 0;
-
-    const start = () => {
-      const from = cards.indexOf(card);
-      if (from < 0) return stop();
-      const line = document.createElement('span');
-      line.className = 'pointer-events-none absolute z-10 rounded-full bg-primary';
-      list.append(line);
-      drag = { from, gap: from, pointer: pointerId, line };
-      card.item.classList.add('opacity-50');
-      menu.close();
-      roll();
-    };
-    const timer = touch ? window.setTimeout(start, HOLD) : 0;
-
-    /* Near an edge the list scrolls along. */
-    const roll = () => {
-      if (!drag) return;
-      const box = list.getBoundingClientRect();
-      const edge = 48;
-      const by = at.y < box.top + edge ? at.y - box.top - edge : at.y > box.bottom - edge ? at.y - box.bottom + edge : 0;
-      if (by) list.scrollTop += Math.max(-edge, Math.min(edge, by)) / 4;
-      aim(at.x, at.y);
-      frame = requestAnimationFrame(roll);
-    };
-    const move = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return;
-      at = { x: e.clientX, y: e.clientY };
-      const far = Math.hypot(at.x - x, at.y - y) > 6;
-      if (!drag && far) {
-        if (touch) stop();
-        else start();
-      }
-    };
-    const hold = (e: TouchEvent) => {
-      if (drag) e.preventDefault();
-    };
-    const up = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return;
-      const done = drag;
-      stop();
-      if (!done) return;
-      dropped = true;
-      setTimeout(() => (dropped = false));
-      const to = done.gap > done.from ? done.gap - 1 : done.gap;
-      if (to !== done.from) host.move(done.from, to);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !drag) return;
-      e.stopPropagation();
-      stop();
-    };
-    const stop = () => {
-      window.clearTimeout(timer);
-      cancelAnimationFrame(frame);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', stop);
-      window.removeEventListener('keydown', key, true);
-      list.removeEventListener('touchmove', hold);
-      drag?.line.remove();
-      drag = null;
-      card.item.classList.remove('opacity-50');
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', stop);
-    window.addEventListener('keydown', key, true);
-    list.addEventListener('touchmove', hold, { passive: false });
-    if (!touch) down.preventDefault();
-    card.open.focus({ preventScroll: true });
-  }
-
-  /* The gap nearest to the pointer: beside a part where they stand in rows,
-     and else above or below it. */
-  function aim(x: number, y: number) {
-    if (!drag || !cards.length) return;
-    const boxes = cards.map((c) => c.item.getBoundingClientRect());
-    const rows = boxes.length > 1 && Math.abs(boxes[0].top - boxes[1].top) < 2;
-    let best = 0;
-    let nearest = Infinity;
-    boxes.forEach((b, i) => {
-      const dx = Math.max(b.left - x, 0, x - b.right);
-      const dy = Math.max(b.top - y, 0, y - b.bottom);
-      const away = dx * dx + dy * dy;
-      if (away < nearest) {
-        nearest = away;
-        best = i;
-      }
-    });
-    const b = boxes[best];
-    const rtl = getComputedStyle(list).direction === 'rtl';
-    const after = rows ? (x > (b.left + b.right) / 2) !== rtl : y > (b.top + b.bottom) / 2;
-    drag.gap = best + (after ? 1 : 0);
-    const box = list.getBoundingClientRect();
-    const left = b.left - box.left + list.scrollLeft;
-    const top = b.top - box.top + list.scrollTop;
-    const style = drag.line.style;
-    if (rows) {
-      const right = after !== rtl;
-      style.left = `${left + (right ? b.width + 4 : -7)}px`;
-      style.top = `${top}px`;
-      style.width = '3px';
-      style.height = `${b.height}px`;
-    } else {
-      style.left = `${left}px`;
-      style.top = `${top + (after ? b.height + 2 : -5)}px`;
-      style.width = `${b.width}px`;
-      style.height = '3px';
-    }
   }
 
   /* Beside the document where that leaves it room, and else over it. What

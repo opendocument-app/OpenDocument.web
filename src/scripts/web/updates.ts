@@ -6,7 +6,7 @@
   reloads the page, so an open document closes, and the button says so. Changes
   that were never saved stop the first click, as they stop opening another file.
 */
-import type { Shell } from '../shell';
+import type { Shell } from './shell';
 import { find } from './find';
 
 export async function startWorker(shell: () => Shell | null) {
