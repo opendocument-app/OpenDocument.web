@@ -467,6 +467,8 @@ export interface Viewer {
   state(): { handle: FileSystemFileHandle | null; origin: Origin | null; kept: string | null };
   /** The file was opened again: loads what changed in it since. */
   lookAgain(file: File): Promise<void>;
+  /** Another document takes its file: a save asks for another place. */
+  detach(): void;
   /** The document goes out of sight. */
   leave(): void;
   dispose(): void;
@@ -1751,7 +1753,8 @@ export function mountViewer({
     currentName = currentHandle!.name;
     showName();
     onDocument?.({ name: currentName, handle: currentHandle });
-    return true;
+    await pane?.onPlaced(currentHandle!);
+    return currentDoc === doc;
   }
 
   /*
@@ -2025,6 +2028,14 @@ export function mountViewer({
       return;
     }
     if (currentDoc !== doc) return;
+    detach();
+  }
+
+  function detach() {
+    // An entry has no file of its own, but its archive has.
+    for (const up of parents) up.handle = null;
+    if (archive) archive.handle = null;
+    if (!currentHandle) return;
     currentHandle = null;
     sayChanged();
   }
@@ -4130,6 +4141,7 @@ export function mountViewer({
       void paintKept();
     },
     lookAgain,
+    detach,
     // An entry stands for its archive.
     state: () => ({ handle: currentHandle ?? parents[0]?.handle ?? null, origin, kept: keptId }),
     leave() {

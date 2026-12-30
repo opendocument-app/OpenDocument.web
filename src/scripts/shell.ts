@@ -50,6 +50,8 @@ export interface PaneEvents {
   /** The document is on the screen, or went from it. */
   onShown(): void;
   isActive(): boolean;
+  /** It is about to save to that file. */
+  onPlaced(handle: FileSystemFileHandle): Promise<void>;
   /** It says something while its bar does not show. */
   onAlert(message: string): void;
 }
@@ -174,7 +176,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     });
     const cross = closer(
       doc,
-      `mr-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition ${on ? 'hover:bg-surface-container' : 'absolute right-0 bg-surface opacity-0 focus-visible:opacity-100 group-hover:opacity-100'}`,
+      `mr-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition ${on ? 'hover:bg-surface-container' : 'pointer-events-none absolute right-0 bg-surface opacity-0 focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'}`,
     );
     tab.append(band, button, cross);
     return tab;
@@ -226,6 +228,8 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   function paint() {
     stage.toggleAttribute('data-split', two());
     for (const pane of [null, ...docs]) {
+      // On the screen until now, also as the other half.
+      if (pane && pane.root.dataset.pane !== 'away') pane.seen = Date.now();
       const root = pane?.root ?? homeRoot;
       const on = pane === active;
       const seen = on || (two() && inPair(pane));
@@ -481,6 +485,13 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
         if (doc === active) paint();
       },
       isActive: () => doc === active,
+      async onPlaced(handle) {
+        // Another tab has that file: what is there stays, and belongs to no file.
+        for (const other of docs) {
+          const has = other === doc ? null : other.viewer.state().handle;
+          if (has && (await handle.isSameEntry(has).catch(() => false))) other.viewer.detach();
+        }
+      },
       onAlert: (message) => {
         active?.viewer.warn(message.includes(doc.name) ? message : `${doc.name}: ${message}`);
       },
