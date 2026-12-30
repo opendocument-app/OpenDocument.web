@@ -32,15 +32,17 @@ export const originOf = (file: File): Origin => ({ size: file.size, modified: fi
 export const sameOrigin = (a: Origin | null, b: Origin | null) =>
   !a || !b || (a.size === b.size && a.modified === b.modified);
 
-/* `about` has the record of each, `bytes` its document, and `logs` the raw
-   changes of one that could not be made. */
-const STORES = ['about', 'bytes', 'logs'];
+/* `about` has the record of each, `bytes` its document. */
+const STORES = ['about', 'bytes'];
 
 function openStore(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('odr-checkpoints', 1);
+    const request = indexedDB.open('odr-checkpoints', 2);
     request.onupgradeneeded = () => {
-      for (const name of STORES) request.result.createObjectStore(name);
+      const { result: db } = request;
+      for (const name of STORES) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+      // Raw changes that the first version kept, and nothing could open.
+      if (db.objectStoreNames.contains('logs')) db.deleteObjectStore('logs');
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -110,8 +112,6 @@ export async function discardCheckpoint(id: string) {
 export async function listCheckpoints(): Promise<Checkpoint[]> {
   try {
     const oldest = Date.now() - DAYS * 24 * 60 * 60 * 1000;
-    const logs = await read<{ id: string; time: number }[]>('logs');
-    for (const log of logs) if (log.time < oldest) await discardCheckpoint(log.id);
     const all = await read<Checkpoint[]>('about');
     for (const c of all) if (c.time < oldest) await discardCheckpoint(c.id);
     const held = new Set((await navigator.locks?.query())?.held?.map((l) => l.name));
@@ -135,13 +135,8 @@ export function storeCheckpoint(about: Checkpoint, bytes: Uint8Array) {
   return change((tx) => {
     tx.objectStore('about').put(about, about.id);
     tx.objectStore('bytes').put(bytes, about.id);
-    tx.objectStore('logs').delete(about.id);
   });
 }
-
-/** The raw changes, beside the last checkpoint that could be made. */
-export const storeLogs = (id: string, name: string, time: number, logs: string[]) =>
-  change((tx) => tx.objectStore('logs').put({ id, name, time, logs }, id));
 
 /** The document of a checkpoint. Not `whole`: the engine refused some changes. */
 export interface Made {

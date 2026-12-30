@@ -1,5 +1,5 @@
 /*
-  Several documents in one window. Every document has a viewer of its own, with
+  Several documents in one window. Every document has a view of its own, with
   its own bar, frame and state, in a pane of the grid; the start screen is a
   pane too. A pane never moves in the page, because a frame that moves loads
   again. The bar of the pane last touched shows, with the tabs in the place of
@@ -8,8 +8,10 @@
 import { ago, toneOf } from './files';
 import { t } from './strings';
 import { listCheckpoints, originOf, type Checkpoint, type Origin } from './checkpoints';
-import type { Viewer } from './viewer';
+import type { DocumentHost, DocumentView } from './viewer/document-view';
+import type { OpenRequest } from './viewer/open-request';
 import { createPopup } from './viewer/popup';
+import type { Opener, StartScreen } from './viewer/start-screen';
 
 /** Room for tabs and for two documents beside each other. */
 const WIDE = window.matchMedia('(min-width: 800px)');
@@ -19,11 +21,11 @@ const UNSEEN = 24 * 60 * 60 * 1000;
 
 interface Doc {
   root: HTMLElement;
-  viewer: Viewer;
+  view: DocumentView;
   name: string;
   dirty: boolean;
   seen: number;
-  /** What it opens from, until the viewer can say it. */
+  /** What it opens from, until the view can say it. */
   from: Place | null;
   loading: boolean;
   /** The checkpoint it was made for. */
@@ -37,42 +39,21 @@ interface Place {
   origin: Origin | null;
 }
 
-export interface FileOf {
-  file: File;
-  handle: FileSystemFileHandle | null;
-}
-
-export interface PaneEvents {
-  onDocument(doc: { name: string; handle: FileSystemFileHandle | null } | null): void;
-  onDirty(dirty: boolean): void;
-  onTouch(): void;
-  onClose(): void;
-  onFailed(message?: string, detail?: string): void;
-  /** The document is on the screen, or went from it. */
-  onShown(): void;
-  isActive(): boolean;
-  /** It is about to save to that file. */
-  onPlaced(handle: FileSystemFileHandle): Promise<void>;
-  /** It says something while its bar does not show. */
-  onAlert(message: string): void;
-}
-
 export interface ShellOptions {
   /** The grid. Its one pane is the start screen. */
   stage: HTMLElement;
-  /** The viewer of the start screen; what it opens goes to `elsewhere`. */
-  home(root: HTMLElement, elsewhere: Pick<Shell, 'open' | 'restore'>): Viewer;
-  mount(root: HTMLElement, events: PaneEvents): Viewer;
+  /** The start screen, which asks the shell to open things. */
+  home(root: HTMLElement, opener: Opener): StartScreen;
+  /** A pane for a document. */
+  mount(root: HTMLElement, host: DocumentHost): DocumentView;
   /** The document that shows now, or null for the start screen. */
   shown(name: string | null): void;
   opened(handle: FileSystemFileHandle): void;
 }
 
 export interface Shell {
-  open(job: (viewer: Viewer) => Promise<void>, name: string, from?: FileOf): Promise<void>;
-  /** Opens a checkpoint, in the tab of its file where that is open. */
-  restore(kept: Checkpoint): Promise<void>;
-  openFile(file: File, handle?: FileSystemFileHandle | null): Promise<void>;
+  /** Opens it in a tab of its own, or goes to the one that has the file. */
+  open(request: OpenRequest): Promise<void>;
   wouldDiscard(): boolean;
 }
 
@@ -273,13 +254,13 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   function bring(doc: Doc | null) {
     listPopup.close();
     const before = active;
-    if (before !== doc) before?.viewer.leave();
+    if (before !== doc) before?.view.leave();
     if (before) before.seen = Date.now();
     if (doc) {
       doc.seen = Date.now();
       if (pair && !inPair(doc) && inPair(before)) pair[pair.indexOf(before!)] = doc;
     } else {
-      home.refresh();
+      home.rest();
     }
     active = doc;
     paint();
@@ -289,7 +270,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     docs.filter((d) => !but.includes(d)).sort((a, b) => b.seen - a.seen)[0] ?? null;
 
   function close(doc: Doc) {
-    if (doc.viewer.wouldDiscard()) {
+    if (doc.view.wouldDiscard()) {
       // The question is in the bar, and the list would cover it.
       if (doc !== active) show(doc);
       else listPopup.close();
@@ -310,7 +291,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     } else {
       paint();
     }
-    doc.viewer.dispose();
+    doc.view.dispose();
     doc.root.remove();
     if (!listPopup.isOpen()) return;
     if (docs.length) showList();
@@ -380,7 +361,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   /* The document of that file. A handle is asked only of a handle. */
   async function sameAs(place: Place) {
     for (const doc of docs) {
-      const has = doc.loading ? doc.from : { name: doc.name, ...doc.viewer.state() };
+      const has = doc.loading ? doc.from : { name: doc.name, ...doc.view.state() };
       if (!has) continue;
       if (place.handle && has.handle) {
         if (await place.handle.isSameEntry(has.handle).catch(() => false)) return doc;
@@ -391,7 +372,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     return null;
   }
 
-  type Job = (viewer: Viewer) => Promise<void>;
+  type Job = (view: DocumentView) => Promise<void>;
 
   // One at a time, so the same file twice in a drop is found open.
   let turn: Promise<void> = Promise.resolve();
@@ -401,22 +382,23 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     return done;
   }
 
-  function open(job: Job, name: string, from?: FileOf) {
+  function open(request: OpenRequest) {
     return next(async () => {
-      const place = from ? { name, handle: from.handle, origin: originOf(from.file) } : null;
+      const { name, file, handle = null } = request;
+      const place = file ? { name, handle, origin: originOf(file) } : null;
       const same = place && (await sameAs(place));
-      if (!same) return add(job, name, place);
+      if (!same) return add((view) => view.open(request), name, place);
       show(same);
-      if (from && !same.loading) void same.viewer.lookAgain(from.file);
+      if (file && !same.loading) void same.view.lookAgain(file);
     });
   }
 
   function restore(kept: Checkpoint) {
     return next(async () => {
-      const mine = docs.find((d) => d.kept === kept.id || d.viewer.state().kept === kept.id);
+      const mine = docs.find((d) => d.kept === kept.id || d.view.state().kept === kept.id);
       if (mine) return show(mine);
       // Another window has it, or it is gone.
-      if (!(await listCheckpoints()).some((c) => c.id === kept.id)) return home.refresh();
+      if (!(await listCheckpoints()).some((c) => c.id === kept.id)) return home.rest();
       const same = await sameAs(kept);
       const job: Job = (v) => v.restore(kept);
       if (!same) return add(job, kept.name, kept, kept.id);
@@ -431,7 +413,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   /* The file opens on its own time: a password can take long. */
   function run(doc: Doc, job: Job) {
     doc.loading = true;
-    job(doc.viewer)
+    job(doc.view)
       .catch((e) => failed(doc, t('viewer.couldNotOpen', { name: doc.name }), String(e?.message ?? e)))
       .finally(() => {
         doc.loading = false;
@@ -445,7 +427,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     const inUse = doc !== active ? active : null;
     remove(doc);
     if (!message) return;
-    if (inUse?.viewer.warn(`${message} ${detail}`.trim())) return;
+    if (inUse?.view.warn(`${message} ${detail}`.trim())) return;
     show(null);
     home.fail(message, detail);
   }
@@ -453,8 +435,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   function add(job: Job, name: string, from: Place | null, kept: string | null = null) {
     const root = blueprint.cloneNode(true) as HTMLElement;
     stage.append(root);
-    const doc: Doc = { root, viewer: null!, name, dirty: false, seen: Date.now(), from, loading: false, kept };
-    doc.viewer = mount(root, {
+    const view = mount(root, {
       onDocument(about) {
         if (!about) return;
         doc.name = about.name;
@@ -476,14 +457,15 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
       async onPlaced(handle) {
         // Another tab has that file: what is there stays, and belongs to no file.
         for (const other of docs) {
-          const has = other === doc ? null : other.viewer.state().handle;
-          if (has && (await handle.isSameEntry(has).catch(() => false))) other.viewer.detach();
+          const has = other === doc ? null : other.view.state().handle;
+          if (has && (await handle.isSameEntry(has).catch(() => false))) other.view.detach();
         }
       },
       onAlert: (message) => {
-        active?.viewer.warn(message.includes(doc.name) ? message : `${doc.name}: ${message}`);
+        active?.view.warn(message.includes(doc.name) ? message : `${doc.name}: ${message}`);
       },
     });
+    const doc: Doc = { root, view, name, dirty: false, seen: Date.now(), from, loading: false, kept };
     root.querySelector('[data-pane-main]')!.addEventListener('pointerdown', () => touched(doc));
     root.querySelector('[data-pane-foot]')!.addEventListener('pointerdown', () => touched(doc));
     docs.push(doc);
@@ -497,7 +479,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     if (WIDE.matches) return;
     for (const doc of [...docs]) {
       const isUnseen = doc !== active && Date.now() - doc.seen > UNSEEN;
-      if (isUnseen && !doc.dirty && !doc.loading && doc.viewer.state().handle) remove(doc);
+      if (isUnseen && !doc.dirty && !doc.loading && doc.view.state().handle) remove(doc);
     }
   }
   window.setInterval(tidy, 60 * 60 * 1000);
@@ -517,11 +499,9 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
 
   return {
     open,
-    restore,
-    openFile: (file, handle = null) => open((v) => v.openFile(file, handle), file.name, { file, handle }),
     wouldDiscard() {
       // Each says so once. Going to the next one keeps what was said.
-      const doc = docs.find((d) => !warned.has(d) && d.viewer.wouldDiscard());
+      const doc = docs.find((d) => !warned.has(d) && d.view.wouldDiscard());
       if (!doc) return false;
       warned.add(doc);
       if (doc !== active) bring(doc);

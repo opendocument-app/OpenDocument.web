@@ -1,0 +1,162 @@
+/*
+  The round trip. What the visitor did in the frame comes out of it as the
+  engine's own envelope - the operation log for an edit, the marks for a pdf -
+  goes into the engine here, and the file the engine writes goes out. The frame
+  keeps what it holds either way, so a failure costs the visitor nothing but
+  the file.
+
+  Both envelopes are json strings and stay strings: the binding underneath is a
+  `std::string`, and an object throws `BindingError` there. A plain text file
+  takes the same calls.
+*/
+import type { Recalculation } from '@opendocument/odr-core';
+import type { SheetOp } from '../apply-log';
+import { originOf } from '../checkpoints';
+import { t } from '../strings';
+import { afterPaint } from './after-paint';
+import { canPickTarget, pickTarget, writeFile } from './save-target';
+import type { OpenedDocument, Session } from './session';
+import type { ViewContext } from './view-context';
+
+export interface SavingHost {
+  /** The document belongs to that file from now on. */
+  onPlaced(handle: FileSystemFileHandle): Promise<void>;
+  /** A file has the changes. */
+  onSaved(): void;
+  /** Something changed, or may be left. */
+  onChanged(): void;
+  /** Renders the sheet anew, where it shows old results. */
+  renderAgain(): Promise<void>;
+  showUncomputed(recalculation: Recalculation): void;
+  showDropped(): void;
+}
+
+export function createSaving({ controls, frame, session, alert, paint }: ViewContext, saveInPlace: boolean, host: SavingHost) {
+  const saveBtn = controls.need<HTMLButtonElement>('save');
+  /** One save after the other: each starts with what the engine has. */
+  let last: Promise<void> = Promise.resolve();
+
+  /*
+    A new document in the installed app has no file yet. Its first save asks
+    where to put it, and every later save writes there. False where the user
+    gave up, or the document went. `elsewhere`: not where the document is now.
+  */
+  async function choosePlace(now: Session, elsewhere: boolean) {
+    if ((now.handle && !elsewhere) || !saveInPlace || !canPickTarget()) return true;
+    const picked = await pickTarget(now.name, now.opened!.mime);
+    if (picked === 'cancelled' || session() !== now) return false;
+    now.handle = picked;
+    if (!picked) return true;
+    now.name = picked.name;
+    paint();
+    await host.onPlaced(picked);
+    return session() === now;
+  }
+
+  async function save(elsewhere = false) {
+    const now = session();
+    if (!now.opened || !(await choosePlace(now, elsewhere))) return;
+    last = last.then(() => (session() === now ? write(now, now.opened!) : undefined)).catch((e) => console.warn(e));
+    await last;
+  }
+
+  async function write(now: Session, opened: OpenedDocument) {
+    alert.clear();
+    saveBtn.disabled = true;
+    // The disabled button has to paint before the engine starts.
+    await afterPaint();
+    try {
+      await (now.can.mark ? writeMarks(now, opened) : writeEdits(now, opened));
+      if (session() === now) now.warned = false;
+    } catch (e: any) {
+      if (session() !== now) return;
+      const detail = e?.message || e?.name || t('viewer.unknownError');
+      alert.show({ message: t('viewer.couldNotSave', { name: now.name, detail }) });
+    } finally {
+      paint();
+    }
+  }
+
+  async function writeMarks(now: Session, opened: OpenedDocument) {
+    const marks = await frame.ask('annotation.getAnnotations');
+    if (!marks) throw new Error(t('viewer.marksUnreadable'));
+    const version = now.changes.marksVersion;
+    const bytes = opened.engine.annotate(marks);
+    await writeFile(bytes, { ...now, mime: opened.mime });
+    if (session() !== now) return;
+    now.changes.marksSaved(version);
+    await wasSaved(now, bytes);
+  }
+
+  /*
+    A sheet is recalculated before it is saved. `save()` would do that too, but
+    only `recalculate()` names the formula cells it touched. The page computes
+    its formula cells itself, so it already shows those results. The sheet is
+    rendered again only where it does not: see `showsOldResults`. Otherwise the
+    frame stays, with its scroll and its selection.
+  */
+  async function writeEdits(now: Session, opened: OpenedDocument) {
+    const ops = await takeEdits(now, opened);
+    const recalculation = now.page.sheet ? opened.engine.recalculate() : null;
+    if (recalculation) now.behind ||= showsOldResults(now, ops, recalculation);
+    const bytes = opened.engine.save(opened.password ?? undefined);
+    await writeFile(bytes, { ...now, mime: opened.mime });
+    if (session() !== now) return;
+    now.changes.editsSaved();
+    await wasSaved(now, bytes);
+    // Not over something typed while the file was written.
+    if (now.behind && !now.changes.inPage) await host.renderAgain();
+    if (recalculation) host.showUncomputed(recalculation);
+    // else the new page says it, once it is ready
+    if (now.behind) host.showDropped();
+  }
+
+  /*
+    Puts the edits of the page into the engine, and gives what they were. The
+    page starts a new log: a second save must not apply them again, and what is
+    typed from here on is for the next one.
+  */
+  async function takeEdits(now: Session, opened: OpenedDocument) {
+    const { changes, page } = now;
+    // A cell that is still open does not count as an edit, but it goes along.
+    if (page.modeOn || changes.inPage) {
+      const keepsLog = changes.expectLog();
+      try {
+        await frame.askBridge('take');
+      } catch (e) {
+        keepsLog();
+        console.warn(e);
+        throw new Error(t('viewer.editsUnreadable'));
+      }
+      // The page counts them no more, and the save can fail.
+      if (changes.dirty) host.onChanged();
+    }
+    const { ops, refused } = changes.applyTo(opened.engine);
+    if (refused) now.dropped = now.behind = true;
+    return ops;
+  }
+
+  /* The file has the changes, so the checkpoint goes. What was typed while the
+     file was written starts the next one. */
+  async function wasSaved(now: Session, bytes: Uint8Array) {
+    now.opened!.latest = bytes;
+    host.onSaved();
+    if (now.changes.dirty) host.onChanged();
+    const origin = now.handle ? await now.handle.getFile().then(originOf, () => null) : null;
+    now.origin = origin;
+  }
+
+  return { save: () => save(), saveCopy: () => save(true) };
+}
+
+/*
+  Whether a save changed cells the page does not show anew: ones it could not
+  compute, ones on another sheet than the edit, and ones that read a sheet that
+  went. The page computes only the sheet that is edited.
+*/
+function showsOldResults(now: Session, ops: SheetOp[], recalculation: Recalculation) {
+  const { changed, circular, unevaluated } = recalculation;
+  if (!changed.length && !circular.length && !unevaluated.length) return false;
+  const sheets = new Set([...ops, ...changed].map(({ sheet }) => sheet).filter((sheet) => sheet !== undefined));
+  return now.wentStale || sheets.size > 1 || ops.some(({ op }) => op.endsWith('Sheet'));
+}

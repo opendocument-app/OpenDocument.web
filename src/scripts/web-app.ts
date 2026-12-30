@@ -6,6 +6,7 @@
 */
 import { ago, toneOf } from './files';
 import type { Shell } from './shell';
+import { blankRequest, fileRequest } from './viewer/open-request';
 import { t } from './strings';
 
 /** True when the page runs as the installed app, not in a browser tab. */
@@ -41,7 +42,7 @@ export function startWebApp() {
       mounted = shell;
       recent.attach(shell);
       takeLaunchedFiles(shell);
-      takeShortcut();
+      takeShortcut(shell);
     },
   };
 }
@@ -50,29 +51,29 @@ const APP_TITLE = 'OpenDocument Reader';
 
 /*
   A file that the user opens with the app ("Open with", a double click) comes
-  in through the launch queue, as a handle. The viewer gets the handle too, so
+  in through the launch queue, as a handle. The shell gets the handle too, so
   a save writes back to that file. Only Chromium on a computer has the queue.
 */
-function takeLaunchedFiles(viewer: Shell) {
+function takeLaunchedFiles(shell: Shell) {
   const queue = (window as any).launchQueue;
   queue?.setConsumer(async (params: any) => {
     for (const handle of params.files ?? []) {
-      if (handle.kind === 'file') await viewer.openFile(await handle.getFile(), handle);
+      if (handle.kind === 'file') await shell.open(fileRequest(await handle.getFile(), handle));
     }
   });
 }
 
 /*
   The shortcuts of the manifest (the menu of the app icon) open `/web?new=odt`
-  and the like. The page clicks the matching "New" tile, so a shortcut does
-  what the tile does. The page removes the query, so a reload does not make a
-  second document.
+  and the like. The page removes the query, so a reload does not make a second
+  document.
 */
-function takeShortcut() {
+function takeShortcut(shell: Shell) {
   const ext = new URLSearchParams(window.location.search).get('new');
   if (!ext) return;
   history.replaceState(null, '', window.location.pathname);
-  find<HTMLButtonElement>(`[data-viewer-blank="${CSS.escape(ext)}"]`)?.click();
+  // Only what the start screen offers, whatever the link says.
+  if (find(`[data-viewer-blank="${CSS.escape(ext)}"]`)) void shell.open(blankRequest(ext));
 }
 
 /*
@@ -130,7 +131,7 @@ function startRecent() {
   const section = find('[data-web-recent]');
   const list = find('[data-web-recent-list]');
   const note = find('[data-web-recent-note]');
-  let viewer: Shell | null = null;
+  let shell: Shell | null = null;
   // A queue, so that two changes never read and write the list at once.
   let chain: Promise<unknown> = Promise.resolve();
   const queue = <T>(job: () => Promise<T>) => {
@@ -200,7 +201,7 @@ function startRecent() {
         if ((await handle.requestPermission({ mode: 'read' })) !== 'granted') return;
       }
       const file = await entry.handle.getFile();
-      await viewer?.openFile(file, entry.handle);
+      await shell?.open(fileRequest(file, entry.handle));
     } catch (e: any) {
       if (e?.name === 'NotFoundError') {
         say(t('web.goneFromList', { name: entry.name }));
@@ -235,8 +236,8 @@ function startRecent() {
 
   return {
     add,
-    attach(v: Shell) {
-      viewer = v;
+    attach(s: Shell) {
+      shell = s;
       void queue(paint);
     },
   };
@@ -306,7 +307,7 @@ function offerInstall() {
   reloads the page, so an open document closes, and the button says so. Changes
   that were never saved stop the first click, as they stop opening another file.
 */
-async function startWorker(viewer: () => Shell | null) {
+async function startWorker(shell: () => Shell | null) {
   if (!('serviceWorker' in navigator)) return;
   let registration: ServiceWorkerRegistration;
   try {
@@ -336,7 +337,7 @@ async function startWorker(viewer: () => Shell | null) {
 
   let restarting = false;
   nowBtn.addEventListener('click', () => {
-    if (viewer()?.wouldDiscard()) return;
+    if (shell()?.wouldDiscard()) return;
     restarting = true;
     registration.waiting?.postMessage({ type: 'skipWaiting' });
   });
