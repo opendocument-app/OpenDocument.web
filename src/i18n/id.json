@@ -380,7 +380,6 @@
     "backTo": "Kembali ke {name}",
     "couldNotReadEntry": "{name} tidak dapat dibaca dari {archive} — {detail}",
     "cannotShowEntry": "{name} tidak dapat ditampilkan di sini. Tombol ↓ di sebelahnya akan menyimpannya.",
-    "viewerFailed": "Terjadi kesalahan di dalam penampil.",
     "sampleFailed": "Contoh tidak dapat diambil",
     "expandEmpty": "Buka penampil layar penuh — awalnya penampil itu kosong, jadi pilih file lagi di sana.",
     "pageDeleted": "Halaman {page} telah dihapus. Urungkan untuk mengembalikannya.",

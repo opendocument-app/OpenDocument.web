@@ -380,7 +380,6 @@
     "backTo": "Tillbaka till {name}",
     "couldNotReadEntry": "{name} kunde inte läsas från {archive} – {detail}",
     "cannotShowEntry": "{name} kan inte visas här. Med ↓ bredvid kan du spara den.",
-    "viewerFailed": "Något gick fel i visaren.",
     "sampleFailed": "Exemplet kunde inte hämtas",
     "expandEmpty": "Öppna visaren i helskärm – den startar tom, så välj filen igen där.",
     "pageDeleted": "Sida {page} togs bort. Med Ångra får du tillbaka den.",

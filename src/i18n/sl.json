@@ -380,7 +380,6 @@
     "backTo": "Nazaj na {name}",
     "couldNotReadEntry": "{name} ni bilo mogoče prebrati iz {archive} – {detail}",
     "cannotShowEntry": "{name} tukaj ni mogoče prikazati. Shranite ga z ↓ poleg njega.",
-    "viewerFailed": "V pregledovalniku je prišlo do napake.",
     "sampleFailed": "Vzorca ni bilo mogoče prenesti",
     "expandEmpty": "Odprite celozaslonski pregledovalnik – začne se prazen, zato tam znova izberite datoteko.",
     "pageDeleted": "Stran {page} je bila izbrisana. Z razveljavitvijo jo vrnete.",

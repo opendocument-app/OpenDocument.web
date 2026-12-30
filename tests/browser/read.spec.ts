@@ -25,7 +25,8 @@ test('zooms in steps and back to the fit', async ({ viewer }) => {
 
 test('opens the next text at the size picked last', async ({ viewer }) => {
   await viewer.open('sample.odt');
-  // A page that still settles scrolls, which closes the popup.
+  // Chrome can give a press on a popup that has just opened to the frame
+  // under it, which closes the popup.
   await expect(async () => {
     if (await viewer.el('scale').isHidden()) await viewer.el('scale-open').click();
     await viewer.el('scale-step', '1').click({ timeout: 500 });

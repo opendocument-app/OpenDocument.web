@@ -380,7 +380,6 @@
     "backTo": "{name}に戻る",
     "couldNotReadEntry": "{archive}から{name}を読み込めませんでした — {detail}",
     "cannotShowEntry": "{name}はここでは表示できません。横にある ↓ で保存できます。",
-    "viewerFailed": "ビューアーで問題が発生しました。",
     "sampleFailed": "サンプルを取得できませんでした",
     "expandEmpty": "全画面ビューアーを開きます。空の状態で始まるので、そこでもう一度ファイルを選んでください。",
     "pageDeleted": "{page}ページ目を削除しました。「元に戻す」で復元できます。",

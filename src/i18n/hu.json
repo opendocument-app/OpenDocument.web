@@ -380,7 +380,6 @@
     "backTo": "Vissza ide: {name}",
     "couldNotReadEntry": "Nem sikerült beolvasni: {name} (archívum: {archive}) – {detail}",
     "cannotShowEntry": "Itt nem jeleníthető meg: {name}. A mellette lévő ↓ gombbal mentheti.",
-    "viewerFailed": "Hiba történt a megjelenítőben.",
     "sampleFailed": "Nem sikerült letölteni a mintát",
     "expandEmpty": "Teljes képernyős megjelenítő megnyitása – üresen indul, ezért ott válassza ki újra a fájlt.",
     "pageDeleted": "{page}. oldal törölve. A Visszavonás visszahozza.",

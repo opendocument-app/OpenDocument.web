@@ -1,0 +1,43 @@
+---
+/*
+  A tool with a colour: a press uses the colour of its bar, and the arrow opens
+  the palette. The input is the browser's own picker, which the palette's Other
+  color... opens.
+*/
+import type { ComponentProps } from 'astro/types';
+import Icon from '../Icon.astro';
+import { chevron, tool as look } from './styles';
+
+interface Props {
+  /** The annotator's name for it. */
+  tool: string;
+  icon: ComponentProps<typeof Icon>['name'];
+  label: string;
+  /** What the arrow is called; `data-t` where that has values in it. */
+  arrow: { label: string; 'data-t'?: string };
+  /** The colour it starts with. */
+  color: string;
+}
+const { tool, icon, label, arrow, color } = Astro.props;
+---
+
+<span class="flex items-center">
+  <button data-viewer-tool={tool} type="button" title={label} aria-label={label} aria-pressed="false" class={look}>
+    <span aria-hidden="true" class="flex flex-col items-center">
+      <Icon name={icon} class="h-3.5 w-3.5" />
+      <span data-viewer-tool-bar={tool} class="mt-0.5 h-1 w-4 rounded-sm"></span>
+    </span>
+  </button>
+  <button
+    data-viewer-palette-open={tool}
+    type="button"
+    title={arrow.label}
+    aria-label={arrow.label}
+    data-t={arrow['data-t']}
+    aria-haspopup="dialog"
+    class={chevron}
+  >
+    <Icon name="chevron" class="h-3 w-3" />
+  </button>
+  <input data-viewer-tool-color={tool} type="color" value={color} tabindex="-1" aria-hidden="true" class="sr-only" />
+</span>

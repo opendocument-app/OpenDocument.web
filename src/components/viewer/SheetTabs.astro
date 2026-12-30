@@ -7,11 +7,9 @@
 */
 import Icon from '../Icon.astro';
 import { pageContext } from '../../i18n';
+import { menuRow } from './styles';
 
 const { t } = pageContext(Astro.url);
-
-const row =
-  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-container disabled:opacity-40 disabled:hover:bg-transparent';
 ---
 
 <div
@@ -51,13 +49,13 @@ const row =
   aria-label={t('viewer.sheetMenu')}
   class="fixed z-50 w-52 rounded-xl border border-outline-variant bg-surface p-1.5 text-on-surface shadow-lg"
 >
-  <button data-viewer-sheet-move="-1" role="menuitem" type="button" class={row}>
+  <button data-viewer-sheet-move="-1" role="menuitem" type="button" class={menuRow}>
     <Icon name="chevron" class="h-4 w-4 rotate-90" />{t('viewer.moveSheetLeft')}
   </button>
-  <button data-viewer-sheet-move="1" role="menuitem" type="button" class={row}>
+  <button data-viewer-sheet-move="1" role="menuitem" type="button" class={menuRow}>
     <Icon name="chevron" class="h-4 w-4 -rotate-90" />{t('viewer.moveSheetRight')}
   </button>
-  <button data-viewer-sheet-delete role="menuitem" type="button" class={row}>
+  <button data-viewer-sheet-delete role="menuitem" type="button" class={menuRow}>
     <Icon name="sheetDelete" class="h-4 w-4" />{t('viewer.deleteSheet')}
   </button>
 </div>

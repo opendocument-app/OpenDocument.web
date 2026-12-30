@@ -380,7 +380,6 @@
     "backTo": "Tilbage til {name}",
     "couldNotReadEntry": "{name} kunne ikke læses fra {archive} – {detail}",
     "cannotShowEntry": "{name} kan ikke vises her. Tryk på ↓ ved siden af for at gemme filen.",
-    "viewerFailed": "Der opstod en fejl i fremviseren.",
     "sampleFailed": "Eksemplet kunne ikke hentes",
     "expandEmpty": "Åbn fremviseren i fuld skærm – den starter tom, så vælg filen igen der.",
     "pageDeleted": "Side {page} blev slettet. Fortryd henter den tilbage.",

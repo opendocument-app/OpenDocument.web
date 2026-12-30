@@ -380,7 +380,6 @@
     "backTo": "Torna a {name}",
     "couldNotReadEntry": "No s'ha pogut llegir {name} de {archive}: {detail}",
     "cannotShowEntry": "{name} no es pot mostrar aquí. La fletxa ↓ del costat el desa.",
-    "viewerFailed": "Alguna cosa ha fallat dins del visualitzador.",
     "sampleFailed": "No s'ha pogut baixar l'exemple",
     "expandEmpty": "Obre el visualitzador a pantalla completa: s'obre buit, així que hi hauràs de tornar a triar el fitxer.",
     "pageDeleted": "S'ha suprimit la pàgina {page}. Amb Desfés la recuperes.",
