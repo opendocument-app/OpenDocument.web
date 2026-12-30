@@ -380,7 +380,6 @@
     "backTo": "Back to {name}",
     "couldNotReadEntry": "{name} could not be read from {archive} — {detail}",
     "cannotShowEntry": "{name} cannot be shown here. The ↓ beside it saves it.",
-    "viewerFailed": "Something went wrong inside the viewer.",
     "sampleFailed": "The sample could not be fetched",
     "expandEmpty": "Open the full-screen viewer — it starts empty, so pick the file again there.",
     "pageDeleted": "Page {page} was deleted. Undo brings it back.",

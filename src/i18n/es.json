@@ -380,7 +380,6 @@
     "backTo": "Volver a {name}",
     "couldNotReadEntry": "No se ha podido leer {name} de {archive}: {detail}",
     "cannotShowEntry": "{name} no se puede mostrar aquí. La flecha ↓ de al lado lo guarda.",
-    "viewerFailed": "Algo ha fallado dentro del visor.",
     "sampleFailed": "No se ha podido descargar el ejemplo",
     "expandEmpty": "Abrir el visor a pantalla completa: empieza vacío, así que vuelve a elegir el archivo allí.",
     "pageDeleted": "Se ha eliminado la página {page}. Con Deshacer se recupera.",

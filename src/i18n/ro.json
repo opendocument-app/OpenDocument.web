@@ -380,7 +380,6 @@
     "backTo": "Înapoi la {name}",
     "couldNotReadEntry": "{name} nu a putut fi citit din {archive} — {detail}",
     "cannotShowEntry": "{name} nu poate fi afișat aici. Butonul ↓ de lângă el îl salvează.",
-    "viewerFailed": "A apărut o eroare în vizualizator.",
     "sampleFailed": "Exemplul nu a putut fi descărcat",
     "expandEmpty": "Deschide vizualizatorul pe ecran complet — pornește gol, așa că alege din nou fișierul acolo.",
     "pageDeleted": "Pagina {page} a fost ștearsă. Cu Anulare o poți readuce.",

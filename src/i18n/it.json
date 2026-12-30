@@ -380,7 +380,6 @@
     "backTo": "Torna a {name}",
     "couldNotReadEntry": "Impossibile leggere {name} da {archive}: {detail}",
     "cannotShowEntry": "{name} non può essere visualizzato qui. Puoi salvarlo con la freccia ↓ accanto.",
-    "viewerFailed": "Si è verificato un errore nel visualizzatore.",
     "sampleFailed": "Impossibile scaricare l'esempio",
     "expandEmpty": "Apri il visualizzatore a schermo intero: si apre vuoto, quindi scegli di nuovo il file lì.",
     "pageDeleted": "La pagina {page} è stata eliminata. Con Annulla puoi ripristinarla.",

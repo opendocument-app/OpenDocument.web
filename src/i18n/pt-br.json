@@ -380,7 +380,6 @@
     "backTo": "Voltar para {name}",
     "couldNotReadEntry": "Não foi possível ler {name} de {archive} — {detail}",
     "cannotShowEntry": "{name} não pode ser exibido aqui. O ↓ ao lado salva o arquivo.",
-    "viewerFailed": "Algo deu errado no visualizador.",
     "sampleFailed": "Não foi possível baixar o exemplo",
     "expandEmpty": "Abrir o visualizador em tela cheia — ele começa vazio, então escolha o arquivo de novo lá.",
     "pageDeleted": "A página {page} foi excluída. Use Desfazer para trazê-la de volta.",

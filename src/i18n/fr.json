@@ -380,7 +380,6 @@
     "backTo": "Retour à {name}",
     "couldNotReadEntry": "Impossible de lire {name} dans {archive} — {detail}",
     "cannotShowEntry": "{name} ne peut pas être affiché ici. La flèche ↓ à côté permet de l'enregistrer.",
-    "viewerFailed": "Une erreur s'est produite dans la visionneuse.",
     "sampleFailed": "Impossible de récupérer l'exemple",
     "expandEmpty": "Ouvrir la visionneuse en plein écran : elle démarre vide, choisissez-y à nouveau le fichier.",
     "pageDeleted": "La page {page} a été supprimée. « Annuler » la rétablit.",

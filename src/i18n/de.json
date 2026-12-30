@@ -380,7 +380,6 @@
     "backTo": "Zurück zu {name}",
     "couldNotReadEntry": "{name} konnte nicht aus {archive} gelesen werden – {detail}",
     "cannotShowEntry": "{name} kann hier nicht angezeigt werden. Mit dem ↓ daneben speichern Sie die Datei.",
-    "viewerFailed": "In der Ansicht ist etwas schiefgelaufen.",
     "sampleFailed": "Das Beispiel konnte nicht geladen werden",
     "expandEmpty": "Vollbildansicht öffnen – sie startet leer, wählen Sie die Datei dort also erneut aus.",
     "pageDeleted": "Seite {page} wurde gelöscht. Mit „Rückgängig“ holen Sie sie zurück.",

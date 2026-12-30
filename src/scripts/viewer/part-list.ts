@@ -1,6 +1,6 @@
 /*
-  The overview: every page of a pdf, every slide of a presentation, or every
-  sheet of a workbook, beside the document in a wide window and over it on a
+  The list of the overview: every page of a pdf, every slide of a presentation,
+  or every sheet of a workbook, beside the document in a wide window and over it on a
   phone. A press goes there. Where the document takes page changes, each part
   has a menu, and a drag moves it.
 
@@ -8,6 +8,9 @@
   so there is no second renderer. Only the parts near the visible ones have a
   picture. A part without one shows its number on a blank sheet.
 */
+import { byKeyboard, type Controls } from './controls';
+import { createPartDrag } from './part-drag';
+import { createPopup } from './popup';
 
 export interface Part {
   /** Tells this part from the others, and stays with it through a move. */
@@ -25,7 +28,7 @@ export interface Part {
 
 export type Change = 'turn' | 'new' | 'up' | 'down' | 'delete';
 
-export interface OverviewHost {
+export interface PartListHost {
   /** The markup of one part, `PICTURE_WIDTH` wide. */
   picture(index: number): Promise<string>;
   go(index: number): void;
@@ -41,8 +44,6 @@ export const PICTURE_WIDTH = 180;
 const NEAR = '400px';
 /** The width from which it stands beside the document, in css pixels. */
 const BESIDE = 640;
-/** The press that picks a part up on a touch screen, in milliseconds. */
-const HOLD = 450;
 
 interface Card {
   part: Part;
@@ -58,25 +59,29 @@ interface Card {
   stale: boolean;
 }
 
-/** `signal` ends what it hears outside of the root. */
-export function createOverview(root: HTMLElement, signal: AbortSignal, host: OverviewHost) {
-  const need = <T extends HTMLElement = HTMLElement>(name: string) => {
-    const el = root.querySelector<T>(`[data-viewer-${name}]`);
-    if (!el) throw new Error(`no overview element: ${name}`);
-    return el;
-  };
+/** `signal` ends what it hears outside of its controls. */
+export function createPartList(controls: Controls, signal: AbortSignal, host: PartListHost) {
+  const { need, all } = controls;
   const panel = need('overview');
   const list = need('overview-list');
-  const menu = need('overview-menu');
   const closeBtn = need<HTMLButtonElement>('overview-close');
-  const acts = [...root.querySelectorAll<HTMLButtonElement>('[data-viewer-part]')];
+  const acts = all<HTMLButtonElement>('part');
+  const menu = createPopup({ box: need('overview-menu'), openers: () => cards.map((c) => c.more), signal });
 
   let cards: Card[] = [];
   let current = 0;
   let changeable = false;
   let options = '';
-  let menuAt = -1;
+  /** The part the menu is for. */
+  let menuOf: Card | null = null;
   let opener: HTMLElement | null = null;
+
+  const drag = createPartDrag({
+    list,
+    items: () => cards.map((c) => c.item),
+    onStart: menu.close,
+    onDrop: host.move,
+  });
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -190,16 +195,18 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
     item.append(open, more);
     const card: Card = { part, item, open, more, sheet, number, frame: null, html: '', near: false, stale: true };
     open.addEventListener('click', () => {
-      if (dropped) return;
+      if (drag.justDropped()) return;
       host.go(cards.indexOf(card));
     });
-    more.addEventListener('click', (e) => showMenu(cards.indexOf(card), more, e.detail === 0));
+    more.addEventListener('click', (e) => toggleMenu(card, byKeyboard(e)));
     item.addEventListener('contextmenu', (e) => {
       if (!changeable) return;
       e.preventDefault();
-      if (!drag) showMenu(cards.indexOf(card), more, false);
+      if (!drag.isRunning()) toggleMenu(card);
     });
-    open.addEventListener('pointerdown', (e) => pick(card, e));
+    open.addEventListener('pointerdown', (e) => {
+      if (changeable) drag.pick(cards.indexOf(card), e);
+    });
     observer.observe(item);
     return card;
   }
@@ -239,175 +246,43 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
       if (list.children[i] !== card.item) list.insertBefore(card.item, list.children[i] ?? null);
     });
     cards.forEach(paint);
-    showMenu(-1);
+    menu.close();
     void draw();
   }
 
   function setCurrent(index: number, reveal = true) {
     current = index;
     cards.forEach((c, i) => c.open.setAttribute('aria-current', String(i === index)));
-    if (reveal && !panel.hidden && !drag) cards[index]?.item.scrollIntoView({ block: 'nearest' });
+    if (reveal && !panel.hidden && !drag.isRunning()) cards[index]?.item.scrollIntoView({ block: 'nearest' });
   }
 
   function setChangeable(on: boolean) {
     if (on === changeable) return;
     changeable = on;
     cards.forEach(paint);
-    if (!on) showMenu(-1);
+    if (!on) menu.close();
   }
 
-  function showMenu(index: number, from?: HTMLElement, byKey = false) {
-    const same = index >= 0 && index === menuAt;
-    menuAt = same ? -1 : index;
-    menu.hidden = menuAt < 0;
-    if (menuAt < 0 || !from) return;
+  function toggleMenu(card: Card, focus = false) {
+    if (menu.isOpen() && menuOf === card) return menu.close();
+    menuOf = card;
+    const at = cards.indexOf(card);
     const own = cards.filter((c) => c.part.own).length;
     for (const b of acts) {
       const what = b.dataset.viewerPart;
-      if (what === 'up') b.disabled = menuAt === 0;
-      if (what === 'down') b.disabled = menuAt === cards.length - 1;
-      if (what === 'delete') b.disabled = own < 2 && cards[menuAt].part.own;
+      if (what === 'up') b.disabled = at === 0;
+      if (what === 'down') b.disabled = at === cards.length - 1;
+      if (what === 'delete') b.disabled = own < 2 && card.part.own;
     }
-    const at = from.getBoundingClientRect();
-    const below = at.bottom + 4 + menu.offsetHeight < window.innerHeight;
-    menu.style.top = `${below ? at.bottom + 4 : Math.max(8, at.top - 4 - menu.offsetHeight)}px`;
-    menu.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - menu.offsetWidth - 8))}px`;
-    if (byKey) menu.querySelector<HTMLButtonElement>('button:enabled:not([hidden])')?.focus();
+    menu.open(card.more, { focus });
   }
 
   for (const b of acts) {
     b.addEventListener('click', () => {
-      const index = menuAt;
-      const back = cards[index]?.more;
-      showMenu(-1);
-      back?.focus();
+      menu.close();
+      const index = menuOf ? cards.indexOf(menuOf) : -1;
       if (index >= 0) host.change(b.dataset.viewerPart as Change, index);
     });
-  }
-
-  /*
-    The drag. A mouse picks a part up as it moves, a finger by a longer press,
-    since a finger that moves at once scrolls. A line shows the gap.
-  */
-  let drag: { from: number; gap: number; pointer: number; line: HTMLElement } | null = null;
-  let dropped = false;
-
-  function pick(card: Card, down: PointerEvent) {
-    dropped = false;
-    if (!changeable || drag || down.button !== 0) return;
-    const { clientX: x, clientY: y, pointerId } = down;
-    const touch = down.pointerType === 'touch';
-    let at = { x, y };
-    let frame = 0;
-
-    const start = () => {
-      const from = cards.indexOf(card);
-      if (from < 0) return stop();
-      const line = document.createElement('span');
-      line.className = 'pointer-events-none absolute z-10 rounded-full bg-primary';
-      list.append(line);
-      drag = { from, gap: from, pointer: pointerId, line };
-      card.item.classList.add('opacity-50');
-      showMenu(-1);
-      roll();
-    };
-    const timer = touch ? window.setTimeout(start, HOLD) : 0;
-
-    /* Near an edge the list scrolls along. */
-    const roll = () => {
-      if (!drag) return;
-      const box = list.getBoundingClientRect();
-      const edge = 48;
-      const by = at.y < box.top + edge ? at.y - box.top - edge : at.y > box.bottom - edge ? at.y - box.bottom + edge : 0;
-      if (by) list.scrollTop += Math.max(-edge, Math.min(edge, by)) / 4;
-      aim(at.x, at.y);
-      frame = requestAnimationFrame(roll);
-    };
-    const move = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return;
-      at = { x: e.clientX, y: e.clientY };
-      const far = Math.hypot(at.x - x, at.y - y) > 6;
-      if (!drag && far) {
-        if (touch) stop();
-        else start();
-      }
-    };
-    const hold = (e: TouchEvent) => {
-      if (drag) e.preventDefault();
-    };
-    const up = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return;
-      const done = drag;
-      stop();
-      if (!done) return;
-      dropped = true;
-      setTimeout(() => (dropped = false));
-      const to = done.gap > done.from ? done.gap - 1 : done.gap;
-      if (to !== done.from) host.move(done.from, to);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !drag) return;
-      e.stopPropagation();
-      stop();
-    };
-    const stop = () => {
-      window.clearTimeout(timer);
-      cancelAnimationFrame(frame);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', stop);
-      window.removeEventListener('keydown', key, true);
-      list.removeEventListener('touchmove', hold);
-      drag?.line.remove();
-      drag = null;
-      card.item.classList.remove('opacity-50');
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', stop);
-    window.addEventListener('keydown', key, true);
-    list.addEventListener('touchmove', hold, { passive: false });
-    if (!touch) down.preventDefault();
-    card.open.focus({ preventScroll: true });
-  }
-
-  /* The gap nearest to the pointer: beside a part where they stand in rows,
-     and else above or below it. */
-  function aim(x: number, y: number) {
-    if (!drag || !cards.length) return;
-    const boxes = cards.map((c) => c.item.getBoundingClientRect());
-    const rows = boxes.length > 1 && Math.abs(boxes[0].top - boxes[1].top) < 2;
-    let best = 0;
-    let nearest = Infinity;
-    boxes.forEach((b, i) => {
-      const dx = Math.max(b.left - x, 0, x - b.right);
-      const dy = Math.max(b.top - y, 0, y - b.bottom);
-      const away = dx * dx + dy * dy;
-      if (away < nearest) {
-        nearest = away;
-        best = i;
-      }
-    });
-    const b = boxes[best];
-    const rtl = getComputedStyle(list).direction === 'rtl';
-    const after = rows ? (x > (b.left + b.right) / 2) !== rtl : y > (b.top + b.bottom) / 2;
-    drag.gap = best + (after ? 1 : 0);
-    const box = list.getBoundingClientRect();
-    const left = b.left - box.left + list.scrollLeft;
-    const top = b.top - box.top + list.scrollTop;
-    const style = drag.line.style;
-    if (rows) {
-      const right = after !== rtl;
-      style.left = `${left + (right ? b.width + 4 : -7)}px`;
-      style.top = `${top}px`;
-      style.width = '3px';
-      style.height = `${b.height}px`;
-    } else {
-      style.left = `${left}px`;
-      style.top = `${top + (after ? b.height + 2 : -5)}px`;
-      style.width = `${b.width}px`;
-      style.height = '3px';
-    }
   }
 
   /* Beside the document where that leaves it room, and else over it. What
@@ -429,7 +304,7 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
 
   function close(focus = true) {
     if (panel.hidden) return;
-    showMenu(-1);
+    menu.close();
     panel.hidden = true;
     for (const card of cards) {
       observer.unobserve(card.item);
@@ -441,23 +316,11 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
   }
 
   closeBtn.addEventListener('click', () => close());
-  const pressed = (e: MouseEvent) => {
-    const target = e.target as Element;
-    if (!menu.hidden && !menu.contains(target) && !cards.some((c) => c.more.contains(target))) showMenu(-1);
-  };
-  const keyed = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || panel.hidden) return;
-    if (!menu.hidden) {
-      const back = cards[menuAt]?.more;
-      showMenu(-1);
-      back?.focus();
-    } else if (panel.contains(document.activeElement)) {
-      close();
-    }
-  };
-  document.addEventListener('mousedown', pressed, { signal });
-  document.addEventListener('keydown', keyed, { signal });
-  list.addEventListener('scroll', () => showMenu(-1), { passive: true });
+  document.addEventListener('keydown', (e) => {
+    // The menu takes the key for itself first.
+    if (e.key === 'Escape' && !e.defaultPrevented && panel.contains(document.activeElement)) close();
+  }, { signal });
+  list.addEventListener('scroll', menu.close, { passive: true });
 
   return {
     isOpen: () => !panel.hidden,
@@ -467,7 +330,7 @@ export function createOverview(root: HTMLElement, signal: AbortSignal, host: Ove
     update,
     setCurrent,
     setChangeable,
-    hideMenu: () => showMenu(-1),
+    hideMenu: menu.close,
     stop() {
       observer.disconnect();
       resized.disconnect();

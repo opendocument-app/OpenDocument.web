@@ -49,7 +49,7 @@ const pill =
     <meta name="apple-mobile-web-app-title" content="ODR" />
   </Fragment>
 
-  <!-- One pane per document, and this one for the start screen. `shell.ts`
+  <!-- One pane per document, and this one for the start screen. `web/shell.ts`
        makes the others from it, without what is `data-shell-only`. -->
   <main id="main" data-shell class="h-[100dvh]">
     <div data-pane="left">
@@ -141,30 +141,38 @@ const pill =
 </Base>
 
 <script>
-  import { mountViewer } from '../scripts/viewer';
-  import { startShell } from '../scripts/shell';
-  import { startWebApp } from '../scripts/web-app';
+  import { startShell } from '../scripts/web/shell';
   import { speakBrowserLanguage, t } from '../scripts/strings';
+  import { controlsOf } from '../scripts/viewer/controls';
+  import { createDocumentView } from '../scripts/viewer/document-view';
+  import { createPanel } from '../scripts/viewer/panel';
+  import { createStartScreen } from '../scripts/viewer/start-screen';
+  import { startWebApp } from '../scripts/web/app';
 
   await speakBrowserLanguage();
+
+  const partsOf = (root: HTMLElement) => {
+    const controls = controlsOf(root);
+    return { controls, panel: createPanel(controls), saveInPlace: true };
+  };
 
   const stage = document.querySelector<HTMLElement>('[data-shell]');
   if (stage) {
     // A touch screen cannot drop a file, so its hint says nothing about it.
     const canDrop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const app = startWebApp();
-    const common = { saveInPlace: true, autosave: true };
     const shell = startShell({
       stage,
-      home: (root, elsewhere) =>
-        mountViewer({
-          ...common,
-          root,
-          idleTitle: t('web.start'),
-          idleHint: canDrop ? t('web.hintDrop') : t('web.hint'),
-          elsewhere,
+      home: (root, opener) =>
+        createStartScreen({
+          ...partsOf(root),
+          opener,
+          title: t('web.start'),
+          hint: canDrop ? t('web.hintDrop') : t('web.hint'),
+          multiple: true,
+          offersKept: true,
         }),
-      mount: (root, { onDocument, ...pane }) => mountViewer({ ...common, root, onDocument, pane }),
+      mount: (root, host) => createDocumentView({ ...partsOf(root), host, autosave: true, takesPrintKey: true }),
       shown: app.shown,
       opened: app.opened,
     });

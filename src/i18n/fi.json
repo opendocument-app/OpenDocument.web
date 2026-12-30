@@ -380,7 +380,6 @@
     "backTo": "Takaisin: {name}",
     "couldNotReadEntry": "Tiedostoa {name} ei voitu lukea arkistosta {archive} – {detail}",
     "cannotShowEntry": "Tiedostoa {name} ei voi näyttää täällä. Sen vieressä oleva ↓ tallentaa sen.",
-    "viewerFailed": "Katseluohjelmassa tapahtui virhe.",
     "sampleFailed": "Esimerkkiä ei voitu hakea",
     "expandEmpty": "Avaa koko näytön katseluohjelma – se aukeaa tyhjänä, joten valitse tiedosto siellä uudelleen.",
     "pageDeleted": "Sivu {page} poistettiin. Kumoa-painike palauttaa sen.",

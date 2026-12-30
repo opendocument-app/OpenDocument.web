@@ -14,6 +14,8 @@ Node 22.18+ (see `.nvmrc`).
 npm install
 npm run dev                        # http://localhost:4321
 npm run build && npm run preview   # needed to test the viewer and /web
+npm run check && npm test          # the types, and the unit tests
+npm run test:browser               # the viewer in the installed Chrome, after a build
 ```
 
 The viewer does not work under `npm run dev`. Vite will not serve the
@@ -31,15 +33,17 @@ registered in a build.
 | `src/i18n/<lang>.json` | one translation per language, written by `scripts/translate-site.py` |
 | `src/i18n/locales.ts` | the languages: path segment, hreflang, Open Graph locale, store language, name |
 | `src/scripts/strings.ts` | the strings in the browser: the viewer's, and `/web` in the browser's language |
-| `src/scripts/viewer.ts` | the viewer, shared by every page that shows it |
-| `src/scripts/shell.ts` | several documents on `/web`: a pane and a viewer each, the tabs, side by side |
+| `src/scripts/viewer/` | the viewer: `document-view.ts` puts an open document together, `session.ts` is its state, `start-screen.ts` opens one |
+| `src/scripts/viewer.ts` | both in one place, for the homepage and `tryit` |
+| `src/scripts/web/shell.ts`, `tab-bar.ts` | several documents on `/web`: a pane and a view each, the tabs, side by side |
 | `src/scripts/autosave.ts`, `checkpoints.ts` | when unsaved changes are kept, and where in the browser |
-| `src/scripts/frame-bridge.js` | the script injected into the document frame; tells `viewer.ts` what core does not |
-| `src/scripts/web-app.ts` | PWA features: launched files, install button, updates, recent files |
-| `src/components/viewer/` | viewer markup shared by the pages |
+| `src/scripts/frame-bridge.js` | the script injected into the document frame; tells `viewer/frame.ts` what core does not |
+| `src/scripts/web/app.ts` | the PWA: launched files and shortcuts, with the recent files, the install button and the updates beside it |
+| `src/components/viewer/` | viewer markup shared by the pages; `Chrome.astro` puts the bar and the strips together |
 | `src/data/links.ts` | every outbound URL |
 | `src/styles/global.css` | design tokens (the Android app's Material 3 colours) |
 | `public/samples/` | one sample document per supported format |
+| `tests/unit/`, `tests/browser/` | Vitest for the modules without a page, Playwright for the viewer |
 | `scripts/sync-odr.mjs` | copies the renderer into `public/odr/<version>/` before dev and build |
 | `scripts/build-web-sw.mjs` | writes the service worker into `dist/` after the build |
 | `scripts/translate-site.py` | fills missing or changed translations, one `claude -p` per language and a review pass |

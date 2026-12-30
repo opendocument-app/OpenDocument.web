@@ -380,7 +380,6 @@
     "backTo": "Wróć do {name}",
     "couldNotReadEntry": "Nie udało się odczytać pliku {name} z archiwum {archive} – {detail}",
     "cannotShowEntry": "Nie można tu wyświetlić pliku {name}. Przycisk ↓ obok zapisuje go.",
-    "viewerFailed": "Coś poszło nie tak w przeglądarce dokumentów.",
     "sampleFailed": "Nie udało się pobrać przykładu",
     "expandEmpty": "Otwórz przeglądarkę dokumentów na pełnym ekranie – startuje pusta, więc wybierz tam plik ponownie.",
     "pageDeleted": "Usunięto stronę {page}. Przycisk Cofnij ją przywróci.",

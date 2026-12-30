@@ -380,7 +380,6 @@
     "backTo": "Zpět na {name}",
     "couldNotReadEntry": "Soubor {name} se nepodařilo načíst z archivu {archive} – {detail}",
     "cannotShowEntry": "Soubor {name} tu nelze zobrazit. Uložíte ho šipkou ↓ vedle něj.",
-    "viewerFailed": "V prohlížeči dokumentů se něco pokazilo.",
     "sampleFailed": "Ukázku se nepodařilo stáhnout",
     "expandEmpty": "Otevřít prohlížeč dokumentů na celou obrazovku – bude prázdný, takže tam soubor vyberte znovu.",
     "pageDeleted": "Stránka {page} byla odstraněna. Příkaz Zpět ji vrátí.",
