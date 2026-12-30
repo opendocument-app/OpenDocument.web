@@ -14,6 +14,8 @@ Node 22.18+ (see `.nvmrc`).
 npm install
 npm run dev                        # http://localhost:4321
 npm run build && npm run preview   # needed to test the viewer and /web
+npm run check && npm test          # the types, and the unit tests
+npm run test:browser               # the viewer in the installed Chrome, after a build
 ```
 
 The viewer does not work under `npm run dev`. Vite will not serve the
@@ -40,6 +42,7 @@ registered in a build.
 | `src/data/links.ts` | every outbound URL |
 | `src/styles/global.css` | design tokens (the Android app's Material 3 colours) |
 | `public/samples/` | one sample document per supported format |
+| `tests/unit/`, `tests/browser/` | Vitest for the modules without a page, Playwright for the viewer |
 | `scripts/sync-odr.mjs` | copies the renderer into `public/odr/<version>/` before dev and build |
 | `scripts/build-web-sw.mjs` | writes the service worker into `dist/` after the build |
 | `scripts/translate-site.py` | fills missing or changed translations, one `claude -p` per language and a review pass |

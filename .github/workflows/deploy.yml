@@ -38,11 +38,16 @@ jobs:
       # The build does not check types.
       - run: npm run check
 
+      - run: npm test
+
       # `prebuild` vendors @opendocument/odr-core into public/odr/, so the wasm
       # ships at whatever version package-lock pins.
       - run: npm run build
         env:
           ASTRO_TELEMETRY_DISABLED: '1'
+
+      # In the Chrome of the runner, against the build.
+      - run: npm run test:browser
 
       - uses: actions/upload-artifact@v7
         with:

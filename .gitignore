@@ -12,3 +12,6 @@ public/odr/
 .env.*
 !.env.example
 .firebase/
+
+test-results/
+playwright-report/

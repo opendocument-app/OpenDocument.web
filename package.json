@@ -11,7 +11,9 @@
     "prebuild": "node scripts/sync-odr.mjs",
     "postbuild": "node scripts/build-web-sw.mjs",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "test": "vitest run",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",
