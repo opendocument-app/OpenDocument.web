@@ -158,6 +158,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
       await host.onPlaced(handle);
     },
     onSaved: () => checkpoints.forget(),
+    onFileChanged: () => opening.detach(),
     onChanged: changed,
     renderAgain,
     showUncomputed: notes.showUncomputed,

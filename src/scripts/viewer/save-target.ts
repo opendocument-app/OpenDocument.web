@@ -7,6 +7,8 @@
   The installed app is the exception. If the browser gave it a handle to the
   file, a save writes back to that file.
 */
+import { originOf, sameOrigin, type Origin } from '../checkpoints';
+import type { Session } from './session';
 
 /* `Uint8Array<ArrayBuffer>` rather than the plain alias: the engine copies the
    save out of the wasm heap into a buffer of its own, and a `Blob` takes no
@@ -24,19 +26,31 @@ export function download(bytes: Uint8Array, name: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export async function writeFile(bytes: Uint8Array, to: { name: string; mime: string; handle: FileSystemFileHandle | null }) {
-  if (to.handle) {
+/** Gives the file as it is after that. `changed`: another program changed it
+    since `origin`, and nothing was saved. */
+export async function writeFile(
+  bytes: Uint8Array,
+  { name, handle, origin }: Pick<Session, 'name' | 'handle' | 'origin'>,
+  mime: string,
+): Promise<Origin | null | 'changed'> {
+  if (handle) {
     try {
-      // The browser asks the user for write access on the first save.
-      const writable = await to.handle.createWritable();
+      // The browser asks the user for write access on the first save. That can
+      // take long, so the file is compared after it.
+      const writable = await handle.createWritable();
+      if (!sameOrigin(origin, originOf(await handle.getFile()))) {
+        await writable.abort();
+        return 'changed';
+      }
       await writable.write(bytes as Bytes);
       await writable.close();
-      return;
+      return await handle.getFile().then(originOf, () => origin);
     } catch {
       // Refused or failed: the download below still gives the user the file.
     }
   }
-  download(bytes, to.name, to.mime);
+  download(bytes, name, mime);
+  return origin;
 }
 
 /** Whether the browser can ask where to put a file. */
