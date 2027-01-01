@@ -39,8 +39,8 @@ export function mountViewer({ root, scrollTarget = null, autosave = false }: Vie
       onAlert() {},
       onPlaced: async () => {},
       isActive: () => true,
-      onClose() {
-        if (view.wouldDiscard()) return;
+      async onClose() {
+        if (await view.wouldDiscard()) return;
         view.close();
         start.rest();
       },
@@ -62,8 +62,8 @@ export function mountViewer({ root, scrollTarget = null, autosave = false }: Vie
     hint: t('viewer.idleHint'),
     offersKept: autosave,
     opener: {
-      open(request) {
-        if (view.wouldDiscard()) return;
+      async open(request) {
+        if (await view.wouldDiscard()) return;
         if (request.file) scrollTarget?.scrollIntoView({ block: 'center', behavior: 'smooth' });
         void view.open(request);
       },

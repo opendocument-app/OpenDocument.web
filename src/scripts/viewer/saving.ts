@@ -11,7 +11,6 @@
 */
 import type { Recalculation } from '@opendocument/odr-core';
 import type { SheetOp } from '../apply-log';
-import { originOf } from '../checkpoints';
 import { t } from '../strings';
 import { afterPaint } from './after-paint';
 import { canPickTarget, pickTarget, writeFile } from './save-target';
@@ -23,6 +22,8 @@ export interface SavingHost {
   onPlaced(handle: FileSystemFileHandle): Promise<void>;
   /** A file has the changes. */
   onSaved(): void;
+  /** Another program changed the file, so it was not written. */
+  onFileChanged(): void;
   /** Something changed, or may be left. */
   onChanged(): void;
   /** Renders the sheet anew, where it shows old results. */
@@ -48,6 +49,7 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     now.handle = picked;
     if (!picked) return true;
     now.name = picked.name;
+    now.origin = null;
     paint();
     await host.onPlaced(picked);
     return session() === now;
@@ -82,10 +84,9 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     if (!marks) throw new Error(t('viewer.marksUnreadable'));
     const version = now.changes.marksVersion;
     const bytes = opened.engine.annotate(marks);
-    await writeFile(bytes, { ...now, mime: opened.mime });
-    if (session() !== now) return;
+    if (!(await toFile(now, bytes))) return;
     now.changes.marksSaved(version);
-    await wasSaved(now, bytes);
+    wasSaved(now, bytes);
   }
 
   /*
@@ -100,10 +101,9 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     const recalculation = now.page.sheet ? opened.engine.recalculate() : null;
     if (recalculation) now.behind ||= showsOldResults(now, ops, recalculation);
     const bytes = opened.engine.save(opened.password ?? undefined);
-    await writeFile(bytes, { ...now, mime: opened.mime });
-    if (session() !== now) return;
+    if (!(await toFile(now, bytes))) return;
     now.changes.editsSaved();
-    await wasSaved(now, bytes);
+    wasSaved(now, bytes);
     // Not over something typed while the file was written.
     if (now.behind && !now.changes.inPage) await host.renderAgain();
     if (recalculation) host.showUncomputed(recalculation);
@@ -136,14 +136,26 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     return ops;
   }
 
+  /* False where nothing was saved, or the document went. */
+  async function toFile(now: Session, bytes: Uint8Array) {
+    const { handle } = now;
+    const origin = await writeFile(bytes, now, now.opened!.mime);
+    if (session() !== now) return false;
+    // The user can have picked another place meanwhile.
+    if (now.handle === handle) {
+      if (origin === 'changed') host.onFileChanged();
+      // A download is another file than the one that was opened.
+      else now.origin = handle && origin;
+    }
+    return origin !== 'changed';
+  }
+
   /* The file has the changes, so the checkpoint goes. What was typed while the
      file was written starts the next one. */
-  async function wasSaved(now: Session, bytes: Uint8Array) {
+  function wasSaved(now: Session, bytes: Uint8Array) {
     now.opened!.latest = bytes;
     host.onSaved();
     if (now.changes.dirty) host.onChanged();
-    const origin = now.handle ? await now.handle.getFile().then(originOf, () => null) : null;
-    now.origin = origin;
   }
 
   return { save: () => save(), saveCopy: () => save(true) };

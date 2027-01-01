@@ -47,7 +47,7 @@ export interface ShellOptions {
 export interface Shell {
   /** Opens it in a tab of its own, or goes to the one that has the file. */
   open(request: OpenRequest): Promise<void>;
-  wouldDiscard(): boolean;
+  wouldDiscard(): Promise<boolean>;
 }
 
 export function startShell({ stage, home: mountHome, mount, shown, opened }: ShellOptions): Shell {
@@ -128,8 +128,11 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
   const lately = (but: (Doc | null)[]) =>
     docs.filter((d) => !but.includes(d)).sort((a, b) => b.seen - a.seen)[0] ?? null;
 
-  function close(doc: Doc) {
-    if (doc.view.wouldDiscard()) {
+  async function close(doc: Doc) {
+    const asks = await doc.view.wouldDiscard();
+    // Another press closed it meanwhile.
+    if (!docs.includes(doc)) return;
+    if (asks) {
       // The question is in the bar, and the list would cover it.
       if (doc !== active) show(doc);
       else tabs.closeList();
@@ -306,13 +309,17 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
 
   return {
     open,
-    wouldDiscard() {
+    async wouldDiscard() {
       // Each says so once. Going to the next one keeps what was said.
-      const doc = docs.find((d) => !warned.has(d) && d.view.wouldDiscard());
-      if (!doc) return false;
-      warned.add(doc);
-      if (doc !== active) bring(doc);
-      return true;
+      for (const doc of [...docs]) {
+        if (warned.has(doc) || !(await doc.view.wouldDiscard())) continue;
+        // Closed meanwhile.
+        if (!docs.includes(doc)) continue;
+        warned.add(doc);
+        if (doc !== active) bring(doc);
+        return true;
+      }
+      return false;
     },
   };
 }

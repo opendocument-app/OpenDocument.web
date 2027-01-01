@@ -85,7 +85,7 @@ export interface DocumentView {
   restore(kept: Checkpoint): Promise<void>;
   /** True where the caller should stand down, because changes nobody saved
       would be lost: the view says so once, and a second try goes through. */
-  wouldDiscard(): boolean;
+  wouldDiscard(): Promise<boolean>;
   close(): void;
   /** Says it over the document. False where a question is there already. */
   warn(message: string): boolean;
@@ -158,6 +158,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
       await host.onPlaced(handle);
     },
     onSaved: () => checkpoints.forget(),
+    onFileChanged: () => opening.detach(),
     onChanged: changed,
     renderAgain,
     showUncomputed: notes.showUncomputed,
@@ -182,7 +183,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     showPanel: () => showDocument(false),
     show,
     onFailed: (failure) => host.onFailed(failure?.message, failure?.detail),
-    mayReplace: () => !wouldDiscard(),
+    mayReplace: async () => !(await wouldDiscard()),
     holdStill,
     saveCopy,
   });
@@ -289,9 +290,14 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     checkpoints.changed();
   }
 
-  function wouldDiscard() {
-    if (!current.changes.dirty || current.warned) return false;
-    current.warned = true;
+  async function wouldDiscard() {
+    const now = current;
+    if (now.warned) return false;
+    // A cell can be open, with a change that the page did not report yet.
+    const open = !now.changes.dirty && now.page.modeOn && now.can.edit && (await frame.hasEdits());
+    if (current !== now) return true;
+    if (!now.changes.dirty && !open) return false;
+    now.warned = true;
     alert.show({ message: t('viewer.unsavedWarning'), topic: 'unsaved' });
     return true;
   }
@@ -335,8 +341,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     if (!mounted) return false;
     const focused = document.activeElement === mounted;
     mounted.inert = true;
-    const log = await frame.ask('editing.getOperations').catch(() => null);
-    if (log && !JSON.parse(log).ops.length) return true;
+    if (!(await frame.hasEdits())) return true;
     mounted.inert = false;
     if (focused) mounted.focus();
     return false;

@@ -55,6 +55,32 @@ test('asks before a changed document closes', async ({ home, shown }) => {
   await expect(home.el('pick')).toBeVisible();
 });
 
+test('closes a document once, however often it is asked to', async ({ home, shown, page }) => {
+  await home.upload('sample.odt');
+  await shown.el('pen').click();
+  await expect(shown.el('strip')).toBeVisible();
+  // The second press comes while the page is still asked for its edits.
+  await shown.el('reset').evaluate((button: HTMLElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(page.locator('[data-pane]')).toHaveCount(1);
+  await expect(home.el('pick')).toBeVisible();
+  await expect(page).not.toHaveTitle(/^sample\.odt/);
+});
+
+test('opens the original beside the one that was saved as a download', async ({ home, shown, page }) => {
+  // As in a browser that cannot ask for a place.
+  await page.evaluate(() => void delete (window as any).showSaveFilePicker);
+  await home.upload('sample.odt');
+  await shown.el('pen').click();
+  await shown.typeAt('A sample document', 'Zebra');
+  await shown.save();
+  await expect(shown.el('save')).toBeDisabled();
+  await home.el('file').setInputFiles('public/samples/sample.odt');
+  await expect(tabs(shown)).toHaveCount(2);
+});
+
 test('shows two documents side by side', async ({ home, shown, page }) => {
   await home.upload('sample.odt');
   await home.el('file').setInputFiles('public/samples/sample.txt');
@@ -88,7 +114,7 @@ test('lists the open documents on a phone', async ({ home, shown, page }) => {
   Files on a disk that only this browser has. The handles are real ones; only
   the dialogs of the browser are not, as nobody is there to answer them.
 */
-const disk = test.extend<{ file(name: string): Promise<Uint8Array> }>({
+const disk = test.extend<{ file(name: string): Promise<Uint8Array>; overwrite(name: string, text: string): Promise<void> }>({
   page: async ({ page }, use) => {
     await page.addInitScript(() => {
       const handle = async (name: string) => (await navigator.storage.getDirectory()).getFileHandle(name, { create: true });
@@ -113,6 +139,16 @@ const disk = test.extend<{ file(name: string): Promise<Uint8Array> }>({
       }, name);
       return new Uint8Array(bytes);
     }),
+  /** As another program does. */
+  overwrite: async ({ page }, use) =>
+    use((name, text) =>
+      page.evaluate(async ([name, text]) => {
+        const handle = await (await navigator.storage.getDirectory()).getFileHandle(name);
+        const writable = await handle.createWritable();
+        await writable.write(text);
+        await writable.close();
+      }, [name, text]),
+    ),
 });
 
 disk.describe('with files on the disk', () => {
@@ -141,6 +177,49 @@ disk.describe('with files on the disk', () => {
     await shown.typeAt('A sample document', 'Zebra');
     expect(await textOf(await shown.save(), 'letter.odt')).toContain('Zebra');
     expect(await textOf(await file('letter.odt'), 'letter.odt')).not.toContain('Zebra');
+  });
+
+  disk('leaves a file alone that another program changed', async ({ home, shown, file, overwrite }) => {
+    await home.el('pick').click();
+    await shown.ready('letter.odt');
+    await shown.el('pen').click();
+    await shown.typeAt('A sample document', 'Zebra');
+    await overwrite('letter.odt', 'theirs');
+    await shown.el('save').click();
+    await expect(shown.el('alert')).toContainText('letter.odt has changed');
+    expect(new TextDecoder().decode(await file('letter.odt'))).toBe('theirs');
+
+    // The changes are still there, and go to another place.
+    await shown.el('save').click();
+    await expect(shown.el('filename')).toHaveText('new.odt');
+    await expect.poll(async () => textOf(await file('new.odt'), 'new.odt')).toContain('Zebra');
+    expect(new TextDecoder().decode(await file('letter.odt'))).toBe('theirs');
+
+    // That file is its own now, until another program changes it too.
+    await shown.typeAt('What you are looking at', 'Quagga');
+    await overwrite('new.odt', 'theirs');
+    await shown.el('save').click();
+    await expect(shown.el('alert')).toContainText('new.odt has changed');
+  });
+
+  disk('downloads where the file cannot be read, and still knows it', async ({ home, shown, page, file, overwrite }) => {
+    await home.el('pick').click();
+    await shown.ready('letter.odt');
+    await shown.el('pen').click();
+    await shown.typeAt('A sample document', 'Zebra');
+    await overwrite('letter.odt', 'theirs');
+    await page.evaluate(() => {
+      const { getFile } = FileSystemFileHandle.prototype;
+      FileSystemFileHandle.prototype.getFile = () => Promise.reject(new DOMException('', 'NotReadableError'));
+      Object.assign(window, { readAgain: () => (FileSystemFileHandle.prototype.getFile = getFile) });
+    });
+    expect(await textOf(await shown.save(), 'letter.odt')).toContain('Zebra');
+    await page.evaluate(() => void (window as any).readAgain());
+    expect(new TextDecoder().decode(await file('letter.odt'))).toBe('theirs');
+    await shown.typeAt('What you are looking at', 'Quagga');
+    await shown.el('save').click();
+    await expect(shown.el('alert')).toContainText('letter.odt has changed');
+    expect(new TextDecoder().decode(await file('letter.odt'))).toBe('theirs');
   });
 
   disk('asks once where a new document goes', async ({ page, shown, file }) => {

@@ -1,13 +1,21 @@
 /* A picture for a document, as `odr.editing.insertImage` takes it. */
 import type { InsertImageRequest } from '@opendocument/odr-core/page';
 
-/* The engine takes a PNG, JPEG or GIF of at most 10 MiB. Anything else the
-   browser can show goes in as a PNG. */
-const TYPES = ['image/png', 'image/jpeg', 'image/gif'];
+type PictureType = InsertImageRequest['type'];
+
 const BYTES = 10 * 1024 * 1024;
 /** The longest side of a picture drawn anew, in pixels. Safari draws nothing
     on a canvas much larger than this. */
 const REDRAWN_SIDE = 4096;
+
+/** The type that the bytes state, whatever the file is called. Null for one that
+    the engine does not take: it goes in as a PNG. */
+export async function typeOf(file: Blob): Promise<PictureType | null> {
+  const start = String.fromCharCode(...new Uint8Array(await file.slice(0, 8).arrayBuffer()));
+  if (start === '\x89PNG\r\n\x1a\n') return 'image/png';
+  if (start.startsWith('\xff\xd8')) return 'image/jpeg';
+  return /^GIF8[79]a/.test(start) ? 'image/gif' : null;
+}
 
 /* Whether a JPEG lies on its side with an EXIF note to turn it. The browser
    follows the note, but office suites do not. */
@@ -71,14 +79,16 @@ async function base64Of(blob: Blob) {
 */
 export async function pictureOf(file: File): Promise<InsertImageRequest> {
   const turned = await isTurned(file);
+  let type = await typeOf(file);
   const bitmap = await createImageBitmap(file);
   // a gif would lose its animation, so a large one is refused
-  const large = file.size > BYTES && file.type !== 'image/gif';
+  const large = file.size > BYTES && type !== 'image/gif';
   let blob: Blob = file;
-  if (turned || large || !TYPES.includes(file.type)) {
-    blob = await redrawn(bitmap, turned || file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+  if (turned || large || !type) {
+    blob = await redrawn(bitmap, turned || type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+    type = blob.type as PictureType;
   }
   bitmap.close();
   if (blob.size > BYTES) throw new RangeError('too large');
-  return { data: await base64Of(blob), type: blob.type as InsertImageRequest['type'] };
+  return { data: await base64Of(blob), type };
 }
