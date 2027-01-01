@@ -55,6 +55,32 @@ test('asks before a changed document closes', async ({ home, shown }) => {
   await expect(home.el('pick')).toBeVisible();
 });
 
+test('closes a document once, however often it is asked to', async ({ home, shown, page }) => {
+  await home.upload('sample.odt');
+  await shown.el('pen').click();
+  await expect(shown.el('strip')).toBeVisible();
+  // The second press comes while the page is still asked for its edits.
+  await shown.el('reset').evaluate((button: HTMLElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(page.locator('[data-pane]')).toHaveCount(1);
+  await expect(home.el('pick')).toBeVisible();
+  await expect(page).not.toHaveTitle(/^sample\.odt/);
+});
+
+test('opens the original beside the one that was saved as a download', async ({ home, shown, page }) => {
+  // As in a browser that cannot ask for a place.
+  await page.evaluate(() => void delete (window as any).showSaveFilePicker);
+  await home.upload('sample.odt');
+  await shown.el('pen').click();
+  await shown.typeAt('A sample document', 'Zebra');
+  await shown.save();
+  await expect(shown.el('save')).toBeDisabled();
+  await home.el('file').setInputFiles('public/samples/sample.odt');
+  await expect(tabs(shown)).toHaveCount(2);
+});
+
 test('shows two documents side by side', async ({ home, shown, page }) => {
   await home.upload('sample.odt');
   await home.el('file').setInputFiles('public/samples/sample.txt');

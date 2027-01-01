@@ -34,10 +34,11 @@ export async function writeFile(
   mime: string,
 ): Promise<Origin | null | 'changed'> {
   if (handle) {
+    let writable: FileSystemWritableFileStream | null = null;
     try {
       // The browser asks the user for write access on the first save. That can
       // take long, so the file is compared after it.
-      const writable = await handle.createWritable();
+      writable = await handle.createWritable();
       if (!sameOrigin(origin, originOf(await handle.getFile()))) {
         await writable.abort();
         return 'changed';
@@ -47,6 +48,8 @@ export async function writeFile(
       return await handle.getFile().then(originOf, () => origin);
     } catch {
       // Refused or failed: the download below still gives the user the file.
+      // The browser keeps a copy next to the file until the stream ends.
+      await writable?.abort().catch(() => {});
     }
   }
   download(bytes, name, mime);

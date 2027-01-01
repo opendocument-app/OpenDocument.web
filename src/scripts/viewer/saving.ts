@@ -144,7 +144,8 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     // The user can have picked another place meanwhile.
     if (now.handle === handle) {
       if (origin === 'changed') host.onFileChanged();
-      else now.origin = origin;
+      // A download is another file than the one that was opened.
+      else now.origin = handle && origin;
     }
     return origin !== 'changed';
   }

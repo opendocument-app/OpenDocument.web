@@ -173,7 +173,9 @@ export function createOpening({ frame, session, alert, isActive }: ViewContext, 
      `original` is what is known of it. */
   async function restore(kept: Checkpoint, original: Origin | null = null) {
     const before = session();
-    if (before.checkpoint === kept.id || !(await host.mayReplace())) return;
+    const isTaken = () => before.checkpoint === kept.id;
+    // A second press can come while the page is asked.
+    if (isTaken() || !(await host.mayReplace()) || isTaken()) return;
     before.checkpoint = kept.id;
     /* A document that is open stays as it is. */
     const giveUp = (message?: string) => {

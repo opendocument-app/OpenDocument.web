@@ -129,7 +129,10 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     docs.filter((d) => !but.includes(d)).sort((a, b) => b.seen - a.seen)[0] ?? null;
 
   async function close(doc: Doc) {
-    if (await doc.view.wouldDiscard()) {
+    const asks = await doc.view.wouldDiscard();
+    // Another press closed it meanwhile.
+    if (!docs.includes(doc)) return;
+    if (asks) {
       // The question is in the bar, and the list would cover it.
       if (doc !== active) show(doc);
       else tabs.closeList();
@@ -310,6 +313,8 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
       // Each says so once. Going to the next one keeps what was said.
       for (const doc of [...docs]) {
         if (warned.has(doc) || !(await doc.view.wouldDiscard())) continue;
+        // Closed meanwhile.
+        if (!docs.includes(doc)) continue;
         warned.add(doc);
         if (doc !== active) bring(doc);
         return true;
