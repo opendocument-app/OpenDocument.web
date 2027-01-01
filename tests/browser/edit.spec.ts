@@ -70,6 +70,20 @@ test('warns once before changes are dropped', async ({ viewer }) => {
   await expect(viewer.el('actions')).toBeVisible();
 });
 
+test('warns again once the warning is gone', async ({ viewer }) => {
+  await viewer.open('sample.odt');
+  await viewer.el('pen').click();
+  await viewer.typeAt('A sample document', 'Zebra');
+  await expect(viewer.el('save')).toBeEnabled();
+  await viewer.el('reset').click();
+  await expect(viewer.el('alert')).toContainText('never saved');
+  await viewer.el('pen').click();
+  await expect(viewer.el('alert')).toBeHidden();
+  await viewer.el('reset').click();
+  await expect(viewer.el('alert')).toContainText('never saved');
+  await expect(viewer.el('filename')).toHaveText('sample.odt');
+});
+
 test('formats the selection and shows what it has', async ({ viewer }) => {
   await viewer.open('sample.odt');
   await viewer.el('pen').click();

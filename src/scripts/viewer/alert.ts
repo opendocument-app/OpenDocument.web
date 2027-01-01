@@ -68,6 +68,7 @@ export function createAlert({ need }: Controls, onSaid: (said: Said) => void) {
     clearTopic(topic: Topic) {
       if (current?.topic === topic) clear();
     },
+    shows: (topic: Topic) => current?.topic === topic,
     /** It waits for an answer, which another message must not take away. */
     asks: () => Boolean(current?.actions?.length),
   };

@@ -292,7 +292,8 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
 
   async function wouldDiscard() {
     const now = current;
-    if (now.warned) return false;
+    // A warning that another message took away was perhaps never read.
+    if (now.warned && alert.shows('unsaved')) return false;
     // A cell can be open, with a change that the page did not report yet.
     const open = !now.changes.dirty && now.page.modeOn && now.can.edit && (await frame.hasEdits());
     if (current !== now) return true;
