@@ -1,11 +1,10 @@
 /*
   Page by page, on or off, for this kind of document from now on. The engine
-  lays the pages out when it opens the file, so the file opens again: from the
-  bytes last saved, with the password that opened it, at the text size shown.
-  The new frame goes to where the reader was: the page of a pdf, the line at
+  renders the open document with another layout, at the text size shown. The
+  new frame goes to where the reader was: the page of a pdf, the line at
   the top of a text.
 */
-import type { Document } from '@opendocument/odr-core';
+import type { Document, HtmlConfig, Odr, OpenOptions } from '@opendocument/odr-core';
 import { num, t } from '../strings';
 import { afterPaint } from './after-paint';
 import { keepFocus } from './controls';
@@ -78,27 +77,40 @@ export function createPaging({ controls: { need, all }, frame, session, alert, p
       ...(on && pagedLayout(odr)),
       textScale: host.textScale() ?? undefined,
     };
-    let engine: Document | null = null;
     let html: string;
     try {
-      engine = opened.latest ? odr.open(opened.latest, options) : odr.create(opened.blank!, options);
-      if (engine.isPasswordEncrypted()) engine.decrypt(opened.password ?? '');
-      html = engine.render(0).html;
-    } catch {
-      engine?.close();
+      html = now.can.mark && opened.latest !== opened.base ? openSaved(now, odr, options) : render(opened.engine, options);
+    } catch (e) {
+      console.warn(e);
       alert.show({ message: t('viewer.couldNotOpen', { name: now.name }) });
       return;
     }
     keepPaged(now.kind.paged!, on);
-    opened.engine.close();
-    opened.engine = engine;
-    opened.base = opened.latest;
-    // What was saved is in the file now, and the new frame starts clean.
-    now.changes.startAnew();
     now.paged = on;
     Object.assign(now.page, { index: 0, count: 0, canUndo: false, canRedo: false });
     now.next.position = position;
     host.remount(html);
+  }
+
+  const render = (engine: Document, options: HtmlConfig) => engine.configure(options).render(0).html;
+
+  /* The engine does not have the marks of a pdf that were saved, only the file
+     does, so that one opens again. */
+  function openSaved({ opened, changes }: Session, odr: Odr, options: OpenOptions) {
+    const engine = odr.open(opened!.latest!, options);
+    let html: string;
+    try {
+      if (engine.isPasswordEncrypted()) engine.decrypt(opened!.password ?? '');
+      html = engine.render(0).html;
+    } catch (e) {
+      engine.close();
+      throw e;
+    }
+    opened!.engine.close();
+    opened!.engine = engine;
+    opened!.base = opened!.latest;
+    changes.startAnew();
+    return html;
   }
 
   /* A text document has more pages as the pagination lays them out. */

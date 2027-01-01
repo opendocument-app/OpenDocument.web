@@ -153,10 +153,14 @@ export function createOverview(context: ViewContext, host: OverviewHost) {
 
   async function slideParts(now: Session): Promise<Part[]> {
     await host.changes().then((logs) => takePictures(now, logs)).catch((e) => console.warn(e));
-    const views = pictures?.views ?? [];
-    // Without pictures, the numbers still lead there.
-    const count = views.length || (await frame.ask('getPageCount').catch(() => 0));
-    return Array.from({ length: count }, (_, i) => ({ key: `${i}`, picture: i, ...sizeOf(views[i], 2), turn: 0, own: true }));
+    const slides = await frame.ask('getPages').catch(() => []);
+    return slides.map(({ id, width, height }, i) => ({
+      key: `${id ?? i}`,
+      picture: i,
+      ...(width && height ? { width, height } : sizeOf(pictures?.views[i], 2)),
+      turn: 0,
+      own: true,
+    }));
   }
 
   async function pageParts(now: Session): Promise<Part[]> {

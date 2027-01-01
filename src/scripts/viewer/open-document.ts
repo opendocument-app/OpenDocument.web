@@ -85,12 +85,12 @@ export async function openDocument(task: OpenTask): Promise<OpenResult | null> {
   // until the password opens it.
   if (info?.capabilities.decrypt && !info.capabilities.translateHtml) info = typeNamed(odr, name) ?? info;
 
-  const start = () => {
+  const arrange = () => {
     const layout = layoutOf(odr, info, bytes ? name : undefined);
-    const options = layout.paged ? { ...layout.options, ...pagedLayout(odr) } : layout.options;
-    return { layout, engine: bytes ? odr.open(bytes, options) : odr.create(info!.fileType, options) };
+    return { layout, options: layout.paged ? { ...layout.options, ...pagedLayout(odr) } : layout.options };
   };
-  let { layout, engine } = start();
+  let { layout, options } = arrange();
+  const engine = bytes ? odr.open(bytes, options) : odr.create(info!.fileType, options);
   try {
     let password: string | null = null;
     if (engine.isPasswordEncrypted()) {
@@ -99,13 +99,11 @@ export async function openDocument(task: OpenTask): Promise<OpenResult | null> {
         engine.close();
         return null;
       }
-      // The name said something else than what is inside, so the file opens
-      // again with the options for that.
+      // The name said something else than what is inside.
       if (engine.fileType !== info?.fileType) {
         info = typeInfo(odr, engine.fileType);
-        engine.close();
-        ({ layout, engine } = start());
-        engine.decrypt(password);
+        ({ layout, options } = arrange());
+        engine.configure(options);
       }
     }
     if (!sameKind(odr, task.keptKind, info)) throw new OpenFailure(t('viewer.changesNotRestored'));
@@ -120,7 +118,7 @@ export async function openDocument(task: OpenTask): Promise<OpenResult | null> {
         password,
       },
       kind: layout.kind,
-      can: abilitiesOf(odr, engine, info, password !== null),
+      can: abilitiesOf(odr, engine, info),
       paged: layout.paged,
     };
   } catch (e) {
@@ -211,14 +209,15 @@ function layoutOf(odr: Odr, info: FileTypeInfo | undefined, name: string | undef
   cross-reference table had to be rebuilt takes no marks, and neither does a
   pdf whose permissions refuse a change to its annotations.
 */
-function abilitiesOf(odr: Odr, engine: Document, info: FileTypeInfo | undefined, encrypted: boolean): Abilities {
-  const { edit, save, annotate } = info?.capabilities ?? {};
-  const allowed = annotate ? answerOf(() => engine.permissions()) : null;
-  const mark = Boolean(annotate && answerOf(() => engine.isAnnotatable()) && allowed?.modifyAnnotations !== false);
+function abilitiesOf(odr: Odr, engine: Document, info: FileTypeInfo | undefined): Abilities {
+  const { none, document, text, marks } = odr.enums.EditableContent;
+  const content = answerOf(() => engine.editableContent()) ?? none;
+  const allowed = info?.capabilities.annotate ? answerOf(() => engine.permissions()) : null;
+  const mark = content === marks && allowed?.modifyAnnotations !== false;
   return {
-    // `isSavable(true)` asks for a save with the password. A format that has
-    // none stays read only, so no save writes the document in the clear.
-    edit: Boolean(edit && save && answerOf(() => engine.isEditable() && engine.isSavable(encrypted))),
+    // A document with a password counts only where a save can encrypt it, so no
+    // save writes it in the clear.
+    edit: content === document || content === text,
     mark,
     // Either permission lets a reader rearrange the pages.
     arrange: mark && (!allowed || allowed.assemble || allowed.modifyContents),

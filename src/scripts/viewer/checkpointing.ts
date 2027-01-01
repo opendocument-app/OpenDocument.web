@@ -34,7 +34,7 @@ export type Checkpointing = ReturnType<typeof createCheckpointing>;
 export function createCheckpointing({ frame, session, alert, signal }: ViewContext, isOn: boolean, saveCopy: () => void) {
   const maker = createMaker();
   const autosave = createAutosave<Snapshot>({
-    busy: () => frame.askBridge('busy').catch(() => true),
+    busy: () => frame.ask('getActivity').then(({ composing, pressed }) => composing || pressed, () => true),
     read,
     async keep(id, { job, about }, time) {
       const made = await maker.make(job).catch((e) => {

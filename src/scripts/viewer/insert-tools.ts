@@ -21,7 +21,7 @@ const GESTURES: Record<Insert, EditGesture> = {
 };
 
 export function createInsertTools(context: ViewContext, penColour: () => string) {
-  const { controls, frame, session, alert, paint: repaint, isActive } = context;
+  const { controls, frame, session, alert, isActive } = context;
   const { need, all } = controls;
   const group = need('inserts');
   const buttons = all<HTMLButtonElement>('insert');
@@ -42,23 +42,20 @@ export function createInsertTools(context: ViewContext, penColour: () => string)
     if (!page.modeOn) comment.close();
   }
 
-  /* The pen stays on until it is pressed again. The page does not say which
-     tool is armed, so it is asked after each press. */
+  /* The pen stays on until it is pressed again. The page reports what is armed,
+     and does so before it answers. */
   async function arm(tool: DrawingTool | null) {
-    const { page } = session();
     if (tool === 'pen') frame.call('editing.setPen', { color: penColour(), width: PEN_WIDTH });
-    frame.call('editing.setTool', tool);
-    page.drawing = await frame.ask('editing.getTool').catch(() => null);
-    repaint();
+    await frame.ask('editing.setTool', tool);
   }
 
-  /* Without a caret there is no place to put something. The pen takes it away,
-     so it goes down, and a message asks for one. A slide and a drawing take a
+  /* Without a caret, now or before, there is no place to put something. The pen
+     goes down then, and a message asks for one. A slide and a drawing take a
      picture without a caret. */
   async function hasPlace(what: Insert) {
     const { kind, page } = session();
     if (page.gestures.includes('insertSlide') || (kind.drawing && what === 'picture')) return true;
-    if (await frame.askBridge('hasCaret')) return true;
+    if (await frame.ask('editing.hasCaret')) return true;
     if (page.drawing) await arm(null);
     alert.warn(t('viewer.insertNeedsCursor'));
     return false;

@@ -29,21 +29,50 @@ function cutText(cut: SheetCut) {
 export function createSheetNotes({ need }: Controls) {
   const cutNote = need('cut');
   const staleNote = need('stale');
+  /** The stale cells of each sheet, by its name. */
+  const stale = new Map<string, number>();
+  let sheets: string[] = [];
   const say = (note: HTMLElement, text: string | null) => {
     note.hidden = !text;
     note.textContent = text ?? '';
   };
+
+  /* A sheet that went keeps its number: an undo can bring it back. A csv has
+     no names. */
+  function countStale() {
+    let count = 0;
+    for (const [name, n] of stale) if (!sheets.length || sheets.includes(name)) count += n;
+    return count;
+  }
+  function paintStale() {
+    const count = countStale();
+    say(staleNote, count ? t('viewer.staleAfterEdit', { count: num(count) }) : null);
+  }
 
   return {
     showCut: (cut?: SheetCut) => say(cutNote, cut ? cutText(cut) : null),
     /*
       The page computes the formula cells of a sheet as the visitor edits. It
       marks a formula cell as stale only if the evaluator has no answer for
-      it. The engine tries again: a save calls `recalculate()`, and the sheet
-      is rendered again with the new results.
+      it, or if it reads an edited cell of another sheet, and reports each
+      sheet alone. The engine tries again: a save calls `recalculate()`, and
+      the sheet is rendered again with the new results.
     */
-    showStale: (count: number) =>
-      say(staleNote, count ? t('viewer.staleAfterEdit', { count: num(count) }) : null),
+    showStale(sheet: number, count: number) {
+      stale.set(sheets[sheet] ?? '', count);
+      paintStale();
+    },
+    /** The sheets of the workbook now. */
+    keepSheets(names: string[]) {
+      const before = countStale();
+      sheets = names;
+      // Otherwise the note can be that of a save, which stays.
+      if (countStale() !== before) paintStale();
+    },
+    clearStale() {
+      stale.clear();
+      say(staleNote, null);
+    },
     /** What `recalculate()` could not do: a formula with a function that the
         evaluator does not know, or a cycle in a document that does not
         iterate. */
@@ -54,6 +83,8 @@ export function createSheetNotes({ need }: Controls) {
     clear() {
       say(cutNote, null);
       say(staleNote, null);
+      stale.clear();
+      sheets = [];
     },
   };
 }

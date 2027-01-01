@@ -1,16 +1,17 @@
 import type { Document } from '@opendocument/odr-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { HalfAppliedError } from '../../src/scripts/apply-log';
 import { Changes } from '../../src/scripts/viewer/changes';
 
 const log = (...ops: string[]) => JSON.stringify({ version: 3, ops: ops.map((op) => ({ op })) });
 
-/** An engine that refuses the operations in `refused`. */
-function engine(refused: string[] = [], message = 'no') {
-  const edit = vi.fn((text: string) => {
-    if (JSON.parse(text).ops.some((o: { op: string }) => refused.includes(o.op))) throw new Error(message);
-  });
-  return { edit } as unknown as Document & { edit: typeof edit };
+/** An engine that leaves out the operations in `refused`. */
+function engine(...refused: string[]) {
+  const editFitting = vi.fn((text: string) =>
+    (JSON.parse(text).ops as { op: string }[]).flatMap(({ op }, index) =>
+      refused.includes(op) ? [{ index, op, message: 'no' }] : [],
+    ),
+  );
+  return { editFitting } as unknown as Document & { editFitting: typeof editFitting };
 }
 
 describe('Changes', () => {
@@ -55,7 +56,7 @@ describe('Changes', () => {
     changes.takeLog(log('insertRows'));
     expect(changes.applied).toBe(1);
     expect(changes.applyTo(doc)).toEqual({ ops: [{ op: 'insertRows' }], refused: false });
-    expect(doc.edit).toHaveBeenCalledTimes(2);
+    expect(doc.editFitting).toHaveBeenCalledTimes(2);
     expect(changes.logs).toEqual([log('setText'), log('insertRows')]);
   });
 
@@ -63,17 +64,17 @@ describe('Changes', () => {
     const changes = new Changes();
     changes.takeLog(log('insertRows'));
     changes.takeLog(log('setText'));
-    expect(changes.applyTo(engine(['insertRows']))).toEqual({ ops: [], refused: true });
+    expect(changes.applyTo(engine('insertRows'))).toEqual({ ops: [], refused: true });
     expect(changes.logs).toEqual([log('insertRows')]);
   });
 
-  it('never goes on from half of a log', () => {
+  it('keeps a log that the engine failed on', () => {
     const changes = new Changes();
     changes.takeLog(log('insertRows'));
-    expect(() => changes.applyTo(engine(['insertRows'], 'the edit could not be taken back'))).toThrow(HalfAppliedError);
-    const healthy = engine();
-    expect(() => changes.applyTo(healthy)).toThrow(HalfAppliedError);
-    expect(healthy.edit).not.toHaveBeenCalled();
+    const broken = { editFitting: () => { throw new Error('crash'); } } as unknown as Document;
+    expect(() => changes.applyTo(broken)).toThrow('crash');
+    expect(changes.dirty).toBe(true);
+    expect(changes.logs).toEqual([log('insertRows')]);
   });
 
   it('counts a mark made during a save, and one taken back after it', () => {

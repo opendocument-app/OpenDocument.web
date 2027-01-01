@@ -4,7 +4,7 @@
   The marks of a pdf stay in the page, which gives all of them to each save.
 */
 import type { Document } from '@opendocument/odr-core';
-import { applyLog, HalfAppliedError, operationsOf, type SheetOp } from '../apply-log';
+import { applyLog, operationsOf, type SheetOp } from '../apply-log';
 
 export class Changes {
   /** The log of the page holds edits. */
@@ -18,8 +18,6 @@ export class Changes {
   #applied: string[] = [];
   /** The engine holds edits that no save carried yet. */
   #inEngine = false;
-  /** Set once the engine has only half of a log: no save can go on from there. */
-  #broken: HalfAppliedError | null = null;
 
   #marks = false;
   /** A save carried marks, so taking one back is a change too. */
@@ -75,18 +73,11 @@ export class Changes {
     took. `refused` says that it did not take all of them.
   */
   applyTo(doc: Document): { ops: SheetOp[]; refused: boolean } {
-    if (this.#broken) throw this.#broken;
     const ops: SheetOp[] = [];
     while (this.#waiting.length) {
       this.#inEngine = true;
       const log = this.#waiting[0];
-      let taken: SheetOp[];
-      try {
-        taken = applyLog(doc, log);
-      } catch (e) {
-        if (e instanceof HalfAppliedError) this.#broken = e;
-        throw e;
-      }
+      const taken = applyLog(doc, log);
       this.#waiting.shift();
       // Whole: a replay drops the same edits again, and gives the same ids.
       this.#applied.push(log);

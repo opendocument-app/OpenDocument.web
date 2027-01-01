@@ -52,6 +52,19 @@ export class ViewerPage {
     await this.page.keyboard.type(text);
   }
 
+  /** How many checkpoints this browser has. */
+  checkpoints = () =>
+    this.page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const request = indexedDB.open('odr-checkpoints');
+          request.onsuccess = () => {
+            const count = request.result.transaction('about').objectStore('about').count();
+            count.onsuccess = () => resolve(count.result);
+          };
+        }),
+    );
+
   async save(): Promise<Uint8Array> {
     const [download] = await Promise.all([this.page.waitForEvent('download'), this.el('save').click()]);
     return bytesOf(download);

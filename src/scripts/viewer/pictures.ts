@@ -8,8 +8,6 @@ const BYTES = 10 * 1024 * 1024;
 /** The longest side of a picture drawn anew, in pixels. Safari draws nothing
     on a canvas much larger than this. */
 const REDRAWN_SIDE = 4096;
-/** The longest side a new picture gets, in centimetres. */
-const SIDE = 12;
 
 /* Whether a JPEG lies on its side with an EXIF note to turn it. The browser
    follows the note, but office suites do not. */
@@ -68,13 +66,12 @@ async function base64Of(blob: Blob) {
 }
 
 /*
-  Base64, and a size on the page: its own at 96 dpi unless that is too large.
-  A `RangeError` is a picture that is too large; any other error is no picture.
+  Base64, without a size: the page gives it the one of the file, as far as that
+  fits. A `RangeError` is a picture that is too large; any other error is no picture.
 */
 export async function pictureOf(file: File): Promise<InsertImageRequest> {
   const turned = await isTurned(file);
   const bitmap = await createImageBitmap(file);
-  const { width, height } = bitmap;
   // a gif would lose its animation, so a large one is refused
   const large = file.size > BYTES && file.type !== 'image/gif';
   let blob: Blob = file;
@@ -83,9 +80,5 @@ export async function pictureOf(file: File): Promise<InsertImageRequest> {
   }
   bitmap.close();
   if (blob.size > BYTES) throw new RangeError('too large');
-  const cm = (pixels: number) => (pixels / 96) * 2.54;
-  const fit = Math.min(1, SIDE / cm(Math.max(width, height)));
-  const length = (pixels: number) => `${Math.max(0.01, cm(pixels) * fit).toFixed(2)}cm`;
-  const type = blob.type as InsertImageRequest['type'];
-  return { data: await base64Of(blob), type, width: length(width), height: length(height) };
+  return { data: await base64Of(blob), type: blob.type as InsertImageRequest['type'] };
 }
