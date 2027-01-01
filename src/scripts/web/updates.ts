@@ -38,8 +38,8 @@ export async function startWorker(shell: () => Shell | null) {
   });
 
   let restarting = false;
-  nowBtn.addEventListener('click', () => {
-    if (shell()?.wouldDiscard()) return;
+  nowBtn.addEventListener('click', async () => {
+    if (await shell()?.wouldDiscard()) return;
     restarting = true;
     registration.waiting?.postMessage({ type: 'skipWaiting' });
   });

@@ -31,6 +31,7 @@ import type {
   SelectionStyle,
   Utterance,
 } from '@opendocument/odr-core/page';
+import { operationsOf } from '../apply-log';
 import bridgeSource from '../frame-bridge.js?raw';
 import { t } from '../strings';
 
@@ -116,6 +117,9 @@ export function createFrame(host: HTMLElement, signal: AbortSignal, onLog: (log:
 
   /* `*` because the frame has no origin to name. */
   const post = (message: object) => current?.contentWindow?.postMessage(message, '*');
+
+  /** Closes the cell that is typed in, which makes it a change or says why not. */
+  const closeCell = () => post({ odrViewer: true, type: 'closeCell' });
 
   /* A frame that never answers - torn down meanwhile - fails the question
      rather than hanging the button that waits on it. */
@@ -253,7 +257,15 @@ export function createFrame(host: HTMLElement, signal: AbortSignal, onLog: (log:
     async takeLog() {
       const id = nextId++;
       logs.add(id);
+      closeCell();
       await question({ call: 'editing.takeOperations', args: [] }, id);
+    },
+    /** Whether the page has edits that it did not hand over, also in a cell that
+        is still open. True without an answer. */
+    async hasEdits() {
+      closeCell();
+      const log = await question({ call: 'editing.getOperations', args: [] }).catch(() => null);
+      return log === null || operationsOf(log as string).length > 0;
     },
     print: () => void post({ odrViewer: true, type: 'print' }),
     inTurn,

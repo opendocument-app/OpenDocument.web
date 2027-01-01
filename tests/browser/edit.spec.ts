@@ -227,6 +227,31 @@ test('saves a cell that is still open', async ({ viewer }) => {
   expect(saved).toContain('Quagga');
 });
 
+test('says why a save leaves out a formula that is still open', async ({ viewer }) => {
+  await viewer.open('sample.csv');
+  await viewer.el('pen').click();
+  const cells = viewer.document.locator('td').filter({ hasText: /\w/ });
+  await cells.nth(1).dblclick();
+  await viewer.page.keyboard.type('Zebra');
+  await viewer.page.keyboard.press('Enter');
+  await expect(viewer.el('save')).toBeEnabled();
+  await cells.nth(2).dblclick();
+  await viewer.page.keyboard.type('=SUM(A1');
+  await viewer.save();
+  await expect(viewer.el('alert')).toContainText('formula');
+});
+
+test('warns before a cell that is still open is dropped', async ({ viewer }) => {
+  await viewer.open('sample.csv');
+  await viewer.el('pen').click();
+  await viewer.document.locator('td').filter({ hasText: /\w/ }).nth(1).dblclick();
+  await viewer.page.keyboard.type('Zebra');
+  await viewer.el('reset').click();
+  await expect(viewer.el('alert')).toContainText('never saved');
+  await viewer.el('reset').click();
+  await expect(viewer.el('actions')).toBeVisible();
+});
+
 test('draws on a text with the pen', async ({ viewer }) => {
   await viewer.open('sample.odt');
   await viewer.el('pen').click();

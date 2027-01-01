@@ -60,10 +60,22 @@
     ready.then(now, now);
   }
 
+  /*
+    The editor of a cell takes its text as it loses the focus, and only then says
+    why it cannot take a formula. A log that is read from an open one leaves the
+    formula out without a word.
+  */
+  function closeCell() {
+    var active = /** @type {HTMLElement | null} */ (document.activeElement);
+    if (active && active.tagName === 'TEXTAREA') active.blur();
+  }
+
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent) return;
     var m = event.data;
-    if (m && m.odrViewer === true && m.type === 'print') print();
+    if (!m || m.odrViewer !== true) return;
+    if (m.type === 'print') print();
+    else if (m.type === 'closeCell') closeCell();
   });
 
   // A press in the document closes what the page has open over it, such as the palette.
