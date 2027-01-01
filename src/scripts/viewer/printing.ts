@@ -25,7 +25,7 @@ export function createPrinting({ frame, session, alert, paint }: ViewContext) {
       running = { title: document.title, ours: name.replace(/\.[^.]+$/, '') || name };
       document.title = running.ours;
       paint();
-      frame.tellBridge({ type: 'print' });
+      frame.print();
     },
     done,
     isRunning: () => running !== null,

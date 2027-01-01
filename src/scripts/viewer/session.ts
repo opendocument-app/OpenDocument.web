@@ -86,6 +86,8 @@ export interface PageState {
   inTable: boolean;
   /** The layouts a new slide starts from. */
   slideLayouts: string[];
+  /** The index of the one that most slides start from. */
+  usualLayout: number;
   /** The page, slide or sheet shown, from 0, and the pages laid out so far. */
   index: number;
   count: number;
@@ -139,6 +141,7 @@ const newPage = (): PageState => ({
   drawing: null,
   inTable: false,
   slideLayouts: [],
+  usualLayout: 0,
   index: 0,
   count: 0,
 });

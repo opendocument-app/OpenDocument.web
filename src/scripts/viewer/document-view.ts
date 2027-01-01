@@ -18,6 +18,7 @@ import type { Controls } from './controls';
 import { createFormatTools } from './format-tools';
 import { createFrame } from './frame';
 import { createInsertTools } from './insert-tools';
+import { openLink } from './links';
 import { createMarkTools } from './mark-tools';
 import type { OpenRequest } from './open-request';
 import { createOpening } from './opening';
@@ -113,7 +114,10 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
 
   let current = newSession();
   const session = () => current;
-  const frame = createFrame(controls.need('frame-host'), signal);
+  const frame = createFrame(controls.need('frame-host'), signal, (log) => {
+    current.changes.takeLog(log);
+    paint();
+  });
   const alert = createAlert(controls, ({ message, tone, topic }) => {
     // Its bar does not show now. The question of a close comes to the front
     // itself.
@@ -195,6 +199,8 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     close: host.onClose,
   });
 
+  /** The page in the frame reported in, and hears calls. */
+  let heard = false;
   let saidDirty = false;
   function paint() {
     const { dirty } = current.changes;
@@ -215,6 +221,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   }
 
   function mount(html: string) {
+    heard = false;
     frame.mount(html);
     // The old frame's print went with it.
     printing.done();
@@ -230,7 +237,10 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   function show(html: string) {
     const { kind, opened, name, handle } = current;
     const [whole, ...parts] = opened!.engine.listViews();
-    if (kind.part === 'sheet') current.sheetNames = parts.map((view) => view.name);
+    if (kind.part === 'sheet') {
+      current.sheetNames = parts.map((view) => view.name);
+      notes.keepSheets(current.sheetNames);
+    }
     notes.showCut(whole?.sheetCut);
     showDocument(true);
     mount(html);
@@ -306,6 +316,8 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
       if (!on) marks.disarm();
       paint();
     } else if (can.edit) {
+      // A page that still loads would miss the call.
+      if (!heard) return void (current.next.edit = on);
       frame.call(on ? 'editing.enable' : 'editing.disable');
       // A sheet computes its formula cells in the page. The module loads now,
       // so that the first edit does not wait for it.
@@ -353,7 +365,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     now.next = { edit: now.page.modeOn, position, entry: null };
     Object.assign(now.page, { modeOn: false, drawing: null, inTable: false, canUndo: false, canRedo: false });
     now.wentStale = now.behind = false;
-    notes.showStale(0);
+    notes.clearStale();
     mount(html);
   }
 
@@ -363,12 +375,16 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   */
   async function onReady(offers: PageCapabilities) {
     const mounted = frame.current();
+    // The sandbox opens no window, and the path of an entry is no url.
+    frame.call('setLinksToHost', true);
+    frame.call('setPointerZoom', true);
     const { gestures, formats: keys } = offers.editing?.editable ? offers.editing : NO_EDITING;
-    const [zoomed, index, scale, slideLayouts, count] = await Promise.all([
+    const [zoomed, index, scale, slideLayouts, usualLayout, count] = await Promise.all([
       frame.ask('getZoom').catch(() => 1),
       offers.pages ? frame.ask('getPage').catch(() => 0) : 0,
       offers.textScale ? frame.ask('getTextScale').catch(() => null) : null,
       gestures.includes('insertSlide') ? frame.ask('editing.slideLayouts').catch(() => []) : [],
+      gestures.includes('insertSlide') ? frame.ask('editing.usualSlideLayout').catch(() => null) : null,
       current.paged ? frame.ask('getPageCount').catch(() => 0) : 0,
     ]);
     if (!mounted || frame.current() !== mounted) return;
@@ -386,10 +402,12 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
       search: offers.search,
       readAloud: offers.readAloud,
       slideLayouts,
+      usualLayout: usualLayout ?? 0,
       index: index ?? 0,
       count,
     });
     current.next = { edit: false, position: null, entry: null };
+    heard = true;
     textSize.show(scale);
     zoom.show(zoomed || 1);
     if (page.search) search.again();
@@ -402,7 +420,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     if (next.position) frame.call('setPosition', next.position);
     if (next.entry !== null) {
       frame.focus();
-      frame.tellBridge({ type: 'focusEntry', path: next.entry });
+      frame.call('focusEntry', next.entry);
     }
   }
 
@@ -411,6 +429,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     // The sheet that is read can be the one that went.
     if (names.length !== current.sheetNames.length) reading.stop();
     current.sheetNames = names;
+    notes.keepSheets(names);
     paint();
     if (current.kind.part === 'sheet') void overview.refresh();
   }
@@ -422,8 +441,6 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
       textScaleChange: (scale) => textSize.show(scale || 1),
       editModeChange({ editing, reason, message }) {
         current.page.modeOn = editing;
-        // The page puts the pen away with the mode.
-        if (!editing) current.page.drawing = null;
         if (reason) alert.warn(refusalOf(reason, message));
         paint();
       },
@@ -451,13 +468,17 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
       },
       editRefused: ({ reason, message }) => alert.warn(refusalOf(reason, message)),
       annotationRefused: () => alert.warn(t('viewer.refusedLastPage')),
-      cellsStale({ cells }) {
+      cellsStale({ sheet, cells }) {
         current.wentStale ||= cells.length > 0;
-        notes.showStale(cells.length);
+        notes.showStale(sheet, cells.length);
       },
       selectionChange(style) {
         formats.showSelection(style);
         colours.showSelection(style);
+        const inTable = style.table === true;
+        if (inTable === current.page.inTable) return;
+        current.page.inTable = inTable;
+        paint();
       },
       searchChange: search.show,
       readAloud: reading.take,
@@ -473,22 +494,21 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
         current.page.tool = tool;
         paint();
       },
+      drawingToolChange({ tool }) {
+        current.page.drawing = tool;
+        paint();
+      },
+      linkPress({ kind, href, save, name }) {
+        if (kind === 'entry') void opening.openEntry(href, save, name ?? '');
+        else openLink(href);
+      },
       error: ({ code, message }) => console.warn(`renderer error ${code}: ${message}`),
     },
     {
-      taken({ value }) {
-        // Kept here and not by who asked: the page does not have it any more.
-        current.changes.takeLog(value);
-        paint();
-      },
       focus: host.onTouch,
       press() {
         host.onTouch();
         closePopups();
-      },
-      table({ inside }) {
-        current.page.inTable = inside;
-        paint();
       },
       escape() {
         const open = [sheetTabs.menu, colours.palette, inserts.comment, search, textSize].find((part) => part.isOpen());
@@ -511,7 +531,6 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
         if (what === 'fit') (sizes ? textSize.reset : zoom.fit)();
         else (sizes ? textSize : zoom).step(what === 'in' ? 1 : -1);
       },
-      entry: ({ path, save, name }) => void opening.openEntry(path, save, name),
     },
   );
 

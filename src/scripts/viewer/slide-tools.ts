@@ -3,9 +3,6 @@ import { keepFocus, selectOption } from './controls';
 import type { Session } from './session';
 import type { ViewContext } from './view-context';
 
-/** What the engine calls the layout that most slides start from. */
-const USUAL_LAYOUT = 'Title and Content';
-
 export function createSlideTools({ controls: { need, all }, frame }: ViewContext) {
   const group = need('slides');
   const slideOnly = all('slide-only');
@@ -35,17 +32,17 @@ export function createSlideTools({ controls: { need, all }, frame }: ViewContext
 
   /* In the order `insertSlide` counts them. The one picked stays picked while
      the document is open. */
-  function listLayouts(layouts: string[]) {
+  function listLayouts(layouts: string[], usual: number) {
     if (layouts === listed) return;
     listed = layouts;
     const picked = layoutSelect.value;
     layoutSelect.replaceChildren(...layouts.map((name, i) => new Option(name, String(i))));
-    selectOption(layoutSelect, picked, String(Math.max(0, layouts.indexOf(USUAL_LAYOUT))));
+    selectOption(layoutSelect, picked, String(usual));
   }
 
   return {
-    paint({ can, page: { slideLayouts, gestures } }: Session) {
-      listLayouts(slideLayouts);
+    paint({ can, page: { slideLayouts, usualLayout, gestures } }: Session) {
+      listLayouts(slideLayouts, usualLayout);
       const slides = slideLayouts.length > 0;
       group.hidden = !(can.edit && (slides || gestures.includes('insertTextBox')));
       for (const el of slideOnly) el.hidden = !slides;

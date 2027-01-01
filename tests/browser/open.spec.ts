@@ -99,4 +99,5 @@ test('opens and saves the files of an archive', async ({ viewer }) => {
   await viewer.el('up').click();
   await viewer.ready('archive.zip');
   await expect(viewer.el('up')).toBeHidden();
+  await expect(entry('letter.odt').and(viewer.document.locator(':not([download])'))).toBeFocused();
 });

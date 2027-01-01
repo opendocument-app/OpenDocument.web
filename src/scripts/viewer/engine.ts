@@ -1,7 +1,7 @@
 /*
   The renderer, and what it knows of file types.
 
-  It is ~2.2 MB gzipped, so it is never part of the page load: the first drop,
+  It is ~3 MB gzipped, so it is never part of the page load: the first drop,
   pick or sample click pulls it in. It is served from `/odr/` rather than
   bundled - the emscripten glue resolves its `.wasm` sibling from
   `import.meta.url`, which survives being copied into `public/` untouched but

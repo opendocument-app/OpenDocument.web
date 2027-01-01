@@ -51,11 +51,7 @@ export function createSheetTabs({ controls: { need, all }, frame, session, signa
     return tab;
   }
 
-  /* A cell still open is taken first: its editor would stay over the other sheet. */
-  function turnTo(index: number) {
-    frame.tellBridge({ type: 'closeCell' });
-    frame.call('setPage', index);
-  }
+  const turnTo = (index: number) => frame.call('setPage', index);
 
   /* Only the row of tabs moves. `scrollIntoView` could move the page around it too. */
   function reveal(tab: Element) {

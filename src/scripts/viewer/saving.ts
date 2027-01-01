@@ -122,7 +122,7 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     if (page.modeOn || changes.inPage) {
       const keepsLog = changes.expectLog();
       try {
-        await frame.askBridge('take');
+        await frame.takeLog();
       } catch (e) {
         keepsLog();
         console.warn(e);
@@ -152,7 +152,7 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
 /*
   Whether a save changed cells the page does not show anew: ones it could not
   compute, ones on another sheet than the edit, and ones that read a sheet that
-  went. The page computes only the sheet that is edited.
+  went. The page computes a sheet from that sheet alone.
 */
 function showsOldResults(now: Session, ops: SheetOp[], recalculation: Recalculation) {
   const { changed, circular, unevaluated } = recalculation;

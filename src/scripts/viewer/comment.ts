@@ -20,8 +20,7 @@ export function createCommentForm({ need }: Controls, frame: DocumentFrame) {
   const close = () => void (form.hidden = true);
 
   async function insert() {
-    // a comment holds no tab
-    const typed = text.value.trim().replace(/\t/g, ' ');
+    const typed = text.value.trim();
     if (!typed) return;
     const name = author.value.trim();
     store(AUTHOR_KEY, name);

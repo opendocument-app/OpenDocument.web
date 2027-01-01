@@ -14,9 +14,11 @@ import type {
   AnnotationChangeDetail,
   AnnotationToolChangeDetail,
   CellsStaleDetail,
+  DrawingToolChangeDetail,
   EditChangeDetail,
   EditModeChangeDetail,
   EditRefusedDetail,
+  LinkPressDetail,
   Odr as Page,
   OdrAnnotation,
   OdrEditing,
@@ -62,38 +64,26 @@ export interface PageEvents {
   annotationChange: AnnotationChangeDetail;
   annotationRefused: unknown;
   annotationToolChange: AnnotationToolChangeDetail;
+  drawingToolChange: DrawingToolChangeDetail;
+  /** A link out of the document, or an entry of an archive. */
+  linkPress: LinkPressDetail;
   error: { code: number; message: string };
 }
 
 /** What the bridge reports. */
 export interface BridgeEvents {
-  /** The log of the page, which does not have it any more. */
-  taken: { value: string };
   focus: object;
   press: object;
   escape: object;
   find: object;
   print: object;
   printed: object;
-  table: { inside: boolean };
   zoomKey: { what: 'in' | 'out' | 'fit'; text: boolean };
-  /** An entry of an archive, by its path in it. */
-  entry: { path: string; save: boolean; name: string };
 }
 
 type Handlers<Events> = { [K in keyof Events]: (detail: Events[K]) => void };
 export type PageHandlers = Handlers<PageEvents>;
 export type BridgeHandlers = Handlers<BridgeEvents>;
-
-/** What the bridge does without an answer, and what it answers. */
-type Order = { type: 'print' } | { type: 'closeCell' } | { type: 'focusEntry'; path: string };
-interface Questions {
-  /** Whether a stroke or a composition is under way. */
-  busy: boolean;
-  hasCaret: boolean;
-  /** Hands the log over, as `taken`. */
-  take: string;
-}
 
 /** How long a frame may take to answer. */
 const PATIENCE = 5000;
@@ -112,7 +102,8 @@ function withBridge(html: string) {
 
 export type DocumentFrame = ReturnType<typeof createFrame>;
 
-export function createFrame(host: HTMLElement, signal: AbortSignal) {
+/** `onLog` gets the log that `takeLog` asks for. */
+export function createFrame(host: HTMLElement, signal: AbortSignal, onLog: (log: string) => void) {
   let current: HTMLIFrameElement | null = null;
   let onPage: Partial<PageHandlers> = {};
   let onBridge: Partial<BridgeHandlers> = {};
@@ -120,15 +111,16 @@ export function createFrame(host: HTMLElement, signal: AbortSignal) {
   /** Answers the frame owes, by the id of the question. */
   const owed = new Map<unknown, (answer: { value?: unknown; error?: string }) => void>();
   let nextId = 1;
+  /** The questions whose answer is the log of the page. */
+  const logs = new Set<unknown>();
 
   /* `*` because the frame has no origin to name. */
   const post = (message: object) => current?.contentWindow?.postMessage(message, '*');
 
   /* A frame that never answers - torn down meanwhile - fails the question
      rather than hanging the button that waits on it. */
-  function question(message: object): Promise<unknown> {
+  function question(message: object, id = nextId++): Promise<unknown> {
     return new Promise((resolve, reject) => {
-      const id = nextId++;
       const timer = window.setTimeout(() => {
         owed.delete(id);
         reject(new Error(t('viewer.noAnswer')));
@@ -143,6 +135,9 @@ export function createFrame(host: HTMLElement, signal: AbortSignal) {
   }
 
   function settle(answer: { id: unknown; value?: unknown; error?: string }) {
+    // Not left to who asked: the question can be over by now, and the page does
+    // not have the log any more.
+    if (logs.delete(answer?.id) && answer.error === undefined) onLog(answer.value as string);
     const waiting = owed.get(answer?.id);
     owed.delete(answer?.id);
     waiting?.(answer);
@@ -161,13 +156,9 @@ export function createFrame(host: HTMLElement, signal: AbortSignal) {
   }
 
   function hearBridge(message: any) {
-    const type: keyof BridgeEvents | 'answer' | 'background' = message.type;
-    if (type === 'answer') settle(message);
-    else if (type === 'background') wear(message.color);
-    else {
-      if (Object.hasOwn(onBridge, type)) onBridge[type]?.(message as never);
-      if (type === 'taken') settle(message);
-    }
+    const type: keyof BridgeEvents | 'background' = message.type;
+    if (type === 'background') wear(message.color);
+    else if (Object.hasOwn(onBridge, type)) onBridge[type]?.(message as never);
   }
 
   /*
@@ -227,6 +218,7 @@ export function createFrame(host: HTMLElement, signal: AbortSignal) {
   function unmount() {
     for (const waiting of owed.values()) waiting({ error: t('viewer.documentClosed') });
     owed.clear();
+    logs.clear();
     host.replaceChildren();
     current = null;
   }
@@ -257,9 +249,13 @@ export function createFrame(host: HTMLElement, signal: AbortSignal) {
     /** A call with an answer. */
     ask: <K extends keyof PageCalls>(name: K, ...args: Args<K>) =>
       question({ call: name, args }) as Promise<Answer<K>>,
-    tellBridge: (order: Order) => void post({ odrViewer: true, ...order }),
-    askBridge: <K extends keyof Questions>(type: K) =>
-      question({ odrViewer: true, type }) as Promise<Questions[K]>,
+    /** Has the page hand its log over and start a new one. */
+    async takeLog() {
+      const id = nextId++;
+      logs.add(id);
+      await question({ call: 'editing.takeOperations', args: [] }, id);
+    },
+    print: () => void post({ odrViewer: true, type: 'print' }),
     inTurn,
   };
 }

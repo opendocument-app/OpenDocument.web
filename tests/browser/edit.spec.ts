@@ -201,18 +201,7 @@ test('restores changes that were never saved', async ({ viewer }) => {
   await viewer.el('pen').click();
   await viewer.typeAt('A sample document', 'Zebra');
   await expect(viewer.el('save')).toBeEnabled();
-  const stored = () =>
-    viewer.page.evaluate(
-      () =>
-        new Promise<number>((resolve) => {
-          const request = indexedDB.open('odr-checkpoints');
-          request.onsuccess = () => {
-            const count = request.result.transaction('about').objectStore('about').count();
-            count.onsuccess = () => resolve(count.result);
-          };
-        }),
-    );
-  await expect.poll(stored, { timeout: 15_000 }).toBe(1);
+  await expect.poll(viewer.checkpoints, { timeout: 15_000 }).toBe(1);
 
   await viewer.page.reload();
   await viewer.el('kept').getByRole('button', { name: 'Restore' }).click();
@@ -220,7 +209,7 @@ test('restores changes that were never saved', async ({ viewer }) => {
   await expect(viewer.document.getByText('Zebra')).not.toHaveCount(0);
   await expect(viewer.el('save')).toBeEnabled();
   expect(await textOf(await viewer.save(), 'sample.odt')).toContain('Zebra');
-  await expect.poll(stored).toBe(0);
+  await expect.poll(viewer.checkpoints).toBe(0);
 });
 
 test('saves a cell that is still open', async ({ viewer }) => {
@@ -254,6 +243,13 @@ test('draws on a text with the pen', async ({ viewer }) => {
   await expect(viewer.el('save')).toBeEnabled();
   await pen.click();
   await expect(pen).toHaveAttribute('aria-pressed', 'false');
+
+  // The edit mode takes the pen along.
+  await pen.click();
+  await expect(pen).toHaveAttribute('aria-pressed', 'true');
+  await viewer.el('pen').click();
+  await viewer.el('pen').click();
+  await expect(pen).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('adds a row to the table of a text', async ({ viewer }) => {
@@ -264,6 +260,8 @@ test('adds a row to the table of a text', async ({ viewer }) => {
   const rows = await viewer.document.locator('tr').count();
   await viewer.page.locator('[data-viewer-structure-call=insertRows][data-viewer-structure-where=below]').click();
   await expect(viewer.document.locator('tr')).not.toHaveCount(rows);
+  await viewer.document.getByText('A sample document').first().click();
+  await expect(viewer.el('structure')).toBeHidden();
 });
 
 test('closes the groups of the strip on a phone', async ({ viewer }) => {
@@ -295,4 +293,61 @@ test('moves a slide by a drag in the overview', async ({ viewer }) => {
   await expect(viewer.el('save')).toBeEnabled();
   const text = await textOf(await viewer.save(), 'sample.odp');
   expect(text).toMatch(/Slide by slide.*A sample presentation.*Now try your own/s);
+});
+
+test('counts the formulas that an edit on another sheet reaches, and saves them anew', async ({ viewer }) => {
+  await viewer.open('sample.ods');
+  await viewer.el('pen').click();
+  const tabs = viewer.el('sheet-list').getByRole('tab');
+  const name = (await tabs.first().textContent())!;
+  const cell = viewer.document.locator('tr').filter({ hasText: 'Canoe rental' }).locator('td').filter({ hasText: /^3$/ });
+  const at = await cell.evaluate((td) => {
+    const row = td.parentElement!;
+    const rows = [...row.parentElement!.children].filter((r) => r.querySelector('td'));
+    const cells = [...row.children].filter((c) => c.localName === 'td');
+    return String.fromCharCode(65 + cells.indexOf(td)) + (rows.indexOf(row) + 1);
+  });
+  await viewer.el('sheet-new').click();
+  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+  const box = (await viewer.root.locator('[data-viewer-frame-host] iframe').boundingBox())!;
+  await viewer.page.mouse.click(box.x + 110, box.y + 70);
+  await viewer.page.keyboard.type(`=${name}!${at}*1000+7`);
+  await viewer.page.keyboard.press('Enter');
+  await viewer.save();
+  await expect(viewer.document.getByText('3007', { exact: true })).not.toHaveCount(0);
+
+  await expect(viewer.el('pen')).toHaveAttribute('aria-pressed', 'true');
+  await tabs.first().click();
+  await cell.click();
+  await viewer.page.keyboard.type('5');
+  await viewer.page.keyboard.press('Enter');
+  await expect(viewer.el('stale')).toContainText('1');
+  await viewer.save();
+  await expect(viewer.el('stale')).toBeHidden();
+  await expect(viewer.document.getByText('5007', { exact: true })).not.toHaveCount(0);
+});
+
+test('keeps saying what a save could not compute', async ({ viewer }) => {
+  await viewer.open('sample.ods');
+  await viewer.el('pen').click();
+  await viewer.el('sheet-new').click();
+  await expect(viewer.el('sheet-list').getByRole('tab').last()).toHaveAttribute('aria-selected', 'true');
+  const box = (await viewer.root.locator('[data-viewer-frame-host] iframe').boundingBox())!;
+  const typeIn = async (y: number, text: string) => {
+    await viewer.page.mouse.click(box.x + 110, box.y + y);
+    await viewer.page.keyboard.type(text);
+    await viewer.page.keyboard.press('Enter');
+  };
+  await typeIn(70, '=A1+B1+A2+B2+A3+B3+A4+B4');
+  await viewer.save();
+  const note = viewer.el('stale');
+  await expect(note).toContainText('could not be computed here');
+  await expect(viewer.el('pen')).toHaveAttribute('aria-pressed', 'true');
+  await expect(viewer.el('sheet-list').getByRole('tab').last()).toHaveAttribute('aria-selected', 'true');
+  // The new page can still be on its way to the sheet.
+  await expect(async () => {
+    await typeIn(130, 'Zebra');
+    await expect(viewer.el('save')).toBeEnabled({ timeout: 1000 });
+  }).toPass();
+  await expect(note).toContainText('could not be computed here');
 });

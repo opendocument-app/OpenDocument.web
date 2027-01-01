@@ -75,7 +75,7 @@ built in English and switches to the browser's language when it starts.
   `import.meta.url`. The version is a directory, not a `?v=` query, so the glue
   and the wasm can never come from different releases. `public/odr/` is
   generated and gitignored.
-- **The renderer loads on first use**, never on page load: it is about 6.5 MB.
+- **The renderer loads on first use**, never on page load: it is about 8.5 MB.
 - **The document frame is sandboxed with `allow-scripts` and `allow-modals`
   and no `allow-same-origin`.** A dropped file's scripts run in an opaque
   origin and cannot reach the page. `allow-modals` is there for the print
