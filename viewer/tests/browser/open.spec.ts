@@ -51,7 +51,7 @@ test('keeps a file that was opened while a sample was on its way', async ({ view
 
 /** The text sample with the password `secret`. */
 async function locked() {
-  const plain = (await loadEngine()).open(new Uint8Array(await readFile('public/samples/sample.odt')), {});
+  const plain = (await loadEngine()).open(new Uint8Array(await readFile('try/public/samples/sample.odt')), {});
   const bytes = plain.save('secret');
   plain.close();
   return { name: 'locked.odt', bytes };
@@ -89,7 +89,7 @@ test('opens and saves the files of an archive', async ({ viewer }) => {
     viewer.page.waitForEvent('download'),
     entry('notes.txt').and(viewer.document.locator('[download]')).click(),
   ]);
-  expect(await bytesOf(download)).toEqual(new Uint8Array(await readFile('public/samples/sample.txt')));
+  expect(await bytesOf(download)).toEqual(new Uint8Array(await readFile('try/public/samples/sample.txt')));
 
   await entry('blob.bin').and(viewer.document.locator(':not([download])')).click();
   await expect(viewer.el('alert')).toContainText('blob.bin');

@@ -23,7 +23,7 @@ export class ViewerPage {
   async upload(file: Upload) {
     await this.el('file').first().setInputFiles(
       typeof file === 'string'
-        ? `public/samples/${file}`
+        ? `try/public/samples/${file}`
         : { name: file.name, mimeType: '', buffer: Buffer.from(file.bytes) },
     );
   }

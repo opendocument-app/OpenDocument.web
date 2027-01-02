@@ -43,7 +43,7 @@ mountViewer({ root, platform: browserPlatform({ engineUrl: '/odr/index.js' }) })
 | `shell/` | the start screen, and several documents in tabs or side by side | the above |
 | `browser/` | the platform of a web page | `document` and below |
 
-`tests/border.test.ts` keeps it that way.
+`tests/unit/border.test.ts` keeps it that way.
 
 An app gives the `document` and `shell` folders a `Platform`
 (`src/document/host.ts`): an engine, a place for files, and a place for unsaved

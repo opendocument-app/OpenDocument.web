@@ -1,5 +1,26 @@
 {
-  "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "src/**/*", "viewer/**/*", "try/**/*", "scripts/**/*", "tests/**/*", "*.mjs", "*.ts", "*.js"],
-  "exclude": ["dist", "viewer/dist", "try/dist", "public/odr", "node_modules"]
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "allowJs": true,
+    "strict": true
+  },
+  "include": [
+    "viewer/**/*",
+    "try/**/*",
+    "*.ts"
+  ],
+  "exclude": [
+    "**/dist",
+    "try/public",
+    "node_modules"
+  ]
 }

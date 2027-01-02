@@ -1,17 +1,10 @@
 node_modules/
 dist/
-.astro/
 
-# Vendored from node_modules by `scripts/sync-odr.mjs`; npm is the source of
-# truth for the version, so the copy is never committed.
-public/odr/
+# Copied from node_modules by `try/sync-odr.mjs`.
+try/public/odr/
 
 .DS_Store
 *.log
-.env
-.env.*
-!.env.example
-.firebase/
-
 test-results/
 playwright-report/

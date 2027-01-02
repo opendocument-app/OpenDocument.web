@@ -143,7 +143,7 @@ test('inserts a picture', async ({ viewer }) => {
   const before = await viewer.document.locator('img').count();
   const chosen = viewer.page.waitForEvent('filechooser');
   await viewer.el('insert', 'picture').click();
-  await (await chosen).setFiles('public/icon-192.png');
+  await (await chosen).setFiles('viewer/tests/fixtures/picture.png');
   await expect(viewer.document.locator('img')).not.toHaveCount(before);
 });
 
@@ -154,7 +154,7 @@ test('inserts a PNG that is named as a JPEG', async ({ viewer }) => {
   const before = await viewer.document.locator('img').count();
   const chosen = viewer.page.waitForEvent('filechooser');
   await viewer.el('insert', 'picture').click();
-  const buffer = await readFile('public/icon-192.png');
+  const buffer = await readFile('viewer/tests/fixtures/picture.png');
   await (await chosen).setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer });
   await expect(viewer.document.locator('img')).not.toHaveCount(before);
 });

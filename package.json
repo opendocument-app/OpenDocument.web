@@ -1,37 +1,25 @@
 {
-  "name": "opendocument-website",
-  "version": "1.0.0",
+  "name": "opendocument-web",
   "private": true,
   "type": "module",
-  "description": "The opendocument.app website",
+  "description": "The workspace of @opendocument/viewer",
+  "license": "MPL-2.0",
   "workspaces": [
     "viewer"
   ],
   "scripts": {
-    "dev": "astro dev",
-    "predev": "node scripts/sync-odr.mjs",
-    "build": "astro build",
-    "prebuild": "node scripts/sync-odr.mjs",
-    "postbuild": "node scripts/build-web-sw.mjs",
-    "preview": "astro preview",
-    "check": "astro check",
+    "check": "tsc",
     "test": "vitest run",
-    "try": "node scripts/sync-odr.mjs && vite build --config try/vite.config.ts && vite preview --config try/vite.config.ts",
-    "test:browser": "playwright test",
-    "test:site": "playwright test --config tests/playwright.config.ts"
-  },
-  "dependencies": {
-    "@astrojs/sitemap": "^3.7.3",
-    "@opendocument/odr-core": "^7.19.0",
-    "@opendocument/viewer": "*",
-    "@tailwindcss/vite": "^4.3.3",
-    "astro": "^7.2.3",
-    "tailwindcss": "^4.3.3"
+    "try": "node try/sync-odr.mjs && vite build --config try/vite.config.ts && vite preview --config try/vite.config.ts",
+    "test:browser": "playwright test"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
+    "@opendocument/odr-core": "^7.19.0",
     "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.3",
+    "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
+    "vite": "^8.2.1",
     "vitest": "^5.1.2"
   }
 }

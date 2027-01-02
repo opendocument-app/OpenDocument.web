@@ -18,14 +18,14 @@ test('opens each file in a tab', async ({ home, shown }) => {
   await home.upload('sample.odt');
   await expect(shown.el('zoom')).toBeVisible();
   await expect(shown.page).toHaveTitle(/^sample\.odt/);
-  await home.el('file').setInputFiles('public/samples/sample.pdf');
+  await home.el('file').setInputFiles('try/public/samples/sample.pdf');
   await expect(tabs(shown)).toHaveCount(2);
   await expect(shown.page).toHaveTitle(/^sample\.pdf/);
   await tabs(shown).first().click();
   await expect(shown.page).toHaveTitle(/^sample\.odt/);
 
   // One that is open already has its tab.
-  await home.el('file').setInputFiles('public/samples/sample.pdf');
+  await home.el('file').setInputFiles('try/public/samples/sample.pdf');
   await expect(shown.page).toHaveTitle(/^sample\.pdf/);
   await expect(tabs(shown)).toHaveCount(2);
 });
@@ -52,7 +52,7 @@ test('brings up the document it asks about', async ({ home, shown, page }) => {
   await shown.el('pen').click();
   await shown.typeAt('A sample document', 'Zebra');
   await expect(shown.el('save')).toBeEnabled();
-  await home.el('file').setInputFiles('public/samples/sample.pdf');
+  await home.el('file').setInputFiles('try/public/samples/sample.pdf');
   await expect(page).toHaveTitle(/^sample\.pdf/);
   // The tab shows it under the pointer.
   await tabs(shown).first().hover();
@@ -84,13 +84,13 @@ test('opens the original beside the one that was saved as a download', async ({ 
   await shown.typeAt('A sample document', 'Zebra');
   await shown.save();
   await expect(shown.el('save')).toBeDisabled();
-  await home.el('file').setInputFiles('public/samples/sample.odt');
+  await home.el('file').setInputFiles('try/public/samples/sample.odt');
   await expect(tabs(shown)).toHaveCount(2);
 });
 
 test('shows two documents side by side', async ({ home, shown, page }) => {
   await home.upload('sample.odt');
-  await home.el('file').setInputFiles('public/samples/sample.txt');
+  await home.el('file').setInputFiles('try/public/samples/sample.txt');
   await expect(tabs(shown)).toHaveCount(2);
   await page.getByRole('button', { name: 'side by side' }).click();
   await expect(page.locator('[data-shell]')).toHaveAttribute('data-split', '');
@@ -103,7 +103,7 @@ test('lists the open documents on a phone', async ({ home, shown, page }) => {
   await home.upload('sample.odt');
   await shown.ready('sample.odt');
   for (const name of ['sample.csv', 'sample.txt']) {
-    await home.el('file').setInputFiles(`public/samples/${name}`);
+    await home.el('file').setInputFiles(`try/public/samples/${name}`);
     await shown.ready(name);
   }
   await shown.root.getByRole('button', { name: '3', exact: true }).click();

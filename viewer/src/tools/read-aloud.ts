@@ -4,7 +4,7 @@
   `speechSynthesis` of the browser and reports back.
 
   Only voices that run on the device are used. Chrome and Edge also list
-  voices that send the text to a server, and the site says that a document
+  voices that send the text to a server, and a document
   stays on the device, so every utterance names its voice: without one the
   browser could pick one of those.
 */
