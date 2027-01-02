@@ -4,11 +4,10 @@
   what a change does. The pictures come from a second decode of the file, so
   the frame of the document has nothing to do with them.
 */
-import type { Document, View } from '@opendocument/odr-core';
+import type { View } from '@opendocument/odr-core';
 import { num, t } from '../strings';
-import { applyLog } from '../apply-log';
 import { keepFocus } from './controls';
-import { loadEngine } from './engine';
+import { loadEngine, type EngineDocument } from './engine';
 import { createPartList, PICTURE_WIDTH, type Change, type Part } from './part-list';
 import { canChangeSheets, type Kind, type Session } from './session';
 import type { ViewContext } from './view-context';
@@ -55,7 +54,7 @@ export function createOverview(context: ViewContext, host: OverviewHost) {
   const acts = controls.all<HTMLButtonElement>('part');
 
   /** The second decode, and its parts. */
-  let pictures: { engine: Document; views: View[] } | null = null;
+  let pictures: { engine: EngineDocument; views: View[] } | null = null;
   /** What the parts shown have their pictures from. */
   let painted: unknown = null;
   /** The part picked in an overview that covers the document. */
@@ -71,7 +70,7 @@ export function createOverview(context: ViewContext, host: OverviewHost) {
     },
     picture: async (i) => {
       const view = pictures?.views[i];
-      return view ? pictureMarkup(pictures!.engine.render(view.index).html) : '';
+      return view ? pictureMarkup((await pictures!.engine.render(view.index)).html) : '';
     },
     go,
     change: (what, i) => frame.inTurn(() => change(what, i)),
@@ -119,9 +118,11 @@ export function createOverview(context: ViewContext, host: OverviewHost) {
 
   async function takePictures({ opened }: Session, logs: string[]) {
     if (!opened) return;
+    const mine = turn;
     const { base, blank, password } = opened;
     const odr = await loadEngine();
-    if (session().opened !== opened || !list.isOpen()) return;
+    const isWanted = () => mine === turn && session().opened === opened && list.isOpen();
+    if (!isWanted()) return;
     const { hostOrigin, pageLayout, textScale, ...options } = opened.options;
     Object.assign(options, {
       editable: false,
@@ -130,11 +131,12 @@ export function createOverview(context: ViewContext, host: OverviewHost) {
       pageBorders: false,
       viewportWidth: PICTURE_WIDTH,
     });
-    const engine = base ? odr.open(base, options) : odr.create(blank!, options);
+    const engine = await (base ? odr.open(base, options) : odr.create(blank!, options));
     try {
-      if (engine.isPasswordEncrypted()) engine.decrypt(password ?? '');
-      for (const log of logs) applyLog(engine, log);
-      const views = engine.listViews().slice(1);
+      if (await engine.isPasswordEncrypted()) await engine.decrypt(password ?? '');
+      for (const log of logs) await engine.editFitting(log);
+      const views = (await engine.listViews()).slice(1);
+      if (!isWanted()) return engine.close();
       dropPictures();
       pictures = { engine, views };
     } catch (e) {

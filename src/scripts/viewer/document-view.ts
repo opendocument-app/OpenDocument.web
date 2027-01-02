@@ -7,6 +7,7 @@
   what to do; the page reports what it did, the session takes that down, and
   `paint` shows the session on every control.
 */
+import type { View } from '@opendocument/odr-core';
 import type { EditingCapabilities, PageCapabilities } from '@opendocument/odr-core/page';
 import type { Checkpoint, Origin } from '../checkpoints';
 import { t } from '../strings';
@@ -236,9 +237,8 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     checkpoints.begin(kept);
   }
 
-  function show(html: string) {
-    const { kind, opened, name, handle } = current;
-    const [whole, ...parts] = opened!.engine.listViews();
+  function show(html: string, [whole, ...parts]: View[]) {
+    const { kind, name, handle } = current;
     if (kind.part === 'sheet') {
       current.sheetNames = parts.map((view) => view.name);
       notes.keepSheets(current.sheetNames);
@@ -374,16 +374,16 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   */
   async function renderAgain() {
     const now = current;
-    const position = await frame.ask('getPosition').catch(() => null);
-    // Not over another document, nor over something typed meanwhile.
-    if (current !== now || now.changes.inPage) return;
     let html: string;
     try {
-      ({ html } = now.opened!.engine.render(0));
+      ({ html } = await now.opened!.engine.render(0));
     } catch {
       // The file is saved already. The old frame stays, with its marks.
       return;
     }
+    const position = await frame.ask('getPosition').catch(() => null);
+    // Not over another document, nor over something typed meanwhile.
+    if (current !== now || now.changes.inPage) return;
     if (!(await holdStill()) || current !== now) return;
     reading.stop();
     now.next = { edit: now.page.modeOn, position, entry: null };

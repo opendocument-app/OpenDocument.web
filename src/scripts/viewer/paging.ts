@@ -4,9 +4,7 @@
   new frame goes to where the reader was: the page of a pdf, the line at
   the top of a text.
 */
-import type { Document, HtmlConfig, Odr, OpenOptions } from '@opendocument/odr-core';
 import { num, t } from '../strings';
-import { afterPaint } from './after-paint';
 import { keepFocus } from './controls';
 import { loadEngine } from './engine';
 import { keepPaged, pagedLayout } from './paged-layout';
@@ -66,51 +64,49 @@ export function createPaging({ controls: { need, all }, frame, session, alert, p
 
   async function reopen(now: Session, on: boolean) {
     const opened = now.opened!;
-    const isStill = () => session() === now && mayTurn(now);
-    const position = await frame.ask('getPosition').catch(() => null);
+    const { latest } = opened;
+    const isStill = () => session() === now && mayTurn(now) && opened.latest === latest;
     const odr = await loadEngine();
-    // The disabled button paints first.
-    await afterPaint();
-    if (!isStill()) return;
-    const options = {
+    const layout = (paged: boolean) => ({
       ...opened.options,
-      ...(on && pagedLayout(odr)),
+      ...(paged && pagedLayout(odr)),
       textScale: host.textScale() ?? undefined,
-    };
+    });
+    /* The engine does not have the marks of a pdf that were saved, only the
+       file does, so that one opens again. */
+    const isBehind = now.can.mark && latest !== opened.base;
+    let engine = opened.engine;
     let html: string;
     try {
-      html = now.can.mark && opened.latest !== opened.base ? openSaved(now, odr, options) : render(opened.engine, options);
+      if (isBehind) {
+        engine = await odr.open(latest!, layout(on));
+        if (await engine.isPasswordEncrypted()) await engine.decrypt(opened.password ?? '');
+      } else await engine.configure(layout(on));
+      ({ html } = await engine.render(0));
     } catch (e) {
+      if (engine !== opened.engine) engine.close();
+      if (session() !== now) return;
       console.warn(e);
       alert.show({ message: t('viewer.couldNotOpen', { name: now.name }) });
       return;
+    }
+    const position = await frame.ask('getPosition').catch(() => null);
+    if (!isStill()) {
+      // Something was changed meanwhile, in the page with the layout before.
+      if (isBehind) engine.close();
+      else if (session() === now) await engine.configure(layout(now.paged));
+      return;
+    }
+    if (isBehind) {
+      opened.engine.close();
+      Object.assign(opened, { engine, base: latest });
+      now.changes.startAnew();
     }
     keepPaged(now.kind.paged!, on);
     now.paged = on;
     Object.assign(now.page, { index: 0, count: 0, canUndo: false, canRedo: false });
     now.next.position = position;
     host.remount(html);
-  }
-
-  const render = (engine: Document, options: HtmlConfig) => engine.configure(options).render(0).html;
-
-  /* The engine does not have the marks of a pdf that were saved, only the file
-     does, so that one opens again. */
-  function openSaved({ opened, changes }: Session, odr: Odr, options: OpenOptions) {
-    const engine = odr.open(opened!.latest!, options);
-    let html: string;
-    try {
-      if (engine.isPasswordEncrypted()) engine.decrypt(opened!.password ?? '');
-      html = engine.render(0).html;
-    } catch (e) {
-      engine.close();
-      throw e;
-    }
-    opened!.engine.close();
-    opened!.engine = engine;
-    opened!.base = opened!.latest;
-    changes.startAnew();
-    return html;
   }
 
   /* A text document has more pages as the pagination lays them out. */

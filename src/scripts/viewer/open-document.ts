@@ -1,8 +1,8 @@
 /* Opens a file in the engine: the options for its format, its password, and
    what the document takes. */
-import type { Document, FileTypeInfo, Odr, OpenOptions } from '@opendocument/odr-core';
+import type { FileTypeInfo, OpenOptions } from '@opendocument/odr-core';
 import { t } from '../strings';
-import { blankType, detectedType, sameKind, typeInfo, typeNamed } from './engine';
+import { blankType, detectedType, sameKind, typeInfo, typeNamed, type Engine, type EngineDocument, type Types } from './engine';
 import { keptPaged, pagedKindOf, pagedLayout } from './paged-layout';
 import type { Abilities, Kind, OpenedDocument } from './session';
 import { keptScale } from './text-size';
@@ -52,7 +52,7 @@ export function explain(e: any, name: string): OpenFailure {
 }
 
 export interface OpenTask {
-  odr: Odr;
+  odr: Engine;
   /** Null makes a blank document of the type that `name` says. */
   bytes: Uint8Array | null;
   name: string;
@@ -60,8 +60,8 @@ export interface OpenTask {
   keptKind?: string;
   /** Null gives up. `wrong` after one that did not decrypt. */
   askPassword(wrong: boolean): Promise<string | null>;
-  /** Says what goes on, and answers once that shows. */
-  progress(message: string): Promise<void>;
+  /** Says what goes on. */
+  progress(message: string): void;
   /** False once another document took the place of this one. */
   isWanted(): boolean;
 }
@@ -76,10 +76,8 @@ export interface OpenResult {
 /** Null where the user gave up, or opened something else meanwhile. */
 export async function openDocument(task: OpenTask): Promise<OpenResult | null> {
   const { odr, bytes, name } = task;
-  await task.progress(t('viewer.opening', { name }));
-  if (!task.isWanted()) return null;
-
-  let info = bytes ? detectedType(odr, bytes, name) : blankType(odr, name);
+  task.progress(t('viewer.opening', { name }));
+  let info = bytes ? await detectedType(odr, bytes, name) : blankType(odr, name);
   if (!bytes && !info) throw new OpenFailure(t('viewer.couldNotOpen', { name }), t('viewer.cannotCreate'));
   // An encrypted Office file does not say what is inside, so its name does
   // until the password opens it.
@@ -90,10 +88,10 @@ export async function openDocument(task: OpenTask): Promise<OpenResult | null> {
     return { layout, options: layout.paged ? { ...layout.options, ...pagedLayout(odr) } : layout.options };
   };
   let { layout, options } = arrange();
-  const engine = bytes ? odr.open(bytes, options) : odr.create(info!.fileType, options);
+  const engine = await (bytes ? odr.open(bytes, options) : odr.create(info!.fileType, options));
   try {
     let password: string | null = null;
-    if (engine.isPasswordEncrypted()) {
+    if (await engine.isPasswordEncrypted()) {
       password = await decrypt(engine, task);
       if (password === null) {
         engine.close();
@@ -103,7 +101,7 @@ export async function openDocument(task: OpenTask): Promise<OpenResult | null> {
       if (engine.fileType !== info?.fileType) {
         info = typeInfo(odr, engine.fileType);
         ({ layout, options } = arrange());
-        engine.configure(options);
+        await engine.configure(options);
       }
     }
     if (!sameKind(odr, task.keptKind, info)) throw new OpenFailure(t('viewer.changesNotRestored'));
@@ -118,7 +116,7 @@ export async function openDocument(task: OpenTask): Promise<OpenResult | null> {
         password,
       },
       kind: layout.kind,
-      can: abilitiesOf(odr, engine, info),
+      can: await abilitiesOf(odr, engine, info),
       paged: layout.paged,
     };
   } catch (e) {
@@ -132,14 +130,13 @@ export async function openDocument(task: OpenTask): Promise<OpenResult | null> {
   Office formats and iWork. A wrong password throws `WrongPassword`, and the
   same document takes the next attempt.
 */
-async function decrypt(engine: Document, task: OpenTask): Promise<string | null> {
+async function decrypt(engine: EngineDocument, task: OpenTask): Promise<string | null> {
   for (let wrong = false; ; wrong = true) {
     const password = await task.askPassword(wrong);
     if (password === null || !task.isWanted()) return null;
-    await task.progress(t('viewer.decrypting', { name: task.name }));
-    if (!task.isWanted()) return null;
+    task.progress(t('viewer.decrypting', { name: task.name }));
     try {
-      engine.decrypt(password);
+      await engine.decrypt(password);
       return password;
     } catch (e: any) {
       if (e?.name !== 'WrongPassword') throw e;
@@ -173,7 +170,7 @@ async function decrypt(engine: Document, task: OpenTask): Promise<string | null>
   default, but it is stated here because the search strip exists for it: the
   find of the browser misses the rest.
 */
-function layoutOf(odr: Odr, info: FileTypeInfo | undefined, name: string | undefined) {
+function layoutOf(odr: Types, info: FileTypeInfo | undefined, name: string | undefined) {
   const { DocumentType, FileCategory, HtmlPageLayout } = odr.enums;
   const isSheet = info?.documentType === DocumentType.spreadsheet;
   const isSlides = info?.documentType === DocumentType.presentation;
@@ -209,10 +206,10 @@ function layoutOf(odr: Odr, info: FileTypeInfo | undefined, name: string | undef
   cross-reference table had to be rebuilt takes no marks, and neither does a
   pdf whose permissions refuse a change to its annotations.
 */
-function abilitiesOf(odr: Odr, engine: Document, info: FileTypeInfo | undefined): Abilities {
+async function abilitiesOf(odr: Types, engine: EngineDocument, info: FileTypeInfo | undefined): Promise<Abilities> {
   const { none, document, text, marks } = odr.enums.EditableContent;
-  const content = answerOf(() => engine.editableContent()) ?? none;
-  const allowed = info?.capabilities.annotate ? answerOf(() => engine.permissions()) : null;
+  const content = (await answerOf(engine.editableContent())) ?? none;
+  const allowed = info?.capabilities.annotate ? await answerOf(engine.permissions()) : null;
   const mark = content === marks && allowed?.modifyAnnotations !== false;
   return {
     // A document with a password counts only where a save can encrypt it, so no
@@ -226,12 +223,5 @@ function abilitiesOf(odr: Odr, engine: Document, info: FileTypeInfo | undefined)
   };
 }
 
-/* Asking in a net turns a question that throws into the same honest thing as
-   a no: no pen. */
-function answerOf<T>(question: () => T): T | null {
-  try {
-    return question();
-  } catch {
-    return null;
-  }
-}
+/* A question that fails is the same as a no: no pen. */
+const answerOf = <T>(answer: Promise<T>): Promise<T | null> => answer.catch(() => null);

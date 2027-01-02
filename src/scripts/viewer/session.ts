@@ -4,7 +4,7 @@
   one after it, and a step that waited for something knows whether its document
   is still the open one: it compares the session.
 */
-import type { Document, OpenOptions } from '@opendocument/odr-core';
+import type { OpenOptions } from '@opendocument/odr-core';
 import type {
   AnnotationTool,
   DrawingTool,
@@ -14,6 +14,7 @@ import type {
 } from '@opendocument/odr-core/page';
 import type { Origin } from '../checkpoints';
 import { Changes } from './changes';
+import type { EngineDocument } from './engine';
 import type { PagedKind } from './paged-layout';
 
 /** An archive on the way to the open document, to open again on the way back. */
@@ -27,7 +28,7 @@ export interface ArchiveStep {
 
 /** What the engine opened, and what it takes to open it again. */
 export interface OpenedDocument {
-  engine: Document;
+  engine: EngineDocument;
   /** What the logs of the page apply to: the file as it was opened. */
   base: Uint8Array | null;
   /** The file as it was last saved. */
