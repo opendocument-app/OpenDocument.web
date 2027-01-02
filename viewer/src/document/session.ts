@@ -9,7 +9,7 @@ import type { ReadingPosition } from '@opendocument/odr-core/page';
 import { Changes } from './changes';
 import type { EngineDocument } from './engine';
 import type { Origin, Place } from './host';
-import { newPage, type Shown } from '../tools/shown';
+import { newShown, type Shown } from '../tools/shown';
 
 /** An archive on the way to the open document, to open again on the way back. */
 export interface ArchiveStep {
@@ -62,19 +62,14 @@ export interface Session extends Shown {
 
 /** Without `about`, the session of a viewer that shows nothing. */
 export const newSession = (about: Partial<Session> = {}): Session => ({
-  name: '',
+  ...newShown(),
   place: null,
   origin: null,
   parents: [],
   checkpoint: null,
   restoring: false,
   opened: null,
-  kind: { part: null, paged: null, archive: false, drawing: false },
-  can: { edit: false, mark: false, arrange: false, present: false, print: false },
-  page: newPage(),
   changes: new Changes(),
-  sheetNames: [],
-  paged: false,
   behind: false,
   wentStale: false,
   dropped: false,

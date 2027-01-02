@@ -13,15 +13,12 @@ import { t } from '../common/strings';
 import { createAlert, type Action } from '../tools/alert';
 import { createBar } from './bar';
 import { createCheckpointing, type HeldCheckpoint } from './checkpointing';
-import { createColourTools } from '../tools/colour-tools';
 import type { DocumentContext } from './context';
 import type { Checkpoint, Origin, Place, Platform } from './host';
 import type { Controls } from '../common/controls';
-import { createFormatTools } from '../tools/format-tools';
+import { createEditStrip } from '../tools/edit-strip';
 import { createFrame } from '../page/frame';
-import { createInsertTools } from '../tools/insert-tools';
 import { openLink } from '../tools/links';
-import { createMarkTools } from '../tools/mark-tools';
 import type { OpenRequest } from './open-request';
 import { createOpening } from './opening';
 import { createOverview } from './overview';
@@ -36,10 +33,7 @@ import { newSession, type Session } from './session';
 import { createSheetNotes } from '../tools/sheet-notes';
 import { createSheetTabs } from '../tools/sheet-tabs';
 import { createSlideShow } from '../tools/slide-show';
-import { createSlideTools } from '../tools/slide-tools';
-import { createTableTools } from '../tools/table-tools';
 import { createTextSize } from '../tools/text-size';
-import { createToolGroups } from '../tools/tool-groups';
 import { createZoom } from '../tools/zoom';
 
 /** What a view tells the page around it. */
@@ -134,17 +128,8 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   }, signal);
   const printing = createPrinting(context);
 
-  const formats = createFormatTools(context);
-  const colours = createColourTools(context, {
-    markIn: (tool) => marks.recolour(tool),
-    drawWithPen: () => inserts.drawWithPen(),
-  });
-  const tables = createTableTools(context);
-  const inserts = createInsertTools(context, colours.penColour);
-  const slides = createSlideTools(context);
-  const marks = createMarkTools(context, colours.markColour);
+  const strip = createEditStrip(context);
   const sheetTabs = createSheetTabs(context);
-  const groups = createToolGroups(controls);
 
   const saving = createSaving(context, {
     async onPlaced(place) {
@@ -162,7 +147,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   const checkpoints = createCheckpointing(context, saveCopy);
   const overview = createOverview(context, {
     changes: () => checkpoints.changesOf(current),
-    slideLayout: slides.layout,
+    slideLayout: strip.slideLayout,
   });
   const paging = createPaging(context, {
     textScale: textSize.scale,
@@ -200,11 +185,10 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   function paint() {
     const { dirty } = current.changes;
     if (dirty !== saidDirty) host.onDirty((saidDirty = dirty));
-    if (!current.page.modeOn) colours.palette.close();
-    for (const part of [bar, paging, formats, colours, tables, inserts, slides, marks, sheetTabs, overview]) part.paint(current);
+    for (const part of [bar, paging, strip, sheetTabs, overview]) part.paint(current);
     zoom.makeRoom(current.paged);
     // Last: it measures what the others show.
-    groups.paint();
+    strip.layOut();
   }
 
   /** Swaps the panel for the document, and back. */
@@ -256,11 +240,8 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     printing.done();
     closePopups();
     textSize.show(null);
-    marks.closeSignature();
+    strip.reset();
     zoom.hide();
-    groups.reset();
-    formats.showSelection({});
-    colours.showSelection({});
     notes.clear();
     alert.clear();
     frame.unmount();
@@ -270,7 +251,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   }
 
   function closePopups() {
-    colours.palette.close();
+    strip.closePopups();
     textSize.close();
     sheetTabs.menu.close();
     overview.hideMenu();
@@ -330,7 +311,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     alert.clear();
     if (can.mark) {
       page.modeOn = on;
-      if (!on) marks.disarm();
+      if (!on) strip.disarm();
       paint();
     } else if (can.edit) {
       // A page that still loads would miss the call.
@@ -488,14 +469,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
         current.wentStale ||= cells.length > 0;
         notes.showStale(sheet, cells.length);
       },
-      selectionChange(style) {
-        formats.showSelection(style);
-        colours.showSelection(style);
-        const inTable = style.table === true;
-        if (inTable === current.page.inTable) return;
-        current.page.inTable = inTable;
-        paint();
-      },
+      selectionChange: strip.showSelection,
       searchChange: search.show,
       readAloud: reading.take,
       presentationChange: ({ running }) => slideShow.show(running),
@@ -527,7 +501,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
         closePopups();
       },
       escape() {
-        const open = [sheetTabs.menu, colours.palette, inserts.comment, search, textSize].find((part) => part.isOpen());
+        const open = [sheetTabs.menu, ...strip.popups, search, textSize].find((part) => part.isOpen());
         if (open) open.close();
         else if (reading.isOpen()) reading.stop();
         else if (current.page.modeOn) setMode(false);
@@ -583,7 +557,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     lookAgain: opening.lookAgain,
     detach: opening.detach,
     leave() {
-      marks.closeSignature();
+      strip.closeSignature();
       slideShow.end();
       closePopups();
       reading.stop();

@@ -67,7 +67,7 @@ export interface Shown {
   paged: boolean;
 }
 
-export const newPage = (): PageState => ({
+const newPage = (): PageState => ({
   ready: false,
   modeOn: false,
   canUndo: false,
@@ -84,6 +84,16 @@ export const newPage = (): PageState => ({
   usualLayout: 0,
   index: 0,
   count: 0,
+});
+
+/** What is known before the page reports. */
+export const newShown = (): Shown => ({
+  name: '',
+  kind: { part: null, paged: null, archive: false, drawing: false },
+  can: { edit: false, mark: false, arrange: false, present: false, print: false },
+  page: newPage(),
+  sheetNames: [],
+  paged: false,
 });
 
 /** The tools for the look of a selection act here. */

@@ -3,9 +3,10 @@
   the frame, so it is printed too.
 */
 import { t } from '../common/strings';
+import type { DocumentFrame } from '../page/frame';
 import type { ViewContext } from './view-context';
 
-export function createPrinting({ frame, session, alert, paint }: ViewContext) {
+export function createPrinting({ frame, session, alert, paint }: ViewContext & { frame: DocumentFrame }) {
   /** The frame gets ready to print, or its dialog is open. The title of the
       page waits here, and the one that took its place. */
   let running: { title: string; ours: string } | null = null;

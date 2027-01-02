@@ -25,6 +25,9 @@ mountViewer({ root, platform: browserPlatform({ engineUrl: '/odr/index.js' }) })
   Tailwind 4. Without it, `@opendocument/viewer/viewer.css`, and the class
   `odr-viewer` on an element around the viewer. The colors are the CSS variables
   of `theme.css`.
+- **Only the tools**, over a page that the app shows and saves itself:
+  `editStrip` of `markup` and `createEditStrip` of `tools`. The app passes the
+  calls on to `odr.*` in the page, and tells the strip what the page reports.
 - **Languages:** `addStrings(await languages.de())`, before the markup is made.
 
 ## Folders

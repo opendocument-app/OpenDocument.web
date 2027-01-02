@@ -11,6 +11,7 @@
     "./strings/*.json": "./src/strings/*.json",
     "./markup": "./src/markup/index.ts",
     "./page": "./src/page/index.ts",
+    "./tools": "./src/tools/index.ts",
     "./document": "./src/document/index.ts",
     "./shell": "./src/shell/index.ts",
     "./browser": "./src/browser/index.ts",

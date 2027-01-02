@@ -23,7 +23,7 @@ export interface BarHost {
   close(): void;
 }
 
-export function createBar({ controls: { need, all }, frame, session }: DocumentContext, host: BarHost) {
+export function createBar({ controls: { need } }: DocumentContext, host: BarHost) {
   const name = need('filename');
   const kindDot = need('kind');
   const upBtn = need<HTMLButtonElement>('up');
@@ -38,11 +38,7 @@ export function createBar({ controls: { need, all }, frame, session }: DocumentC
   const textSizeBtn = need<HTMLButtonElement>('scale-open');
   const findBtn = need<HTMLButtonElement>('find-open');
   const readBtn = need<HTMLButtonElement>('read-open');
-  const strip = need('strip');
   const history = need('history');
-  /* In the bar on a phone, at the end of the strip in a wide window. */
-  const undoBtns = all<HTMLButtonElement>('undo');
-  const redoBtns = all<HTMLButtonElement>('redo');
 
   function paint(now: Session) {
     const { can, page, changes, parents } = now;
@@ -73,9 +69,7 @@ export function createBar({ controls: { need, all }, frame, session }: DocumentC
     // Nor for Print beside Save.
     printBtn.classList.toggle('max-sm:hidden', !saveBtn.hidden);
 
-    strip.hidden = history.hidden = !page.modeOn;
-    for (const b of undoBtns) b.disabled = !page.canUndo;
-    for (const b of redoBtns) b.disabled = !page.canRedo;
+    history.hidden = !page.modeOn;
   }
 
   function paintPen(now: Session) {
@@ -102,19 +96,12 @@ export function createBar({ controls: { need, all }, frame, session }: DocumentC
     for (const c of ['border-outline', 'hover:bg-surface']) penBtn.classList.toggle(c, !modeOn);
   }
 
-  keepFocus(saveBtn, ...undoBtns, ...redoBtns);
+  keepFocus(saveBtn);
   penBtn.addEventListener('click', host.toggleMode);
   saveBtn.addEventListener('click', host.save);
   printBtn.addEventListener('click', host.print);
   upBtn.addEventListener('click', host.up);
   need('reset').addEventListener('click', host.close);
-  for (const b of undoBtns) {
-    b.addEventListener('click', () => frame.call(session().can.mark ? 'annotation.undo' : 'editing.undo'));
-  }
-  for (const b of redoBtns) {
-    b.addEventListener('click', () => frame.call(session().can.mark ? 'annotation.redo' : 'editing.redo'));
-  }
-
   return { paint };
 }
 
