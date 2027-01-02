@@ -4,6 +4,8 @@
   which is the one alteration every one of these brands permits); the rest are
   plain stroke icons.
 */
+import { icons as viewerIcons } from '../scripts/viewer/markup/icons';
+
 interface Props {
   name: keyof typeof icons;
   class?: string;
@@ -13,30 +15,13 @@ const { name, class: className = 'h-5 w-5' } = Astro.props;
 const filled = new Set(['github', 'npm', 'python']);
 
 const icons = {
+  ...viewerIcons,
   github:
     'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12',
   npm: 'M1.763 0C.786 0 0 .786 0 1.763v20.474C0 23.214.786 24 1.763 24h20.474c.977 0 1.763-.786 1.763-1.763V1.763C24 .786 23.214 0 22.237 0zM5.13 5.323l13.837.019-.009 13.836h-3.464l.01-10.382h-3.456L12.04 19.17H5.113z',
   python:
     'M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z',
-
-  lock: 'M5 11V8a7 7 0 0 1 14 0v3M5 11h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z',
   bolt: 'M13 2 3 14h8l-1 8 10-12h-8l1-8Z',
-  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35',
-  /* The search glass with a minus or a plus: the zoom of the page, apart
-     from the size of its text. */
-  zoomOut: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35M8 11h6',
-  zoomIn: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35M8 11h6M11 8v6',
-  pencil: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z',
-  /* A floppy disc, which stopped being a thing anyone owns and stayed the
-     glyph everything saves with. */
-  save: 'M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2ZM17 21v-8H7v8M7 3v5h8',
-  printer:
-    'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6v-8Z',
-  speaker:
-    'M11 5 6 9H2v6h4l5 4V5ZM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14',
-  pause: 'M8 5v14M16 5v14',
-  play: 'M7 4v16l13-8L7 4Z',
-  expand: 'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3',
   wifiOff:
     'M12 20h.01M8.82 16.82a4.5 4.5 0 0 1 6.36 0M5.64 13.64a9 9 0 0 1 12.72 0M2.45 10.45a13.5 13.5 0 0 1 19.1 0M3 3l18 18',
   copy: 'M20 9h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2ZM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
@@ -44,73 +29,12 @@ const icons = {
   heart:
     'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z',
   arrowRight: 'M5 12h14M12 5l7 7-7 7',
-  upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
-  plus: 'M12 5v14M5 12h14',
-  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z',
   monitor: 'M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM8 20h8M12 16v4',
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z',
   mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm18 2-10 7L2 6',
-  close: 'M18 6 6 18M6 6l12 12',
-  chevron: 'm6 9 6 6 6-6',
-  undo: 'M3 7v6h6M21 17a9 9 0 0 0-15-6.7L3 13',
-  redo: 'M21 7v6h-6M3 17a9 9 0 0 1 15-6.7L21 13',
-  /* A marker pen, for a document that takes marks rather than edits. */
-  highlighter: 'm9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4l8 8Z',
-  /* The marks a pdf takes: a letter over its line, a line through a letter, a
-     letter over a wave, and a free stroke. */
-  underline: 'M7 3v6a5 5 0 0 0 10 0V3M4 20h16',
-  strike: 'M16 4H9a3 3 0 0 0-2.83 4M14 12a4 4 0 0 1 0 8H6M4 12h16',
-  squiggle: 'M7 3v6a5 5 0 0 0 10 0V3M3 20c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0',
-  scribble: 'M3 17c2-4 4.5-9 6.5-8.5S8 16 10.5 16.5 15 10 17 10.5 15 17 21 15',
-  /* The four alignments of a paragraph or a cell, and the fill of a cell. */
-  alignLeft: 'M21 6H3M15 12H3M17 18H3',
-  alignCenter: 'M21 6H3M17 12H7M19 18H5',
-  alignRight: 'M21 6H3M21 12H9M21 18H7',
-  alignJustify: 'M3 6h18M3 12h18M3 18h18',
-  fill: 'm19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11ZM5 2l5 5M2 13h15M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z',
-  // A row or a column as a box, with a plus on the side the new one goes, or
-  // a cross through the one that goes.
-  rowAbove: 'M3 14h18v6H3zM12 3v7M8.5 6.5h7',
-  rowBelow: 'M3 4h18v6H3zM12 14v7M8.5 17.5h7',
-  rowDelete: 'M3 8h18v8H3zM10 10l4 4M14 10l-4 4',
-  columnLeft: 'M14 3h6v18h-6zM3 12h7M6.5 8.5v7',
-  columnRight: 'M4 3h6v18H4zM14 12h7M17.5 8.5v7',
-  columnDelete: 'M8 3h8v18H8zM10 10l4 4M14 10l-4 4',
-  // A slide with a plus, a slide crossed out, and a box with a text caret.
-  slideAdd: 'M3 5h14v10H3zM20 15v6M17 18h6',
-  slideDelete: 'M3 5h18v12H3zM9 8l6 6M15 8l-6 6',
-  textBox: 'M3 5h18v14H3zM8 9h8M12 9v7',
-  // A table, and a slide on its stand: the group buttons of a narrow strip.
-  table: 'M3 4h18v16H3zM3 10h18M3 15h18M9 4v16',
-  slide: 'M3 4h18v12H3zM12 16v4M8 20h8',
   // A sheet tab with a plus, a sheet tab crossed out.
   sheetAdd: 'M3 4h12v9H3zM3 8h12M9 4v9M18 14v7M14.5 17.5h7',
-  sheetDelete: 'M3 4h18v12H3zM3 8h18M9 4v12M10 10.5l4 4M14 10.5l-4 4',
-  tableAdd: 'M3 4h18v7M3 4v16h9M3 10h18M9 4v16M18 14v7M14.5 17.5h7',
-  tableDelete: 'M3 4h18v8M3 4v16h9M3 10h18M9 4v16M15 15l6 6M21 15l-6 6',
-  // The two lists, a level in and out, and a numbering that starts again.
-  listBullet: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
-  listNumber: 'M10 6h11M10 12h11M10 18h11M4 4l1.5-1v6M3.5 15.5a1.5 1.5 0 1 1 2.6 1L3.5 20H6.5',
-  indent: 'M21 5H3M21 12h-9M21 19H3M3 9l4 3-4 3',
-  outdent: 'M21 5H3M21 12h-9M21 19H3M7 9l-4 3 4 3',
-  listRestart: 'M3 4l1.5-1v6M9 6h12M3 14h14a4 4 0 0 1 0 8h-6M14 19l-3 3 3 3',
-  image: 'M3 4h18v16H3zM3 17l5-5 4 4 3-3 6 5M15.5 9h.01',
-  comment: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z',
-  present: 'M3 4h18v12H3zM12 16v4M8 20h8M10 7.5v5l4-2.5-4-2.5Z',
-  /* Sign here: the cross, the line, and the pen on it. Not a scribble, which
-     is Draw's. */
-  eraser: 'M20 20H9l-5.4-5.4a2 2 0 0 1 0-2.8l8.2-8.2a2 2 0 0 1 2.8 0l5.8 5.8a2 2 0 0 1 0 2.8L13 19.6M8 8l8 8',
-  lines: 'M6 4v4a4 4 0 0 0 8 0V4M4 14h14M3 20c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0',
-  signature: 'M3 21h18M4 11l4 4M8 11l-4 4M12 17l1-3 6.5-6.5a1.4 1.4 0 0 1 2 2L15 16l-3 1Z',
-  // The pages of a pdf: one turned, one added, one taken out.
-  // The overview: pages in rows.
-  pages: 'M4 4h6v7H4zM14 4h6v7h-6zM4 14h6v7H4zM14 14h6v7h-6z',
-  pageRotate: 'M4 10h10v11H4zM10 4h5a5 5 0 0 1 5 5v3M17 9.5l3 3 3-3',
-  pageAdd: 'M13 21H5V3h8l4 4v4M13 3v4h4M18 15v6M15 18h6',
-  pageDelete: 'M13 21H5V3h8l4 4v4M13 3v4h4M16 16l5 5M21 16l-5 5',
-  // Page by page: an open book.
-  book: 'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z',
 } as const;
 
 const isFilled = filled.has(name);

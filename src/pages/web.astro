@@ -23,11 +23,11 @@
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
 import Icon from '../components/Icon.astro';
-import AppHome from '../components/viewer/AppHome.astro';
 import Chrome from '../components/viewer/Chrome.astro';
-import Overview from '../components/viewer/Overview.astro';
-import SheetTabs from '../components/viewer/SheetTabs.astro';
 import { DEFAULT, rich, useT } from '../i18n';
+import { appHome } from '../scripts/viewer/markup/app-home';
+import { overview } from '../scripts/viewer/markup/overview';
+import { sheetTabs } from '../scripts/viewer/markup/sheet-tabs';
 
 /* Built in English. `src/scripts/strings.ts` puts the page into the
    language of the browser when it starts. */
@@ -91,15 +91,13 @@ const pill =
       </div>
 
       <div data-pane-main class="min-h-0 min-w-0">
-        <AppHome />
+        <Fragment set:html={appHome(t).toString()} />
 
         <div data-viewer-result hidden class="h-full">
-          <Overview>
-            <div data-viewer-frame-host class="h-full min-w-0 flex-1 bg-surface-container"></div>
-          </Overview>
+          <Fragment set:html={overview(t).toString()} />
         </div>
       </div>
-      <div data-pane-foot class="min-w-0"><SheetTabs /></div>
+      <div data-pane-foot class="min-w-0"><Fragment set:html={sheetTabs(t).toString()} /></div>
     </div>
   </main>
 

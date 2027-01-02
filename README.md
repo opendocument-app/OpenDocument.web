@@ -39,7 +39,7 @@ registered in a build.
 | `src/scripts/autosave.ts`, `checkpoints.ts` | when unsaved changes are kept, and where in the browser |
 | `src/scripts/frame-bridge.js` | the script injected into the document frame; tells `viewer/frame.ts` what core does not |
 | `src/scripts/web/app.ts` | the PWA: launched files and shortcuts, with the recent files, the install button and the updates beside it |
-| `src/components/viewer/` | viewer markup shared by the pages; `Chrome.astro` puts the bar and the strips together |
+| `src/scripts/viewer/markup/` | the markup of the viewer, as functions that return it; `chrome.ts` puts the bar and the strips together |
 | `src/data/links.ts` | every outbound URL |
 | `src/styles/global.css` | design tokens (the Android app's Material 3 colours) |
 | `public/samples/` | one sample document per supported format |

@@ -1,23 +1,19 @@
----
 /*
   The pages of a pdf, the slides of a presentation or the sheets of a workbook,
   beside the document in a wide window and over it on a phone. The document's
   frame goes into the slot. The script is `src/scripts/viewer/overview.ts`; the viewer
   sets the title and picks the entries of the menu.
 */
-import Icon from '../Icon.astro';
-import { pageContext } from '../../i18n';
+import { classes, html, type Translate } from './html';
+import { icon } from './icons';
 import { menuRow, round } from './styles';
-
-const { t } = pageContext(Astro.url);
 
 interface Props {
   class?: string;
 }
-const { class: className = 'h-full' } = Astro.props;
----
 
-<div class:list={['flex w-full', className]}>
+export const overview = (t: Translate, { class: className = 'h-full' }: Props = {}) => html`
+<div class="${classes('flex w-full', className)}">
   <aside
     data-viewer-overview
     hidden
@@ -27,15 +23,15 @@ const { class: className = 'h-full' } = Astro.props;
       <h2 data-viewer-overview-title class="min-w-0 flex-1 truncate text-sm font-medium"></h2>
       <!-- The bar with these two is covered on a phone. -->
       <span data-viewer-overview-history hidden class="flex items-center gap-1 in-data-beside:hidden">
-        <button data-viewer-undo type="button" disabled title={t('viewer.undo')} aria-label={t('viewer.undo')} class={round}>
-          <Icon name="undo" class="h-4 w-4" />
+        <button data-viewer-undo type="button" disabled title="${t('viewer.undo')}" aria-label="${t('viewer.undo')}" class="${round}">
+          ${icon('undo', 'h-4 w-4')}
         </button>
-        <button data-viewer-redo type="button" disabled title={t('viewer.redo')} aria-label={t('viewer.redo')} class={round}>
-          <Icon name="redo" class="h-4 w-4" />
+        <button data-viewer-redo type="button" disabled title="${t('viewer.redo')}" aria-label="${t('viewer.redo')}" class="${round}">
+          ${icon('redo', 'h-4 w-4')}
         </button>
       </span>
-      <button data-viewer-overview-close type="button" title={t('viewer.closeShort')} aria-label={t('viewer.closeShort')} class={round}>
-        <Icon name="close" class="h-4 w-4" />
+      <button data-viewer-overview-close type="button" title="${t('viewer.closeShort')}" aria-label="${t('viewer.closeShort')}" class="${round}">
+        ${icon('close', 'h-4 w-4')}
       </button>
     </div>
     <ol
@@ -44,7 +40,7 @@ const { class: className = 'h-full' } = Astro.props;
     >
     </ol>
   </aside>
-  <slot />
+  <div data-viewer-frame-host class="h-full min-w-0 flex-1 bg-surface-container"></div>
 </div>
 
 <div
@@ -53,19 +49,20 @@ const { class: className = 'h-full' } = Astro.props;
   role="menu"
   class="fixed z-50 w-52 rounded-xl border border-outline-variant bg-surface p-1.5 text-on-surface shadow-lg"
 >
-  <button data-viewer-part="turn" role="menuitem" type="button" class={menuRow}>
-    <Icon name="pageRotate" class="h-4 w-4" /><span></span>
+  <button data-viewer-part="turn" role="menuitem" type="button" class="${menuRow}">
+    ${icon('pageRotate', 'h-4 w-4')}<span></span>
   </button>
-  <button data-viewer-part="new" role="menuitem" type="button" class={menuRow}>
-    <Icon name="pageAdd" class="h-4 w-4" /><span></span>
+  <button data-viewer-part="new" role="menuitem" type="button" class="${menuRow}">
+    ${icon('pageAdd', 'h-4 w-4')}<span></span>
   </button>
-  <button data-viewer-part="up" role="menuitem" type="button" class={menuRow}>
-    <Icon name="chevron" class="h-4 w-4 rotate-180" /><span></span>
+  <button data-viewer-part="up" role="menuitem" type="button" class="${menuRow}">
+    ${icon('chevron', 'h-4 w-4 rotate-180')}<span></span>
   </button>
-  <button data-viewer-part="down" role="menuitem" type="button" class={menuRow}>
-    <Icon name="chevron" class="h-4 w-4" /><span></span>
+  <button data-viewer-part="down" role="menuitem" type="button" class="${menuRow}">
+    ${icon('chevron', 'h-4 w-4')}<span></span>
   </button>
-  <button data-viewer-part="delete" role="menuitem" type="button" class={menuRow}>
-    <Icon name="pageDelete" class="h-4 w-4" /><span></span>
+  <button data-viewer-part="delete" role="menuitem" type="button" class="${menuRow}">
+    ${icon('pageDelete', 'h-4 w-4')}<span></span>
   </button>
 </div>
+`;
