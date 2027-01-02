@@ -90,6 +90,15 @@
     if (event.key === 'Escape' && !event.defaultPrevented) post({ type: 'escape' });
   });
 
+  /* Ctrl+Tab goes to the next document. A browser keeps that key for its own
+     tabs, so only a desktop app gets it. */
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Tab' || !event.ctrlKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    post({ type: 'next', step: event.shiftKey ? -1 : 1 });
+  }, true);
+
   /*
     Ctrl+F and Cmd+F open the search strip of the viewer, not the find of the
     browser. The page lays out only the parts near the viewport, so the find

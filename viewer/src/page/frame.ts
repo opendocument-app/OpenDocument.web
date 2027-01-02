@@ -46,7 +46,7 @@ type PageCalls = CallsOf<Page, ''> &
   CallsOf<OdrPresentation, 'presentation.'> &
   CallsOf<OdrReadAloud, 'readAloud.'>;
 type Args<K extends keyof PageCalls> = Parameters<PageCalls[K]>;
-type Answer<K extends keyof PageCalls> = Awaited<ReturnType<PageCalls[K]>>;
+export type Answer<K extends keyof PageCalls> = Awaited<ReturnType<PageCalls[K]>>;
 
 /** What the renderer reports. */
 export interface PageEvents {
@@ -77,14 +77,17 @@ export interface BridgeEvents {
   press: object;
   escape: object;
   find: object;
+  /** Ctrl+Tab, and back with Shift. */
+  next: { step: 1 | -1 };
   print: object;
   printed: object;
   zoomKey: { what: 'in' | 'out' | 'fit'; text: boolean };
 }
 
 type Handlers<Events> = { [K in keyof Events]: (detail: Events[K]) => void };
-export type PageHandlers = Handlers<PageEvents>;
-export type BridgeHandlers = Handlers<BridgeEvents>;
+export type PageHandlers = Partial<Handlers<PageEvents>>;
+/** Who takes none of an event leaves it out. */
+export type BridgeHandlers = Partial<Handlers<BridgeEvents>>;
 
 /** How long a frame may take to answer. */
 const PATIENCE = 5000;
@@ -106,8 +109,8 @@ export type DocumentFrame = ReturnType<typeof createFrame>;
 /** `onLog` gets the log that `takeLog` asks for. */
 export function createFrame(host: HTMLElement, signal: AbortSignal, onLog: (log: string) => void) {
   let current: HTMLIFrameElement | null = null;
-  let onPage: Partial<PageHandlers> = {};
-  let onBridge: Partial<BridgeHandlers> = {};
+  let onPage: PageHandlers = {};
+  let onBridge: BridgeHandlers = {};
 
   /** Answers the frame owes, by the id of the question. */
   const owed = new Map<unknown, (answer: { value?: unknown; error?: string }) => void>();
@@ -253,6 +256,7 @@ export function createFrame(host: HTMLElement, signal: AbortSignal, onLog: (log:
     /** A call with an answer. */
     ask: <K extends keyof PageCalls>(name: K, ...args: Args<K>) =>
       question({ call: name, args }) as Promise<Answer<K>>,
+    closeCell,
     /** Has the page hand its log over and start a new one. */
     async takeLog() {
       const id = nextId++;
