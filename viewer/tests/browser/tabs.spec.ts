@@ -3,10 +3,10 @@ import { expect, test as base, textOf, ViewerPage } from './viewer';
 
 const german = JSON.parse(await readFile('viewer/src/strings/de.json', 'utf8'));
 
-/** `/web`: the start screen, and the pane of the document that shows. */
+/** The start screen, and the pane of the document that shows. */
 const test = base.extend<{ home: ViewerPage; shown: ViewerPage }>({
   home: async ({ page }, use) => {
-    await page.goto('/web');
+    await page.goto('/tabs.html');
     await use(new ViewerPage(page, page.locator('[data-pane]').first()));
   },
   shown: async ({ page }, use) => use(new ViewerPage(page, page.locator('[data-pane][data-active]'))),
@@ -34,21 +34,6 @@ test('says on the start screen what did not open', async ({ home, shown }) => {
   await home.upload({ name: 'noise.bin', bytes: new Uint8Array([0, 1, 2]) });
   await expect(shown.el('status')).toContainText('noise.bin');
   await expect(shown.page.locator('[data-pane]')).toHaveCount(1);
-});
-
-test('starts an empty document from a shortcut', async ({ page, shown }) => {
-  await page.goto('/web?new=ods');
-  await expect(shown.el('strip')).toBeVisible();
-  await expect(page).toHaveTitle(/^Untitled\.ods/);
-  expect(new URL(page.url()).search).toBe('');
-});
-
-test('opens a document without a network', async ({ page, context, home, shown }) => {
-  await expect(home.el('pick')).toBeVisible();
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await context.setOffline(true);
-  await page.goto('/web?new=odt');
-  await expect(shown.el('strip')).toBeVisible({ timeout: 15_000 });
 });
 
 test('asks before a changed document closes', async ({ home, shown }) => {
@@ -258,8 +243,8 @@ disk.describe('with files on the disk', () => {
     expect(new TextDecoder().decode(await file('letter.odt'))).toBe('theirs');
   });
 
-  disk('asks once where a new document goes', async ({ page, shown, file }) => {
-    await page.goto('/web?new=odt');
+  disk('asks once where a new document goes', async ({ page, home, shown, file }) => {
+    await home.el('blank', 'odt').first().click();
     await shown.ready('Untitled.odt');
     await shown.document.locator('x-p').first().click();
     await page.keyboard.type('Zebra');

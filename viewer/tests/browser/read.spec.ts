@@ -49,7 +49,7 @@ test('presents the slides', async ({ viewer }) => {
 });
 
 test('speaks the language of the page', async ({ viewer }) => {
-  await viewer.page.goto('/de/tryit');
+  await viewer.page.goto('/?lang=de');
   await viewer.open('sample.odt');
   await expect(viewer.el('pen')).toHaveAttribute('aria-label', 'Dieses Dokument bearbeiten');
 });

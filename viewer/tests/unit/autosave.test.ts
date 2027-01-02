@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAutosave, type AutosaveHost } from '../src/document/autosave';
+import { createAutosave, type AutosaveHost } from '../../src/document/autosave';
 
 function hostWith(changes: Partial<AutosaveHost<string>> = {}) {
   return {

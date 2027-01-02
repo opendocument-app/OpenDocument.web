@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Changes } from '../src/document/changes';
+import { Changes } from '../../src/document/changes';
 
 const log = (...ops: string[]) => JSON.stringify({ version: 3, ops: ops.map((op) => ({ op })) });
 

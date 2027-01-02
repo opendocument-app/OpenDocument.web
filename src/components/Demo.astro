@@ -36,7 +36,7 @@ const link = 'font-medium text-primary underline-offset-4 hover:underline';
     >
       <!-- Idle / loading / error all live here; the frame replaces it once a
            document renders. -->
-      <Fragment set:html={panel(t, { actions: fullScreen }).toString()} />
+      <Fragment set:html={panel(t, { actions: fullScreen, samples: '/samples' }).toString()} />
 
       <!-- Shown once something rendered. -->
       <div data-viewer-result hidden>

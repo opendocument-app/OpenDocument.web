@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { typeOf } from '../src/tools/pictures';
+import { typeOf } from '../../src/tools/pictures';
 
 test('the bytes say the type, not the name', async () => {
   expect(await typeOf(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'a.png', { type: 'image/png' }))).toBe('image/jpeg');

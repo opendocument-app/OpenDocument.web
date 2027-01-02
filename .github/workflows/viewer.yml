@@ -1,0 +1,52 @@
+name: viewer
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: viewer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # An app can have any core of the range in `viewer/package.json`.
+  test:
+    name: test (${{ matrix.core }} core)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [oldest, newest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Take the ${{ matrix.core }} core
+        run: |
+          range=$(node -p "require('./viewer/package.json').peerDependencies['@opendocument/odr-core']")
+          version=$([ "$CORE" = oldest ] && echo "${range#^}" || echo "$range")
+          tarball=$(npm pack --silent "@opendocument/odr-core@$version")
+          tar -xzf "$tarball" --strip-components=1 -C node_modules/@opendocument/odr-core
+          node -p "'core ' + require('./node_modules/@opendocument/odr-core/package.json').version"
+        env:
+          CORE: ${{ matrix.core }}
+
+      - run: npm run check
+
+      - run: npm test
+
+      # The tests use the package as npm would install it.
+      - run: node viewer/build.mjs
+      - run: rm node_modules/@opendocument/viewer && cp -R viewer/dist node_modules/@opendocument/viewer
+
+      - run: npm run test:browser

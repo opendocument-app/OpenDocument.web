@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { expect, test } from 'vitest';
 
-const root = join(import.meta.dirname, '../src');
+const root = join(import.meta.dirname, '../../src');
 
 /** What each folder may import, beside itself and core. */
 const BELOW: Record<string, string[]> = {

@@ -16,7 +16,9 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "try": "node scripts/sync-odr.mjs && vite build --config try/vite.config.ts && vite preview --config try/vite.config.ts",
+    "test:browser": "playwright test",
+    "test:site": "playwright test --config tests/playwright.config.ts"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",
