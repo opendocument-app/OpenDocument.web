@@ -1,6 +1,6 @@
 /* The app as an installed one: the button that installs it, and the way out of
    its window. */
-import { t } from '../strings';
+import { t } from '@opendocument/viewer/strings';
 import { find } from './find';
 
 /** True when the page runs as the installed app, not in a browser tab. */

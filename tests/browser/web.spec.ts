@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test as base, textOf, ViewerPage } from './viewer';
 
-const german = JSON.parse(await readFile('src/i18n/de.json', 'utf8'));
+const german = JSON.parse(await readFile('viewer/src/strings/de.json', 'utf8'));
 
 /** `/web`: the start screen, and the pane of the document that shows. */
 const test = base.extend<{ home: ViewerPage; shown: ViewerPage }>({
@@ -285,6 +285,6 @@ test.describe('in German', () => {
   test.use({ locale: 'de-DE' });
   test('speaks the language of the browser', async ({ page, home }) => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(home.el('pick')).toHaveText(german.web.openFile);
+    await expect(home.el('pick')).toHaveText(german.shell.openFile);
   });
 });

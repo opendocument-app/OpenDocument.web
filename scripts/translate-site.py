@@ -11,11 +11,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-STRINGS = ROOT / "src" / "i18n"
-SOURCE = STRINGS / "en.json"
-# The English each translation was made from, by language and key, as a hash.
-# A key whose English changed since is translated again.
-LOCK = ROOT / "scripts" / "translate-site.lock.json"
+# The folder of each set of strings, and its lock: the English each translation
+# was made from, by language and key, as a hash. A key whose English changed
+# since is translated again.
+SETS = {
+    "site": (ROOT / "src" / "i18n", ROOT / "scripts" / "translate-site.lock.json"),
+    "viewer": (ROOT / "viewer" / "src" / "strings", ROOT / "scripts" / "translate-viewer.lock.json"),
+}
+# The set at work; see `main`.
+STRINGS = LOCK = SOURCE = None
 
 # What each file is asking to be written in. Keep in step with
 # src/i18n/locales.ts. A file with no language here is refused rather than
@@ -72,7 +76,7 @@ SITE = (
 
 TRANSLATE_PROMPT = """You are translating {site} into {language}.
 
-Below is the whole English strings file, as JSON grouped by part of the site: `meta` (the page titles and search descriptions), the homepage sections, `notFound` (the 404 page), `viewer` (the document viewer's buttons, tooltips and messages) and `web` (the installable web app). Read it for context.
+Below is the whole English strings file, as JSON grouped by part of the site: `meta` (the page titles and search descriptions), the homepage sections, `notFound` (the 404 page), `viewer` (the document viewer's buttons, tooltips and messages), `shell` (the start screen of the web app) and `web` (the installable web app). Read it for context.
 
 Translate the {count} strings listed under <wanted>. {have}
 
@@ -344,8 +348,15 @@ def main(argv=None):
         dest="review",
         help="take the first draft, without a second reader of that language",
     )
+    parser.add_argument("--set", choices=SETS, help="only these strings, not both the site's and the viewer's")
     args = parser.parse_args(argv)
+    return max([run(name, args) for name in ([args.set] if args.set else SETS)])
 
+
+def run(name, args):
+    global STRINGS, LOCK, SOURCE
+    STRINGS, LOCK = SETS[name]
+    SOURCE = STRINGS / "en.json"
     english = flatten(json.loads(SOURCE.read_text(encoding="utf-8")))
     order = list(english)
     print(f"{len(order)} strings in {SOURCE.relative_to(ROOT)}")

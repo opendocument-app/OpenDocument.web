@@ -1,22 +1,28 @@
 /*
-  The strings of the site at build time. `en.json` is the source; a language
+  The strings of the site and its viewer at build time. `en.json` is the source; a language
   file holds what has been translated, and a key it lacks falls back to the
   English one, so a new string shows in English until the translation script
   has run.
 */
-import en from './en.json';
+import { languages } from '@opendocument/viewer/languages';
+import viewerEnglish from '@opendocument/viewer/strings/en.json';
+import siteEnglish from './en.json';
 import { DEFAULT, LOCALES, bySegment, type Locale } from './locales';
 import { primaryFor } from '../data/links';
 
 export { LOCALES, PREFIXED, DEFAULT, bySegment, type Locale } from './locales';
 
+const en = { ...siteEnglish, ...viewerEnglish };
 export type Strings = typeof en;
 type Vars = Record<string, string | number>;
 
 const files = import.meta.glob<Strings>('./*.json', { eager: true, import: 'default' });
+const viewer = Object.fromEntries(
+  await Promise.all(LOCALES.map(async ({ segment }) => [segment, await languages[segment]()] as const)),
+);
 
 export function stringsOf(locale: Locale): Strings {
-  const own = files[`./${locale.segment}.json`] ?? {};
+  const own = { ...files[`./${locale.segment}.json`], ...viewer[locale.segment] };
   const merged: Record<string, Record<string, string>> = {};
   for (const [section, values] of Object.entries(en)) {
     merged[section] = { ...values, ...((own as any)[section] ?? {}) };

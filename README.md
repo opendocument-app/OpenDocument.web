@@ -29,21 +29,16 @@ registered in a build.
 |---|---|
 | `src/pages/` | `index` (homepage), `privacy`, `tryit` (full-window viewer), `web` (the PWA), and `[lang]/` for the homepage and `tryit` in every other language |
 | `src/views/` | the homepage and `tryit`, shared by the English page and the translated ones |
-| `src/i18n/en.json` | every string of the site, the viewer and the web app, by component; the source |
+| `src/i18n/en.json` | every string of the site, by component; the source. The viewer has its own in `viewer/src/strings/` |
 | `src/i18n/<lang>.json` | one translation per language, written by `scripts/translate-site.py` |
 | `src/i18n/locales.ts` | the languages: path segment, hreflang, Open Graph locale, store language, name |
-| `src/scripts/strings.ts` | the strings in the browser: the viewer's, and `/web` in the browser's language |
-| `src/scripts/viewer/` | the viewer: `document-view.ts` puts an open document together, `session.ts` is its state, `start-screen.ts` opens one |
-| `src/scripts/viewer.ts` | both in one place, for the homepage and `tryit` |
-| `src/scripts/web/shell.ts`, `tab-bar.ts` | several documents on `/web`: a pane and a view each, the tabs, side by side |
-| `src/scripts/autosave.ts`, `checkpoints.ts` | when unsaved changes are kept, and where in the browser |
-| `src/scripts/frame-bridge.js` | the script injected into the document frame; tells `viewer/frame.ts` what core does not |
+| [`viewer/`](viewer) | the viewer, a package of its own that knows nothing of the site |
+| `src/scripts/web/language.ts` | puts `/web` into the language of the browser |
 | `src/scripts/web/app.ts` | the PWA: launched files and shortcuts, with the recent files, the install button and the updates beside it |
-| `src/scripts/viewer/markup/` | the markup of the viewer, as functions that return it; `chrome.ts` puts the bar and the strips together |
 | `src/data/links.ts` | every outbound URL |
 | `src/styles/global.css` | design tokens (the Android app's Material 3 colours) |
 | `public/samples/` | one sample document per supported format |
-| `tests/unit/`, `tests/browser/` | Vitest for the modules without a page, Playwright for the viewer |
+| `tests/browser/` | Playwright, for the viewer on the built site |
 | `scripts/sync-odr.mjs` | copies the renderer into `public/odr/<version>/` before dev and build |
 | `scripts/build-web-sw.mjs` | writes the service worker into `dist/` after the build |
 | `scripts/translate-site.py` | fills missing or changed translations, one `claude -p` per language and a review pass |
@@ -57,16 +52,17 @@ Nothing redirects by `Accept-Language`: the footer links each language. The
 privacy policy is English only. `/web` is one url for every language: it is
 built in English and switches to the browser's language when it starts.
 
-- **A new or changed string:** change `src/i18n/en.json`, use it with
+- **A new or changed string:** change `src/i18n/en.json`, or
+  `viewer/src/strings/en.json` for one of the viewer, use it with
   `t('section.key')` (`rich()` for a string with tags such as `<a>`), then run
   `scripts/translate-site.py`. It translates only the keys that are missing or
-  whose English changed since (`scripts/translate-site.lock.json`), and a
+  whose English changed since (`scripts/translate-*.lock.json`), and a
   second agent reviews the whole file. Until it runs, the English shows.
 - **A new language:** add it to `src/i18n/locales.ts` and to `LANGUAGES` in
   `scripts/translate-site.py`, and run the script with `--languages <it>`.
 - **Markup in `/web`** is found by its English words when the page switches
   language. A string built from values needs `data-t` on its element; see
-  `src/scripts/strings.ts`.
+  `viewer/src/common/relabel.ts`.
 
 ## Things that are easy to break
 

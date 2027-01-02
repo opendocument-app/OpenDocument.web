@@ -6,7 +6,7 @@
   reloads the page, so an open document closes, and the button says so. Changes
   that were never saved are asked about first.
 */
-import type { Shell } from './shell';
+import { type Shell } from '@opendocument/viewer/shell';
 import { find } from './find';
 
 export async function startWorker(shell: () => Shell | null) {
