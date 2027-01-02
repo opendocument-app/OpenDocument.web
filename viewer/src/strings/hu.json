@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF és még sok más. A fájl ezen az eszközön marad.",
     "recent": "Legutóbbiak",
     "justNow": "az imént",
-    "onDate": "{date}"
+    "onDate": "{date}",
+    "hintDrop": "Hozzon létre új dokumentumot, vagy nyisson meg egyet. Fájlt az ablak bármely részére is húzhat.",
+    "hint": "Hozzon létre új dokumentumot, vagy nyisson meg egyet."
   }
 }

@@ -1,9 +1,9 @@
 ---
 import Icon from './Icon.astro';
-import Chrome from './viewer/Chrome.astro';
+import ViewerMarkup from './ViewerMarkup.astro';
 import { repos } from '../data/links';
 import { pageContext, pathOf, rich } from '../i18n';
-import { html, icon, overview, panel, sheetTabs } from '@opendocument/viewer/markup';
+import { chrome, html, icon, overview, panel, sheetTabs } from '@opendocument/viewer/markup';
 
 const { t, locale } = pageContext(Astro.url);
 const tryit = pathOf(locale, 'tryit');
@@ -40,7 +40,7 @@ const link = 'font-medium text-primary underline-offset-4 hover:underline';
 
       <!-- Shown once something rendered. -->
       <div data-viewer-result hidden>
-        <Chrome>
+        <ViewerMarkup of={chrome} t={t}>
           <a
             slot="trailing"
             data-viewer-expand
@@ -50,7 +50,7 @@ const link = 'font-medium text-primary underline-offset-4 hover:underline';
           >
             <Icon name="expand" class="h-4 w-4" />
           </a>
-        </Chrome>
+        </ViewerMarkup>
         <!-- The frame is created per document rather than reused; see the
              viewer's `page/frame.ts`. -->
         <Fragment set:html={overview(t, { class: 'h-[32rem]' }).toString()} />

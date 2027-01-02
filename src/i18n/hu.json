@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader a weben",
     "description": "Nyisson meg ODT, ODS, ODP, DOCX, XLSX, PPTX és PDF fájlokat a böngészőben, szerkesszen szöveges dokumentumot, táblázatot vagy bemutatót, lásson el jelölésekkel vagy írjon alá egy PDF-et, és mentse az eredményt. Telepítse alkalmazásként a számítógépére: offline is működik, és semmit sem tölt fel.",
-    "hintDrop": "Hozzon létre új dokumentumot, vagy nyisson meg egyet. Fájlt az ablak bármely részére is húzhat.",
-    "hint": "Hozzon létre új dokumentumot, vagy nyisson meg egyet.",
     "installApp": "Alkalmazás telepítése",
     "addToDock": "Hozzáadás a Dockhoz",
     "dockHint": "A Safariban válassza a <strong>Fájl → Hozzáadás a Dockhoz</strong> lehetőséget. Az alkalmazás ezután saját ablakban nyílik meg, internetkapcsolat nélkül is.",

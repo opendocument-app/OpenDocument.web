@@ -1,0 +1,40 @@
+name: release
+
+# A release of the repo publishes `@opendocument/viewer` to npm, in the version
+# of its tag: `v0.1.0`.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      # npm trusts this workflow, so there is no token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+
+      # A trusted publisher needs npm >= 11.5.1.
+      - run: npm install -g npm@latest
+
+      - run: npm ci
+
+      - run: npm test
+
+      - run: node viewer/build.mjs "${TAG#v}"
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+
+      # `./` makes it a folder; npm would read `viewer/dist` as a GitHub repo.
+      - run: npm publish ./viewer/dist --provenance --access public

@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader pentru web",
     "description": "Deschide fișiere ODT, ODS, ODP, DOCX, XLSX, PPTX și PDF în browser, editează un document text, o foaie de calcul sau o prezentare, adnotează sau semnează un PDF și salvează rezultatul. Instalează-l ca aplicație pe calculator: funcționează offline și nu se încarcă nimic.",
-    "hintDrop": "Creează un document nou sau deschide unul. Poți și să tragi un fișier oriunde în această fereastră.",
-    "hint": "Creează un document nou sau deschide unul.",
     "installApp": "Instalează aplicația",
     "addToDock": "Adaugă în Dock",
     "dockHint": "În Safari, alege <strong>Fișier → Adaugă în Dock</strong>. Aplicația se deschide apoi în propria fereastră, chiar și fără conexiune.",

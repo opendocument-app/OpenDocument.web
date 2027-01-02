@@ -1,0 +1,91 @@
+/*
+  The palette is that of the apps: these are the Material 3 roles
+  from OpenDocument.droid `res/values/colors.xml` and its `values-night`
+  counterpart, seeded from the blue of the launcher icon. Keeping the two in
+  sync means a visitor who installs the app lands somewhere that looks the same.
+*/
+:root {
+  --md-primary: #00658f;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #c7e7ff;
+  --md-on-primary-container: #001e2f;
+
+  --md-secondary: #4f616e;
+  --md-secondary-container: #d2e5f5;
+  --md-on-secondary-container: #0b1d29;
+
+  --md-surface: #fcfcff;
+  --md-on-surface: #191c1e;
+  --md-surface-variant: #dde3ea;
+  --md-on-surface-variant: #41484d;
+  --md-surface-container: #eceff3;
+
+  --md-outline: #71787e;
+  --md-outline-variant: #c1c7ce;
+
+  /* The three stacked pages of the launcher icon, sampled from it. They stand
+     for the three document kinds throughout the page. */
+  --brand-text: #4bb3e8;
+  --brand-sheet: #62bc77;
+  --brand-slide: #fca110;
+  /* The red of a pdf, as in the apps. */
+  --brand-pdf: #d93025;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --md-primary: #86cfff;
+    --md-on-primary: #00344c;
+    --md-primary-container: #004c6d;
+    --md-on-primary-container: #c7e7ff;
+
+    --md-secondary: #b6c9d8;
+    --md-secondary-container: #384955;
+    --md-on-secondary-container: #d2e5f5;
+
+    --md-surface: #191c1e;
+    --md-on-surface: #e2e2e5;
+    --md-surface-variant: #41484d;
+    --md-on-surface-variant: #c1c7ce;
+    --md-surface-container: #1d2022;
+
+    --md-outline: #8b9198;
+    --md-outline-variant: #41484d;
+  }
+}
+
+/* `inline` so the utilities emit `var(--md-*)` rather than the value frozen at
+   build time — that is what lets the media query above flip the whole page. */
+@theme inline {
+  --color-primary: var(--md-primary);
+  --color-on-primary: var(--md-on-primary);
+  --color-primary-container: var(--md-primary-container);
+  --color-on-primary-container: var(--md-on-primary-container);
+
+  --color-secondary: var(--md-secondary);
+  --color-secondary-container: var(--md-secondary-container);
+  --color-on-secondary-container: var(--md-on-secondary-container);
+
+  --color-surface: var(--md-surface);
+  --color-on-surface: var(--md-on-surface);
+  --color-surface-variant: var(--md-surface-variant);
+  --color-on-surface-variant: var(--md-on-surface-variant);
+  --color-surface-container: var(--md-surface-container);
+
+  --color-outline: var(--md-outline);
+  --color-outline-variant: var(--md-outline-variant);
+
+  --color-brand-text: var(--brand-text);
+  --color-brand-sheet: var(--brand-sheet);
+  --color-brand-slide: var(--brand-slide);
+  --color-brand-pdf: var(--brand-pdf);
+
+  /* No webfont: a document reader that promises nothing leaves the machine
+     should not open a connection to a font CDN to say so. */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
+    monospace;
+}

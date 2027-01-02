@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF a další. Soubor zůstane v tomto zařízení.",
     "recent": "Nedávné",
     "justNow": "právě teď",
-    "onDate": "dne {date}"
+    "onDate": "dne {date}",
+    "hintDrop": "Vytvořte nový dokument, nebo nějaký otevřete. Soubor můžete také přetáhnout kamkoli do tohoto okna.",
+    "hint": "Vytvořte nový dokument, nebo nějaký otevřete."
   }
 }

@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader veebis",
     "description": "Ava ODT-, ODS-, ODP-, DOCX-, XLSX-, PPTX- ja PDF-faile brauseris, muuda tekstidokumenti, arvutustabelit või esitlust, märgista või allkirjasta PDF ja salvesta tulemus. Paigalda see arvutisse rakendusena: see töötab võrguühenduseta ja midagi ei laadita üles.",
-    "hintDrop": "Loo uus dokument või ava olemasolev. Faili võid lohistada ka ükskõik kuhu selles aknas.",
-    "hint": "Loo uus dokument või ava olemasolev.",
     "installApp": "Paigalda rakendus",
     "addToDock": "Lisa Docki",
     "dockHint": "Vali Safaris <strong>File → Add to Dock</strong>. Seejärel avaneb rakendus oma aknas, ka ilma võrguühenduseta.",

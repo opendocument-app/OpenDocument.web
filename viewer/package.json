@@ -13,9 +13,25 @@
     "./page": "./src/page/index.ts",
     "./document": "./src/document/index.ts",
     "./shell": "./src/shell/index.ts",
-    "./browser": "./src/browser/index.ts"
+    "./browser": "./src/browser/index.ts",
+    "./theme.css": "./src/styles/theme.css",
+    "./tailwind.css": "./src/styles/tailwind.css",
+    "./viewer.css": "./src/styles/viewer.css"
   },
   "peerDependencies": {
     "@opendocument/odr-core": "^7.19.0"
+  },
+  "sideEffects": [
+    "**/*.css",
+    "./common/strings.js",
+    "./src/common/strings.ts"
+  ],
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/opendocument-app/OpenDocument.web.git",
+    "directory": "viewer"
   }
 }

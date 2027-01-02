@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader verkossa",
     "description": "Avaa ODT-, ODS-, ODP-, DOCX-, XLSX-, PPTX- ja PDF-tiedostoja selaimessa, muokkaa tekstiasiakirjaa, laskentataulukkoa tai esitystä, tee merkintöjä PDF:ään tai allekirjoita se ja tallenna tulos. Asenna se sovelluksena tietokoneellesi: se toimii ilman verkkoyhteyttä, eikä mitään lähetetä minnekään.",
-    "hintDrop": "Luo uusi asiakirja tai avaa olemassa oleva. Voit myös pudottaa tiedoston mihin tahansa kohtaan tässä ikkunassa.",
-    "hint": "Luo uusi asiakirja tai avaa olemassa oleva.",
     "installApp": "Asenna sovellus",
     "addToDock": "Lisää Dockiin",
     "dockHint": "Valitse Safarissa <strong>Arkisto → Lisää Dockiin</strong>. Sovellus avautuu sitten omaan ikkunaansa, myös ilman verkkoyhteyttä.",

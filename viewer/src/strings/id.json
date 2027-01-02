@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF, dan lainnya. File tetap di perangkat ini.",
     "recent": "Terbaru",
     "justNow": "baru saja",
-    "onDate": "pada {date}"
+    "onDate": "pada {date}",
+    "hintDrop": "Buat dokumen baru, atau buka dokumen. Anda juga bisa meletakkan file di mana saja di jendela ini.",
+    "hint": "Buat dokumen baru, atau buka dokumen."
   }
 }

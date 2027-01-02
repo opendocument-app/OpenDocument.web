@@ -1,0 +1,4 @@
+/* For an app with Tailwind: its build finds the classes in the code here. */
+@import './theme.css';
+@import './shell.css';
+@source '..';

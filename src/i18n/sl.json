@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader za splet",
     "description": "Odprite datoteke ODT, ODS, ODP, DOCX, XLSX, PPTX in PDF v brskalniku, uredite besedilni dokument, preglednico ali predstavitev, označite ali podpišite PDF in shranite rezultat. Namestite ga kot aplikacijo na računalnik: deluje brez povezave in nič se ne naloži na strežnik.",
-    "hintDrop": "Ustvarite nov dokument ali odprite obstoječega. Datoteko lahko spustite tudi kamor koli v to okno.",
-    "hint": "Ustvarite nov dokument ali odprite obstoječega.",
     "installApp": "Namesti aplikacijo",
     "addToDock": "Dodaj v Dock",
     "dockHint": "V Safariju izberite <strong>File → Add to Dock</strong>. Aplikacija se nato odpre v svojem oknu, tudi brez povezave.",

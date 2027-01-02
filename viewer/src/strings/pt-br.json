@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF e mais. O arquivo fica neste dispositivo.",
     "recent": "Recentes",
     "justNow": "agora mesmo",
-    "onDate": "em {date}"
+    "onDate": "em {date}",
+    "hintDrop": "Crie um documento novo ou abra um. Você também pode soltar um arquivo em qualquer lugar desta janela.",
+    "hint": "Crie um documento novo ou abra um."
   }
 }

@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader til nettet",
     "description": "Åbn ODT-, ODS-, ODP-, DOCX-, XLSX-, PPTX- og PDF-filer i browseren, rediger et tekstdokument, et regneark eller en præsentation, markér i eller underskriv en PDF, og gem resultatet. Installer den som app på din computer: Den virker offline, og intet bliver uploadet.",
-    "hintDrop": "Opret et nyt dokument, eller åbn et. Du kan også slippe en fil hvor som helst i dette vindue.",
-    "hint": "Opret et nyt dokument, eller åbn et.",
     "installApp": "Installer app",
     "addToDock": "Føj til Dock",
     "dockHint": "I Safari skal du vælge <strong>Arkiv → Føj til Dock</strong>. Appen åbner så i sit eget vindue, også uden forbindelse.",

@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF ja muita. Tiedosto pysyy tällä laitteella.",
     "recent": "Viimeisimmät",
     "justNow": "juuri äsken",
-    "onDate": "{date}"
+    "onDate": "{date}",
+    "hintDrop": "Luo uusi asiakirja tai avaa olemassa oleva. Voit myös pudottaa tiedoston mihin tahansa kohtaan tässä ikkunassa.",
+    "hint": "Luo uusi asiakirja tai avaa olemassa oleva."
   }
 }

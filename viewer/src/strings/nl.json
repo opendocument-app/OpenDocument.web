@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF en meer. Het bestand blijft op dit apparaat.",
     "recent": "Recent",
     "justNow": "zojuist",
-    "onDate": "op {date}"
+    "onDate": "op {date}",
+    "hintDrop": "Maak een nieuw document of open er een. Je kunt ook een bestand naar een willekeurige plek in dit venster slepen.",
+    "hint": "Maak een nieuw document of open er een."
   }
 }

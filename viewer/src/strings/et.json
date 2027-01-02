@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF ja muud. Fail jääb sellesse seadmesse.",
     "recent": "Hiljutised",
     "justNow": "äsja",
-    "onDate": "{date}"
+    "onDate": "{date}",
+    "hintDrop": "Loo uus dokument või ava olemasolev. Faili võid lohistada ka ükskõik kuhu selles aknas.",
+    "hint": "Loo uus dokument või ava olemasolev."
   }
 }

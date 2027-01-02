@@ -274,6 +274,8 @@
     "openHint": "ODT、ODS、ODP、DOCX、XLSX、PPTX、PDF 等。文件始终保留在此设备上。",
     "recent": "最近使用",
     "justNow": "刚刚",
-    "onDate": "{date}"
+    "onDate": "{date}",
+    "hintDrop": "新建文档，或打开已有文档。也可以将文件拖放到此窗口的任意位置。",
+    "hint": "新建文档，或打开已有文档。"
   }
 }

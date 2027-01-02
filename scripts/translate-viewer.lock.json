@@ -1,6 +1,8 @@
 {
  "ca": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -277,6 +279,8 @@
  },
  "cs": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -553,6 +557,8 @@
  },
  "da": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -829,6 +835,8 @@
  },
  "de": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -1105,6 +1113,8 @@
  },
  "el": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -1381,6 +1391,8 @@
  },
  "es": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -1657,6 +1669,8 @@
  },
  "et": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -1933,6 +1947,8 @@
  },
  "fi": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -2209,6 +2225,8 @@
  },
  "fr": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -2485,6 +2503,8 @@
  },
  "ga": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -2761,6 +2781,8 @@
  },
  "hi": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -3037,6 +3059,8 @@
  },
  "hu": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -3313,6 +3337,8 @@
  },
  "id": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -3589,6 +3615,8 @@
  },
  "it": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -3865,6 +3893,8 @@
  },
  "ja": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -4141,6 +4171,8 @@
  },
  "ko": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -4417,6 +4449,8 @@
  },
  "nl": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -4693,6 +4727,8 @@
  },
  "pl": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -4969,6 +5005,8 @@
  },
  "pt-br": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -5245,6 +5283,8 @@
  },
  "ro": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -5521,6 +5561,8 @@
  },
  "ru": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -5797,6 +5839,8 @@
  },
  "sl": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -6073,6 +6117,8 @@
  },
  "sv": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -6349,6 +6395,8 @@
  },
  "tr": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -6625,6 +6673,8 @@
  },
  "uk": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -6901,6 +6951,8 @@
  },
  "zh-hans": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",
@@ -7177,6 +7229,8 @@
  },
  "zh-hant": {
   "shell.drawing": "9de36050c765",
+  "shell.hint": "426f9e8b332d",
+  "shell.hintDrop": "d30d00cb2455",
   "shell.justNow": "a7f8e7cc0d43",
   "shell.new": "6403f2b7eb2a",
   "shell.newDrawing": "f7327cd90c5e",

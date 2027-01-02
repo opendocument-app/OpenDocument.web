@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "noEmit": false,
+    "declaration": true,
+    "allowJs": false,
+    "allowImportingTsExtensions": false,
+    "verbatimModuleSyntax": true,
+    "target": "ES2023",
+    "types": []
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": []
+}

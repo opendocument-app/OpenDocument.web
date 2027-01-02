@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF agus tuilleadh. Fanann an comhad ar an ngléas seo.",
     "recent": "Le déanaí",
     "justNow": "díreach anois",
-    "onDate": "ar {date}"
+    "onDate": "ar {date}",
+    "hintDrop": "Cruthaigh doiciméad nua, nó oscail ceann. Is féidir leat comhad a scaoileadh áit ar bith san fhuinneog seo freisin.",
+    "hint": "Cruthaigh doiciméad nua, nó oscail ceann."
   }
 }

@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader w przeglądarce",
     "description": "Otwieraj pliki ODT, ODS, ODP, DOCX, XLSX, PPTX i PDF w przeglądarce, edytuj dokumenty tekstowe, arkusze i prezentacje, dodawaj adnotacje do PDF lub je podpisuj i zapisuj wynik. Zainstaluj jako aplikację na komputerze: działa offline i niczego nie wysyła.",
-    "hintDrop": "Utwórz nowy dokument lub otwórz istniejący. Możesz też upuścić plik w dowolnym miejscu tego okna.",
-    "hint": "Utwórz nowy dokument lub otwórz istniejący.",
     "installApp": "Zainstaluj aplikację",
     "addToDock": "Dodaj do Docka",
     "dockHint": "W Safari wybierz <strong>Plik → Dodaj do Docka</strong>. Aplikacja będzie się wtedy otwierać we własnym oknie, również bez połączenia z internetem.",

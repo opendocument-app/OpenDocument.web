@@ -12,6 +12,9 @@ export interface FileDropOptions {
   open(request: OpenRequest): void;
 }
 
+/** A touch screen cannot drop a file, so its words do not say so. */
+export const canDrop = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 export function takeDrops({ zone, multiple, placeOf, open }: FileDropOptions) {
   /* A counter, because dragleave also fires when the pointer crosses a child
      element. */
