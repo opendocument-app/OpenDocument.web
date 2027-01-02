@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Fill missing or changed website translations and review them against English.
+# Fill missing or changed translations of the viewer and review them against English.
 
 import argparse
 import concurrent.futures
@@ -11,18 +11,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# The folder of each set of strings, and its lock: the English each translation
-# was made from, by language and key, as a hash. A key whose English changed
-# since is translated again.
-SETS = {
-    "site": (ROOT / "src" / "i18n", ROOT / "scripts" / "translate-site.lock.json"),
-    "viewer": (ROOT / "viewer" / "src" / "strings", ROOT / "scripts" / "translate-viewer.lock.json"),
-}
-# The set at work; see `main`.
-STRINGS = LOCK = SOURCE = None
+STRINGS = ROOT / "viewer" / "src" / "strings"
+SOURCE = STRINGS / "en.json"
+# The English each translation was made from, by language and key, as a hash. A
+# key whose English changed since is translated again.
+LOCK = ROOT / "scripts" / "translate.lock.json"
 
 # What each file is asking to be written in. Keep in step with
-# src/i18n/locales.ts. A file with no language here is refused rather than
+# viewer/src/common/languages.ts. A file with no language here is refused rather than
 # guessed at, since the guess would ship.
 LANGUAGES = {
     "ca": "Catalan",
@@ -54,34 +50,19 @@ LANGUAGES = {
     "zh-hant": "Chinese, traditional (Taiwan)",
 }
 
-# What people search for in a language, where it is known, for the titles and
-# descriptions. Elsewhere the agent goes by what it knows of that language.
-SEARCHES = {
-    "de": "ODT-Datei öffnen",
-    "fr": "ouvrir un fichier ODT",
-    "it": "app per aprire file odt",
-    "es": "abrir archivos odt en android",
-    "ru": "открыть файл odt на андроид",
-    "pl": "otworzyć plik odt na telefonie",
-    "zh-hant": "開啟 odt 檔",
-}
-
-SITE = (
-    "opendocument.app, the website of OpenDocument Reader: free Android and iOS apps, "
-    "and a web app, that open and edit documents made with LibreOffice and OpenOffice "
-    "(ODT, ODS, ODP) and Microsoft Office, and mark up PDFs, entirely on the device. "
-    "The site has a homepage, a demo that opens a document in the browser, and the web "
-    "app's interface"
+APP = (
+    "the document viewer of OpenDocument Reader, which opens and edits documents made with "
+    "LibreOffice and OpenOffice (ODT, ODS, ODP) and Microsoft Office, and marks up PDFs, "
+    "entirely on the device. It is in a website, a web app and a desktop app"
 )
 
-TRANSLATE_PROMPT = """You are translating {site} into {language}.
+TRANSLATE_PROMPT = """You are translating {app} into {language}.
 
-Below is the whole English strings file, as JSON grouped by part of the site: `meta` (the page titles and search descriptions), the homepage sections, `notFound` (the 404 page), `viewer` (the document viewer's buttons, tooltips and messages), `shell` (the start screen of the web app) and `web` (the installable web app). Read it for context.
+Below is the whole English strings file, as JSON grouped by part: `viewer` (the buttons, tooltips and messages around a document) and `shell` (the start screen). Read it for context.
 
 Translate the {count} strings listed under <wanted>. {have}
 
-- write it as a {language} website and app would say it, not as translated English. Use the words {language} speakers see in their own phone's and computer's interface for open, save, edit, search, print, page, document, undo, cancel
-- `meta.homeTitle`, `meta.homeDescription`, `meta.tryitTitle` and `meta.tryitDescription` are what a search engine shows. Write them for the words {language} speakers actually type when they want to open or edit an ODT, ODS or ODP file on a phone or in a browser{search}. Not a literal translation of the English: keep what it promises (free, private, offline, Android, iOS, the browser) and keep "OpenDocument Reader" in both titles. A title around 60 characters, a description around 155
+- write it as a {language} app would say it, not as translated English. Use the words {language} speakers see in their own phone's and computer's interface for open, save, edit, search, print, page, document, undo, cancel
 - a button label stays a button label: as short as the English
 - keep every `{{placeholder}}` exactly as written, untranslated. A value can stand anywhere in the sentence
 - keep every tag such as <a>, </a>, <strong>, <brand>, <caret></caret> exactly as written, around the words they belong to in {language}. Write no other markup
@@ -101,11 +82,9 @@ Reply with a JSON object mapping each name under <wanted> to its {language} text
 {existing}
 """
 
-REVIEW_PROMPT = """You are a {language} speaker going over {site} before it goes live. It has been translated from the English below, and you are the last person to see it.
+REVIEW_PROMPT = """You are a {language} speaker going over {app} before it goes live. It has been translated from the English below, and you are the last person to see it.
 
-Change a string when it says something the English does not, when it reads like translated English rather than {language}, or when it is not the word this language's phones and computers use for that thing: a word borrowed as it sounds rather than as it means, English word order carried over, an English word left standing where {language} has an ordinary one, or a term nobody would use for that part of an app. Watch for a label that has quietly become a sentence, and for a button whose text no longer fits on a button. Check that the strings of one part of the site use the same words for the same things.
-
-The `meta` titles and descriptions are for search: they should use what {language} speakers type to find a way to open an ODT file{search}, and are not meant to match the English word for word.
+Change a string when it says something the English does not, when it reads like translated English rather than {language}, or when it is not the word this language's phones and computers use for that thing: a word borrowed as it sounds rather than as it means, English word order carried over, an English word left standing where {language} has an ordinary one, or a term nobody would use for that part of an app. Watch for a label that has quietly become a sentence, and for a button whose text no longer fits on a button. Check that the strings use the same words for the same things.
 
 Keep every `{{placeholder}}` and every tag exactly as they are, and the product and format names.
 
@@ -197,12 +176,6 @@ def problem(key, value, source):
         return "lost or changed a {placeholder}"
     if sorted(TAG.findall(value)) != sorted(TAG.findall(source)):
         return "lost or changed a <tag>"
-    # The search texts are rewritten for the language, not translated, so only
-    # the name has to stay in their titles.
-    if key.startswith("meta.") and key != "meta.skipToContent":
-        if key.endswith("Title") and "OpenDocument Reader" not in value:
-            return "lost 'OpenDocument Reader'"
-        return None
     for keep in set(KEPT.findall(source)):
         if keep not in value:
             return f"lost {keep!r}"
@@ -268,11 +241,6 @@ def notes(wrong):
     )
 
 
-def search_hint(language):
-    found = SEARCHES.get(language)
-    return f', such as "{found}"' if found else ""
-
-
 def translate(language, english, wanted, model, attempts, review):
     have = read_translation(language)
     kept = {key: value for key, value in have.items() if key in english and key not in wanted}
@@ -290,14 +258,13 @@ def translate(language, english, wanted, model, attempts, review):
 
         def build(todo, wrong):
             return TRANSLATE_PROMPT.format(
-                site=SITE,
+                app=APP,
                 language=name,
-                search=search_hint(language),
                 count=len(todo),
                 have=(
                     f"The other {len(kept)} are already translated and shown at the end."
                     if kept
-                    else "Nothing on this site has been translated into it yet."
+                    else "Nothing has been translated into it yet."
                 ),
                 english=SOURCE.read_text(encoding="utf-8"),
                 wanted="\n".join(f"{key}: {json.dumps(english[key], ensure_ascii=False)}" for key in todo),
@@ -314,9 +281,8 @@ def translate(language, english, wanted, model, attempts, review):
     # breaks keeps the draft's.
     every = [key for key in english if key in kept]
     prompt = REVIEW_PROMPT.format(
-        site=SITE,
+        app=APP,
         language=name,
-        search=search_hint(language),
         english=json.dumps({key: english[key] for key in every}, ensure_ascii=False, indent=1),
         draft=json.dumps({key: kept[key] for key in every}, ensure_ascii=False, indent=1),
     )
@@ -333,7 +299,7 @@ def translate(language, english, wanted, model, attempts, review):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Translate the site's strings, one agent per language.")
+    parser = argparse.ArgumentParser(description="Translate the strings of the viewer, one agent per language.")
     parser.add_argument("--languages", help="only these, comma separated")
     parser.add_argument(
         "--all", action="store_true", help="translate every string again, not only the missing or changed ones"
@@ -348,15 +314,8 @@ def main(argv=None):
         dest="review",
         help="take the first draft, without a second reader of that language",
     )
-    parser.add_argument("--set", choices=SETS, help="only these strings, not both the site's and the viewer's")
     args = parser.parse_args(argv)
-    return max([run(name, args) for name in ([args.set] if args.set else SETS)])
 
-
-def run(name, args):
-    global STRINGS, LOCK, SOURCE
-    STRINGS, LOCK = SETS[name]
-    SOURCE = STRINGS / "en.json"
     english = flatten(json.loads(SOURCE.read_text(encoding="utf-8")))
     order = list(english)
     print(f"{len(order)} strings in {SOURCE.relative_to(ROOT)}")
@@ -439,7 +398,7 @@ def run(name, args):
         )
         return 1
 
-    print("\nread the diff before committing it - this is what the site shows")
+    print("\nread the diff before committing it - this is what the apps show")
     return 0
 
 

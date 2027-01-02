@@ -1,4 +1,4 @@
-/* What the user asked to open: a file, a sample of the site, or a new
+/* What the user asked to open: a file, a sample, or a new
    document. */
 import { t } from '../common/strings';
 import type { Origin, Place } from './host';
