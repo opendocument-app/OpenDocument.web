@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF og flere. Filen bliver på denne enhed.",
     "recent": "Seneste",
     "justNow": "for et øjeblik siden",
-    "onDate": "den {date}"
+    "onDate": "den {date}",
+    "hintDrop": "Opret et nyt dokument, eller åbn et. Du kan også slippe en fil hvor som helst i dette vindue.",
+    "hint": "Opret et nyt dokument, eller åbn et."
   }
 }

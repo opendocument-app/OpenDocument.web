@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader für das Web",
     "description": "ODT-, ODS-, ODP-, DOCX-, XLSX-, PPTX- und PDF-Dateien im Browser öffnen, Textdokumente, Tabellen und Präsentationen bearbeiten, PDFs markieren oder unterschreiben und das Ergebnis speichern. Als App auf dem Computer installierbar: funktioniert offline, und nichts wird hochgeladen.",
-    "hintDrop": "Erstellen Sie ein neues Dokument oder öffnen Sie eines. Sie können eine Datei auch an beliebiger Stelle in dieses Fenster ziehen.",
-    "hint": "Erstellen Sie ein neues Dokument oder öffnen Sie eines.",
     "installApp": "App installieren",
     "addToDock": "Zum Dock hinzufügen",
     "dockHint": "Wählen Sie in Safari <strong>Ablage → Zum Dock hinzufügen</strong>. Die App öffnet sich dann in einem eigenen Fenster, auch ohne Verbindung.",

@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF i inne. Plik zostaje na tym urządzeniu.",
     "recent": "Ostatnie",
     "justNow": "przed chwilą",
-    "onDate": "dnia {date}"
+    "onDate": "dnia {date}",
+    "hintDrop": "Utwórz nowy dokument lub otwórz istniejący. Możesz też upuścić plik w dowolnym miejscu tego okna.",
+    "hint": "Utwórz nowy dokument lub otwórz istniejący."
   }
 }

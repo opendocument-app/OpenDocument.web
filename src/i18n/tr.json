@@ -148,8 +148,6 @@
   "web": {
     "title": "Web için OpenDocument Reader",
     "description": "ODT, ODS, ODP, DOCX, XLSX, PPTX ve PDF dosyalarını tarayıcınızda açın; metin belgesi, elektronik tablo veya sunu düzenleyin, PDF'leri işaretleyin veya imzalayın ve sonucu kaydedin. Bilgisayarınıza uygulama olarak yükleyin: çevrimdışı çalışır ve hiçbir şey sunucuya gönderilmez.",
-    "hintDrop": "Yeni bir belge oluşturun veya bir belge açın. Bu pencerenin herhangi bir yerine dosya da bırakabilirsiniz.",
-    "hint": "Yeni bir belge oluşturun veya bir belge açın.",
     "installApp": "Uygulamayı yükle",
     "addToDock": "Dock'a ekle",
     "dockHint": "Safari'de <strong>Dosya → Dock'a Ekle</strong>'yi seçin. Uygulama böylece kendi penceresinde, bağlantı olmadan da açılır.",

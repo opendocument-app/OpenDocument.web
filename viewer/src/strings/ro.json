@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF și altele. Fișierul rămâne pe acest dispozitiv.",
     "recent": "Recente",
     "justNow": "chiar acum",
-    "onDate": "pe {date}"
+    "onDate": "pe {date}",
+    "hintDrop": "Creează un document nou sau deschide unul. Poți și să tragi un fișier oriunde în această fereastră.",
+    "hint": "Creează un document nou sau deschide unul."
   }
 }

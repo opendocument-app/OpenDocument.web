@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader don ghréasán",
     "description": "Oscail comhaid ODT, ODS, ODP, DOCX, XLSX, PPTX agus PDF i do bhrabhsálaí, cuir doiciméad téacs, scarbhileog nó láithreoireacht in eagar, cuir marcanna ar PDF nó sínigh é, agus sábháil an toradh. Suiteáil mar aip ar do ríomhaire é: oibríonn sé as líne, agus ní uaslódáiltear aon rud.",
-    "hintDrop": "Cruthaigh doiciméad nua, nó oscail ceann. Is féidir leat comhad a scaoileadh áit ar bith san fhuinneog seo freisin.",
-    "hint": "Cruthaigh doiciméad nua, nó oscail ceann.",
     "installApp": "Suiteáil an aip",
     "addToDock": "Cuir leis an Dock",
     "dockHint": "In Safari, roghnaigh <strong>File → Add to Dock</strong>. Osclaíonn an aip ansin ina fuinneog féin, fiú gan nasc.",

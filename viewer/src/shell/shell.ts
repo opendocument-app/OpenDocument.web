@@ -7,9 +7,12 @@
 */
 import { t } from '../common/strings';
 import { sameOrigin, type Checkpoint, type Origin, type Place, type Platform } from '../document/host';
-import type { DocumentHost, DocumentView } from '../document/document-view';
+import { controlsOf } from '../common/controls';
+import { createDocumentView, type DocumentHost, type DocumentView } from '../document/document-view';
 import type { OpenRequest } from '../document/open-request';
-import type { Opener, StartScreen } from './start-screen';
+import { createPanel } from '../document/panel';
+import { canDrop } from './file-drop';
+import { createStartScreen } from './start-screen';
 import { createTabBar, WIDE, type Tab } from './tab-bar';
 
 /** On a phone, a document nobody saw for this long closes itself. */
@@ -33,12 +36,8 @@ interface From {
 }
 
 export interface ShellOptions {
-  /** The grid. Its one pane is the start screen. */
+  /** The grid of `shellPage`. Its one pane is the start screen. */
   stage: HTMLElement;
-  /** The start screen, which asks the shell to open things. */
-  home(root: HTMLElement, opener: Opener): StartScreen;
-  /** A pane for a document. */
-  mount(root: HTMLElement, host: DocumentHost): DocumentView;
   /** The document that shows now, or null for the start screen. */
   shown(name: string | null): void;
   opened(place: Place): void;
@@ -52,7 +51,8 @@ export interface Shell {
   mayGo(): Promise<boolean>;
 }
 
-export function startShell({ stage, home: mountHome, mount, shown, opened, platform: { files, checkpoints } }: ShellOptions): Shell {
+export function startShell({ stage, shown, opened, platform }: ShellOptions): Shell {
+  const { files, checkpoints } = platform;
   const homeRoot = stage.querySelector<HTMLElement>('[data-pane]')!;
   const blueprint = paneOf(homeRoot);
   /** What the bar has at its end whatever it shows. */
@@ -65,7 +65,17 @@ export function startShell({ stage, home: mountHome, mount, shown, opened, platf
   const inPair = (doc: Doc | null) => pair !== null && doc !== null && pair.includes(doc);
   const two = () => WIDE.matches && inPair(active);
 
-  const home = mountHome(homeRoot, { open, restore });
+  const partsOf = (root: HTMLElement) => {
+    const controls = controlsOf(root);
+    return { controls, panel: createPanel(controls), platform };
+  };
+  const home = createStartScreen({
+    ...partsOf(homeRoot),
+    opener: { open, restore },
+    title: t('shell.start'),
+    hint: canDrop() ? t('shell.hintDrop') : t('shell.hint'),
+    multiple: true,
+  });
   const tabs = createTabBar<Doc>({
     state: () => ({ docs, active, split: two() ? pair : null }),
     onShow: show,
@@ -237,7 +247,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened, platf
   function add(job: Job, name: string, from: From | null, kept: string | null = null) {
     const root = blueprint.cloneNode(true) as HTMLElement;
     stage.append(root);
-    const view = mount(root, {
+    const host: DocumentHost = {
       onDocument(about) {
         if (!about) return;
         doc.name = about.name;
@@ -270,7 +280,8 @@ export function startShell({ stage, home: mountHome, mount, shown, opened, platf
       onAlert: (message) => {
         active?.view.warn(message.includes(doc.name) ? message : `${doc.name}: ${message}`);
       },
-    });
+    };
+    const view = createDocumentView({ ...partsOf(root), host, takesPrintKey: true });
     const doc: Doc = { root, view, name, dirty: false, seen: Date.now(), from, loading: false, kept };
     root.querySelector('[data-pane-main]')!.addEventListener('pointerdown', () => touched(doc));
     root.querySelector('[data-pane-foot]')!.addEventListener('pointerdown', () => touched(doc));

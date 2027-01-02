@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF ve daha fazlası. Dosya bu cihazda kalır.",
     "recent": "Son kullanılanlar",
     "justNow": "az önce",
-    "onDate": "{date} tarihinde"
+    "onDate": "{date} tarihinde",
+    "hintDrop": "Yeni bir belge oluşturun veya bir belge açın. Bu pencerenin herhangi bir yerine dosya da bırakabilirsiniz.",
+    "hint": "Yeni bir belge oluşturun veya bir belge açın."
   }
 }

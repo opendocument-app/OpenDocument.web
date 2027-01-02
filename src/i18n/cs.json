@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader pro web",
     "description": "Otevírejte soubory ODT, ODS, ODP, DOCX, XLSX, PPTX a PDF v prohlížeči, upravujte textové dokumenty, tabulky i prezentace, anotujte nebo podepisujte PDF a výsledek uložte. Webovou aplikaci si můžete nainstalovat do počítače: funguje offline a nic se nenahrává.",
-    "hintDrop": "Vytvořte nový dokument, nebo nějaký otevřete. Soubor můžete také přetáhnout kamkoli do tohoto okna.",
-    "hint": "Vytvořte nový dokument, nebo nějaký otevřete.",
     "installApp": "Nainstalovat aplikaci",
     "addToDock": "Přidat do Docku",
     "dockHint": "V Safari zvolte <strong>Soubor → Přidat do Docku</strong>. Aplikace se pak otevře ve vlastním okně, i bez připojení.",

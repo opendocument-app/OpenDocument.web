@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF i més. El fitxer no surt d'aquest dispositiu.",
     "recent": "Recents",
     "justNow": "ara mateix",
-    "onDate": "el {date}"
+    "onDate": "el {date}",
+    "hintDrop": "Crea un document nou o obre'n un. També pots deixar anar un fitxer a qualsevol lloc d'aquesta finestra.",
+    "hint": "Crea un document nou o obre'n un."
   }
 }

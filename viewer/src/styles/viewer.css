@@ -1,0 +1,12 @@
+/*
+  For an app without Tailwind: every style the viewer needs, for what is inside
+  of an element with the class `odr-viewer`. Nothing outside of it changes.
+*/
+@layer theme, base, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import './theme.css';
+@source '..';
+
+.odr-viewer {
+  @tailwind utilities;
+}

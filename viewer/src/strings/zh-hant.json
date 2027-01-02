@@ -274,6 +274,8 @@
     "openHint": "ODT、ODS、ODP、DOCX、XLSX、PPTX、PDF 等。檔案只留在這部裝置上。",
     "recent": "最近使用",
     "justNow": "剛剛",
-    "onDate": "{date}"
+    "onDate": "{date}",
+    "hintDrop": "建立新文件，或開啟現有文件。也可以將檔案拖放到這個視窗的任何地方。",
+    "hint": "建立新文件，或開啟現有文件。"
   }
 }

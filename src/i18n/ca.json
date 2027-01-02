@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader per al web",
     "description": "Obre fitxers ODT, ODS, ODP, DOCX, XLSX, PPTX i PDF al navegador, edita un document de text, un full de càlcul o una presentació, anota o signa un PDF, i desa el resultat. Instal·la'l com a aplicació a l'ordinador: funciona sense connexió i no es puja res.",
-    "hintDrop": "Crea un document nou o obre'n un. També pots deixar anar un fitxer a qualsevol lloc d'aquesta finestra.",
-    "hint": "Crea un document nou o obre'n un.",
     "installApp": "Instal·la l'aplicació",
     "addToDock": "Afegeix al Dock",
     "dockHint": "Al Safari, tria <strong>Arxiu → Afegir al Dock</strong>. Llavors l'aplicació s'obre a la seva pròpia finestra, també sense connexió.",

@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader 網頁版",
     "description": "在瀏覽器中開啟 ODT、ODS、ODP、DOCX、XLSX、PPTX 和 PDF 檔，編輯文件、試算表或簡報，在 PDF 上標註或簽名後儲存。可安裝成電腦上的 App：離線也能用，不會上傳任何東西。",
-    "hintDrop": "建立新文件，或開啟現有文件。也可以將檔案拖放到這個視窗的任何地方。",
-    "hint": "建立新文件，或開啟現有文件。",
     "installApp": "安裝 App",
     "addToDock": "加入 Dock",
     "dockHint": "在 Safari 中，選擇<strong>檔案 → 加入 Dock</strong>。App 會在自己的視窗中開啟，沒有網路連線也能使用。",

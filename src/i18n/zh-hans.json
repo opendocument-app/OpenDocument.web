@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader 网页版",
     "description": "在浏览器中打开 ODT、ODS、ODP、DOCX、XLSX、PPTX 和 PDF 文件，编辑文本文档、电子表格或演示文稿，给 PDF 添加标注或签名并保存。可在电脑上安装为应用：支持离线使用，不上传任何内容。",
-    "hintDrop": "新建文档，或打开已有文档。也可以将文件拖放到此窗口的任意位置。",
-    "hint": "新建文档，或打开已有文档。",
     "installApp": "安装应用",
     "addToDock": "添加到程序坞",
     "dockHint": "在 Safari 中选择<strong>文件 → 添加到程序坞</strong>。之后应用会在独立窗口中打开，断网也能用。",

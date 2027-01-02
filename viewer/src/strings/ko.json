@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF 등. 파일은 기기 밖으로 나가지 않습니다.",
     "recent": "최근 문서",
     "justNow": "방금",
-    "onDate": "{date}에"
+    "onDate": "{date}에",
+    "hintDrop": "새 문서를 만들거나 문서를 여세요. 이 창 어디에나 파일을 끌어다 놓아도 됩니다.",
+    "hint": "새 문서를 만들거나 문서를 여세요."
   }
 }

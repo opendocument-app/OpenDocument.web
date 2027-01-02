@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF med mera. Filen stannar på den här enheten.",
     "recent": "Senaste",
     "justNow": "nyss",
-    "onDate": "den {date}"
+    "onDate": "den {date}",
+    "hintDrop": "Skapa ett nytt dokument eller öppna ett. Du kan också släppa en fil var som helst i fönstret.",
+    "hint": "Skapa ett nytt dokument eller öppna ett."
   }
 }

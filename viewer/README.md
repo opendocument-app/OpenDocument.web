@@ -5,6 +5,30 @@ document with [`@opendocument/odr-core`](https://www.npmjs.com/package/@opendocu
 It has no framework. Its markup is HTML from TypeScript functions, and its code
 finds the controls in it by their `data-viewer-*` attributes.
 
+## Use
+
+It needs `@opendocument/odr-core` beside it. The app serves the files of that
+package and says where, because its WebAssembly cannot go through a bundler.
+
+```ts
+import { browserPlatform } from '@opendocument/viewer/browser';
+import { viewerPage } from '@opendocument/viewer/markup';
+import { mountViewer } from '@opendocument/viewer/shell';
+import { t } from '@opendocument/viewer/strings';
+
+root.innerHTML = viewerPage(t).toString();
+mountViewer({ root, platform: browserPlatform({ engineUrl: '/odr/index.js' }) });
+```
+
+- **Several documents**, in tabs or side by side: `shellPage` and `startShell`.
+- **Styles:** `@import '@opendocument/viewer/tailwind.css'` in an app with
+  Tailwind 4. Without it, `@opendocument/viewer/viewer.css`, and the class
+  `odr-viewer` on an element around the viewer. The colors are the CSS variables
+  of `theme.css`.
+- **Languages:** `addStrings(await languages.de())`, before the markup is made.
+
+## Folders
+
 | Folder | What | May import |
 |---|---|---|
 | `strings/` | every string, one file per language; `en.json` is the source | – |
@@ -21,3 +45,9 @@ finds the controls in it by their `data-viewer-*` attributes.
 An app gives the `document` and `shell` folders a `Platform`
 (`src/document/host.ts`): an engine, a place for files, and a place for unsaved
 changes. `browserPlatform()` is the one of a web page.
+
+## Release
+
+`node viewer/build.mjs` builds the package into `viewer/dist/`. A GitHub release
+with the tag `v<version>` publishes it. Until 1.0, a minor version can change
+what an app calls.

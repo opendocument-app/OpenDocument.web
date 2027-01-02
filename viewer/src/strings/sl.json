@@ -274,6 +274,8 @@
     "openHint": "ODT, ODS, ODP, DOCX, XLSX, PPTX, PDF in drugo. Datoteka ostane v tej napravi.",
     "recent": "Nedavno",
     "justNow": "pravkar",
-    "onDate": "dne {date}"
+    "onDate": "dne {date}",
+    "hintDrop": "Ustvarite nov dokument ali odprite obstoječega. Datoteko lahko spustite tudi kamor koli v to okno.",
+    "hint": "Ustvarite nov dokument ali odprite obstoječega."
   }
 }

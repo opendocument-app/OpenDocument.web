@@ -148,8 +148,6 @@
   "web": {
     "title": "OpenDocument Reader untuk web",
     "description": "Buka file ODT, ODS, ODP, DOCX, XLSX, PPTX, dan PDF di browser, edit dokumen teks, spreadsheet, atau presentasi, beri tanda atau tanda tangani PDF, lalu simpan hasilnya. Instal sebagai aplikasi di komputer Anda: berfungsi offline, dan tidak ada yang diupload.",
-    "hintDrop": "Buat dokumen baru, atau buka dokumen. Anda juga bisa meletakkan file di mana saja di jendela ini.",
-    "hint": "Buat dokumen baru, atau buka dokumen.",
     "installApp": "Instal aplikasi",
     "addToDock": "Tambahkan ke Dock",
     "dockHint": "Di Safari, pilih <strong>File → Tambahkan ke Dock</strong>. Aplikasi lalu terbuka di jendelanya sendiri, bahkan tanpa koneksi.",

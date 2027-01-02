@@ -7,9 +7,9 @@
 */
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
-import Chrome from '../components/viewer/Chrome.astro';
+import ViewerMarkup from '../components/ViewerMarkup.astro';
 import { pageContext } from '../i18n';
-import { overview, panel, sheetTabs } from '@opendocument/viewer/markup';
+import { viewerPage } from '@opendocument/viewer/markup';
 
 const { t, home } = pageContext(Astro.url);
 ---
@@ -21,39 +21,16 @@ const { t, home } = pageContext(Astro.url);
   page="tryit"
   viewer
 >
-  <!-- `dvh`, not `vh`: mobile browser chrome collapses as you scroll, and `vh`
-       is the tall measurement, so the bar would sit under the address bar. -->
-  <div id="viewer" class="flex h-[100dvh] flex-col">
-    <Chrome class="shrink-0 border-b border-outline-variant bg-surface-container px-3 py-2.5 sm:px-4">
-      <a
-        slot="lead"
-        href={home}
-        class="flex shrink-0 items-center gap-2 rounded-lg font-semibold tracking-tight transition-opacity hover:opacity-80"
-      >
-        <Logo class="h-7 w-7" title="OpenDocument Reader" />
-        <span class="hidden text-sm sm:inline">OpenDocument&nbsp;Reader</span>
-      </a>
-      <!-- Divides the mark from the document, so it belongs to the document. -->
-      <span
-        slot="lead"
-        data-viewer-open
-        hidden
-        class="hidden h-5 w-px shrink-0 bg-outline-variant sm:block"
-      ></span>
-    </Chrome>
-
-    <!-- `min-h-0` or the flex item refuses to shrink below the frame's content
-         and the bar is pushed off the top. -->
-    <main id="main" class="min-h-0 flex-1">
-      <Fragment set:html={panel(t, { class: 'flex h-full p-4 sm:p-6', zoneClass: 'h-full w-full' }).toString()} />
-
-      <!-- Shown once something rendered; the frame takes what the bar left. -->
-      <div data-viewer-result hidden class="h-full">
-        <Fragment set:html={overview(t).toString()} />
-      </div>
-    </main>
-    <Fragment set:html={sheetTabs(t).toString()} />
-  </div>
+  <ViewerMarkup of={viewerPage} t={t}>
+    <a
+      slot="lead"
+      href={home}
+      class="flex shrink-0 items-center gap-2 rounded-lg font-semibold tracking-tight transition-opacity hover:opacity-80"
+    >
+      <Logo class="h-7 w-7" title="OpenDocument Reader" />
+      <span class="hidden text-sm sm:inline">OpenDocument&nbsp;Reader</span>
+    </a>
+  </ViewerMarkup>
 </Base>
 
 <script>
@@ -61,7 +38,7 @@ const { t, home } = pageContext(Astro.url);
   import { mountViewer } from '@opendocument/viewer/shell';
   import { engineUrl } from '../scripts/engine-url';
 
-  const root = document.getElementById('viewer');
+  const root = document.querySelector<HTMLElement>('[data-viewer-page]');
   if (root) {
     mountViewer({
       root,

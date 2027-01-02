@@ -40,6 +40,10 @@ jobs:
 
       - run: npm test
 
+      # The site is built and tested with the viewer as npm would install it.
+      - run: node viewer/build.mjs
+      - run: rm node_modules/@opendocument/viewer && cp -R viewer/dist node_modules/@opendocument/viewer
+
       # `prebuild` vendors @opendocument/odr-core into public/odr/, so the wasm
       # ships at whatever version package-lock pins.
       - run: npm run build

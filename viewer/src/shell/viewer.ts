@@ -9,6 +9,7 @@ import { controlsOf } from '../common/controls';
 import type { Platform } from '../document/host';
 import { createDocumentView } from '../document/document-view';
 import { createPanel } from '../document/panel';
+import { canDrop } from './file-drop';
 import { createStartScreen } from './start-screen';
 
 export interface ViewerOptions {
@@ -53,13 +54,10 @@ export function mountViewer({ root, scrollTarget = null, platform }: ViewerOptio
     },
   });
 
-  /* A touch screen has no drag and drop, so "drop a document here" describes
-     an action the visitor cannot perform. */
-  const canDrop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const start = createStartScreen({
     controls,
     panel,
-    title: canDrop ? t('viewer.dropHere') : t('viewer.openDocument'),
+    title: canDrop() ? t('viewer.dropHere') : t('viewer.openDocument'),
     hint: t('viewer.idleHint'),
     platform,
     opener: {

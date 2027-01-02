@@ -1,0 +1,48 @@
+/* The bars above, the documents, and their sheets below. */
+[data-shell] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+[data-shell][data-split] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+[data-pane] {
+  display: contents;
+}
+[data-pane-head] {
+  grid-area: 1 / 1 / 2 / -1;
+  min-width: 0;
+}
+[data-pane-main] {
+  grid-area: 2 / 1;
+}
+[data-pane-foot] {
+  grid-area: 3 / 1;
+}
+[data-pane='right'] > [data-pane-main],
+[data-pane='right'] > [data-pane-foot] {
+  grid-column: 2;
+  border-left: 1px solid var(--md-outline-variant);
+}
+[data-pane]:not([data-active]) > [data-pane-head],
+[data-pane='away'] > [data-pane-foot] {
+  display: none;
+}
+/* Not `display: none`, so a document keeps its layout and its place. */
+[data-pane='away'] > [data-pane-main] {
+  visibility: hidden;
+}
+/* A half too narrow for the overview beside its page: over that half only. */
+[data-split] [data-pane-main] {
+  position: relative;
+}
+[data-split] :not([data-beside]) > [data-viewer-overview] {
+  position: absolute;
+}
+/* The half the toolbar acts on. */
+[data-split] [data-pane-main] {
+  border-top: 2px solid transparent;
+}
+[data-split] [data-active] > [data-pane-main] {
+  border-top-color: var(--md-primary);
+}
