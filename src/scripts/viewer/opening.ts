@@ -13,10 +13,10 @@ import {
   type Checkpoint,
   type Origin,
 } from '../checkpoints';
+import type { View } from '@opendocument/odr-core';
 import type { ReadingPosition } from '@opendocument/odr-core/page';
 import { shortTime } from '../files';
 import { t } from '../strings';
-import { afterPaint } from './after-paint';
 import { entryName, readEntry } from './archive';
 import type { HeldCheckpoint } from './checkpointing';
 import { detectedType, loadEngine } from './engine';
@@ -42,7 +42,7 @@ export interface OpeningHost {
   /** Shows the panel in the place of the document. */
   showPanel(): void;
   /** The session has its document, and this is how it looks. */
-  show(html: string): void;
+  show(html: string, views: View[]): void;
   /** Nothing opened. Without a failure, the user gave up. */
   onFailed(failure?: OpenFailure): void;
   /** False where the document has changes that the user wants to keep. */
@@ -73,10 +73,6 @@ export function createOpening({ frame, session, alert, isActive }: ViewContext, 
     });
     host.begin(now, kept);
     const isWanted = () => session() === now;
-    const progress = (message: string) => {
-      panel.busy(message);
-      return afterPaint();
-    };
     try {
       panel.busy(request.waiting ?? t('viewer.loadingRenderer'));
       const bytes = await request.read();
@@ -96,7 +92,7 @@ export function createOpening({ frame, session, alert, isActive }: ViewContext, 
           host.showPanel();
           return panel.askPassword(name, wrong, isActive());
         },
-        progress,
+        progress: (message) => isWanted() && panel.busy(message),
         isWanted,
       });
       if (!isWanted()) return void result?.opened.engine.close();
@@ -105,13 +101,14 @@ export function createOpening({ frame, session, alert, isActive }: ViewContext, 
       // A blank page is there to be typed into.
       now.next.edit = bytes === null;
 
-      await progress(t('viewer.rendering', { name }));
-      if (!isWanted()) return;
+      panel.busy(t('viewer.rendering', { name }));
+      const { engine } = result.opened;
       // View 0 is the document itself, the ones after it its sheets.
-      const { html } = result.opened.engine.render(0);
+      const [{ html }, views] = await Promise.all([engine.render(0), engine.listViews()]);
+      if (!isWanted()) return;
       now.restoring = false;
       now.changes.restored = Boolean(kept);
-      host.show(html);
+      host.show(html, views);
       if (options.offersKept && file) void offerKept(now);
     } catch (e) {
       if (isWanted()) await failed(now, explain(e, name));
@@ -150,17 +147,18 @@ export function createOpening({ frame, session, alert, isActive }: ViewContext, 
     const { opened, kind, parents, handle } = now;
     if (!opened?.latest || !kind.archive) return;
     const name = entryName(path, label);
-    let entry: ReturnType<typeof readEntry>;
+    let entry: Awaited<ReturnType<typeof readEntry>>;
     try {
-      entry = readEntry(opened.engine, path);
+      entry = await readEntry(opened.engine, path);
     } catch (e: any) {
+      if (session() !== now) return;
       const detail = e?.message || e?.name || t('viewer.unknownError');
       alert.show({ message: t('viewer.couldNotReadEntry', { name, archive: now.name, detail }) });
       return;
     }
     const { bytes, mimeType } = entry;
     if (save) return download(bytes, name, mimeType || 'application/octet-stream');
-    if (!detectedType(await loadEngine(), bytes, name)?.capabilities.translateHtml) {
+    if (!(await detectedType(await loadEngine(), bytes, name))?.capabilities.translateHtml) {
       return alert.warn(t('viewer.cannotShowEntry', { name }));
     }
     if (session() !== now) return;

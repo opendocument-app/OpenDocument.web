@@ -4,7 +4,7 @@
 */
 import type { Odr } from '@opendocument/odr-core';
 import { applyLog } from './apply-log';
-import { loadEngine } from './viewer/engine';
+import { loadOdr } from './load-odr';
 
 export interface CheckpointJob {
   id: number;
@@ -53,12 +53,12 @@ function make(engine: Odr, job: CheckpointJob) {
 self.addEventListener('message', async ({ data }: MessageEvent<CheckpointJob | { warm: true }>) => {
   if ('warm' in data) {
     // A failure shows when a checkpoint is made.
-    await loadEngine().catch(() => {});
+    await loadOdr().catch(() => {});
     return;
   }
   try {
     if (data.base !== undefined) base = data.base;
-    const made = make(await loadEngine(), data);
+    const made = make(await loadOdr(), data);
     const bytes = made.bytes.slice();
     self.postMessage({ id: data.id, bytes, whole: made.whole }, { transfer: [bytes.buffer] });
   } catch (e: any) {

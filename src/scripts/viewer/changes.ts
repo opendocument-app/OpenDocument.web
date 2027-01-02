@@ -3,8 +3,8 @@
   places: the log of the page, the logs the page handed over, and the engine.
   The marks of a pdf stay in the page, which gives all of them to each save.
 */
-import type { Document } from '@opendocument/odr-core';
-import { applyLog, operationsOf, type SheetOp } from '../apply-log';
+import { operationsOf, takenOf, type SheetOp } from '../apply-log';
+import type { EngineDocument } from './engine';
 
 export class Changes {
   /** The log of the page holds edits. */
@@ -72,12 +72,12 @@ export class Changes {
     Puts what was handed over into the engine, and gives the operations it
     took. `refused` says that it did not take all of them.
   */
-  applyTo(doc: Document): { ops: SheetOp[]; refused: boolean } {
+  async applyTo(doc: Pick<EngineDocument, 'editFitting'>): Promise<{ ops: SheetOp[]; refused: boolean }> {
     const ops: SheetOp[] = [];
     while (this.#waiting.length) {
       this.#inEngine = true;
       const log = this.#waiting[0];
-      const taken = applyLog(doc, log);
+      const taken = takenOf(log, await doc.editFitting(log));
       this.#waiting.shift();
       // Whole: a replay drops the same edits again, and gives the same ids.
       this.#applied.push(log);

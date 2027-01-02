@@ -1,6 +1,7 @@
 /* The entries of an open archive. */
-import type { Content, Document } from '@opendocument/odr-core';
+import type { Content } from '@opendocument/odr-core';
 import { t } from '../strings';
+import type { EngineDocument } from './engine';
 
 /*
   An entry the listing carries inline, as a base64 `data:` url. The listing
@@ -19,5 +20,5 @@ const isInline = (path: string) => path.startsWith('data:');
 export const entryName = (path: string, label: string) =>
   isInline(path) ? label || 'download' : path.slice(path.lastIndexOf('/') + 1) || path;
 
-export const readEntry = (engine: Document, path: string): Content =>
+export const readEntry = async (engine: EngineDocument, path: string): Promise<Content> =>
   isInline(path) ? inlineEntry(path) : engine.read(path);

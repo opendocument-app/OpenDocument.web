@@ -163,6 +163,8 @@ test('adds, moves and deletes a sheet', async ({ viewer }) => {
   await viewer.open('sample.ods');
   await viewer.el('pen').click();
   const tabs = viewer.el('sheet-list').getByRole('tab');
+  // A workbook of one sheet shows its tab with the pen down.
+  await expect(tabs).not.toHaveCount(0);
   const before = await tabs.count();
   await viewer.el('sheet-new').click();
   await expect(tabs).toHaveCount(before + 1);

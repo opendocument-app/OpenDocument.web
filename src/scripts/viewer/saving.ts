@@ -12,7 +12,6 @@
 import type { Recalculation } from '@opendocument/odr-core';
 import type { SheetOp } from '../apply-log';
 import { t } from '../strings';
-import { afterPaint } from './after-paint';
 import { canPickTarget, pickTarget, writeFile } from './save-target';
 import type { OpenedDocument, Session } from './session';
 import type { ViewContext } from './view-context';
@@ -72,8 +71,6 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
   async function write(now: Session, opened: OpenedDocument) {
     alert.clear();
     saveBtn.disabled = true;
-    // The disabled button has to paint before the engine starts.
-    await afterPaint();
     try {
       return await (now.can.mark ? writeMarks(now, opened) : writeEdits(now, opened));
     } catch (e: any) {
@@ -90,7 +87,7 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     const marks = await frame.ask('annotation.getAnnotations');
     if (!marks) throw new Error(t('viewer.marksUnreadable'));
     const version = now.changes.marksVersion;
-    const bytes = opened.engine.annotate(marks);
+    const bytes = await opened.engine.annotate(marks);
     if (!(await toFile(now, bytes))) return false;
     now.changes.marksSaved(version);
     wasSaved(now, bytes);
@@ -106,9 +103,9 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
   */
   async function writeEdits(now: Session, opened: OpenedDocument) {
     const ops = await takeEdits(now, opened);
-    const recalculation = now.page.sheet ? opened.engine.recalculate() : null;
+    const recalculation = now.page.sheet ? await opened.engine.recalculate() : null;
     if (recalculation) now.behind ||= showsOldResults(now, ops, recalculation);
-    const bytes = opened.engine.save(opened.password ?? undefined);
+    const bytes = await opened.engine.save(opened.password ?? undefined);
     if (!(await toFile(now, bytes))) return false;
     now.changes.editsSaved();
     wasSaved(now, bytes);
@@ -140,7 +137,7 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
       // The page counts them no more, and the save can fail.
       if (changes.dirty) host.onChanged();
     }
-    const { ops, refused } = changes.applyTo(opened.engine);
+    const { ops, refused } = await changes.applyTo(opened.engine);
     if (refused) now.dropped = now.behind = true;
     return ops;
   }
