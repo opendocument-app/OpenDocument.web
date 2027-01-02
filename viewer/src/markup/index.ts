@@ -6,4 +6,4 @@ export { overview } from './overview';
 export { shellPage, viewerPage } from './pages';
 export { panel } from './panel';
 export { sheetTabs } from './sheet-tabs';
-export { toolStrip } from './tool-strip';
+export { editStrip } from './edit-strip';

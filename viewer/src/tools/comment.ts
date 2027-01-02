@@ -1,12 +1,12 @@
 /* The strip a comment is typed into. A comment carries a name, which is asked
    here and kept in this browser. */
 import type { Controls } from '../common/controls';
-import type { DocumentFrame } from '../page/frame';
+import type { ToolFrame } from './view-context';
 import { readStored, store } from '../common/stored';
 
 const AUTHOR_KEY = 'odr-comment-author';
 
-export function createCommentForm({ need }: Controls, frame: DocumentFrame) {
+export function createCommentForm({ need }: Controls, frame: ToolFrame) {
   const form = need<HTMLFormElement>('comment');
   const text = need<HTMLInputElement>('comment-text');
   const author = need<HTMLInputElement>('comment-author');

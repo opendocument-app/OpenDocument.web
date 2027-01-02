@@ -1,12 +1,43 @@
 /*
   For an app without Tailwind: every style the viewer needs, for what is inside
-  of an element with the class `odr-viewer`. Nothing outside of it changes.
+  of an element with the class `odr-viewer`. Nothing outside of it changes. No
+  layers, so the styles that the app has for a whole element lose against these.
 */
-@layer theme, base, utilities;
+@layer theme;
 @import 'tailwindcss/theme.css' layer(theme);
 @import './theme.css';
+@import './shell.css';
 @source '..';
 
+.odr-viewer {
+  color: var(--md-on-surface);
+  line-height: 1.5;
+}
+.odr-viewer :where(*, ::before, ::after) {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+}
+.odr-viewer :where(button, input, select, textarea) {
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.odr-viewer :where(button, select) {
+  cursor: pointer;
+}
+.odr-viewer :where(svg, canvas) {
+  display: block;
+}
+.odr-viewer :where(ul, ol) {
+  list-style: none;
+}
+.odr-viewer [hidden] {
+  display: none !important;
+}
 .odr-viewer {
   @tailwind utilities;
 }

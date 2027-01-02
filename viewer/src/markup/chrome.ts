@@ -4,14 +4,12 @@
   apply; see `../document-view.ts`.
 */
 import { bar } from './bar';
-import { commentForm } from './comment-form';
+import { editStrip } from './edit-strip';
 import { findStrip } from './find-strip';
 import { html, type Html, type Translate } from './html';
 import { icon } from './icons';
 import { readStrip } from './read-strip';
-import { signaturePad } from './signature-pad';
 import { textSize } from './text-size';
-import { toolStrip } from './tool-strip';
 
 interface Props {
   class?: string;
@@ -32,9 +30,7 @@ export const chrome = (
 ${bar(t, { class: className, lead, trailing, end })}
 ${readStrip(t)}
 ${findStrip(t)}
-${toolStrip(t)}
-${commentForm(t)}
-${signaturePad(t)}
+${editStrip(t)}
 
 <!-- The way out of a slide show where the browser has no full screen for a
      page, as on an iPhone, which has no Escape key either. -->
@@ -50,18 +46,6 @@ ${signaturePad(t)}
 </button>
 
 ${textSize(t)}
-
-<!-- The palette of the colour tools, under the arrow that opened it: the
-     colours picked last, the colours on the page, the apps' forty, and the
-     browser's picker. The viewer fills it. -->
-<div
-  data-viewer-palette
-  hidden
-  role="dialog"
-  aria-label="${t('viewer.colors')}"
-  class="fixed z-50 w-[17.5rem] rounded-xl border border-outline-variant bg-surface p-3 shadow-lg"
->
-</div>
 
 <!-- What went wrong with an edit, and the one warning before edits nobody
      saved are thrown away. Above the notes, because it is news. -->
