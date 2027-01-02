@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, loadEngine, test, textOf } from './viewer';
+import { bytesOf, expect, loadEngine, test, textOf } from './viewer';
 
 test('edits a text, takes it back, and saves it', async ({ viewer }) => {
   await viewer.open('sample.odt');
@@ -52,25 +52,40 @@ for (const name of ['sample.ods', 'sample.xlsx']) {
   });
 }
 
-test('warns once before changes are dropped', async ({ viewer }) => {
+test('asks before changes are dropped', async ({ viewer }) => {
   await viewer.open('sample.odt');
   await viewer.el('pen').click();
   await viewer.typeAt('A sample document', 'Zebra');
   await expect(viewer.el('save')).toBeEnabled();
   await viewer.el('reset').click();
-  await expect(viewer.el('alert')).toContainText('never saved');
+  await viewer.answer('Cancel');
+  await expect(viewer.el('alert')).toBeHidden();
   await expect(viewer.el('filename')).toHaveText('sample.odt');
+  // Asking twice gives nothing up.
   await viewer.el('reset').click();
+  await viewer.el('reset').click();
+  await viewer.answer('Discard');
   await expect(viewer.el('actions')).toBeVisible();
   await expect(viewer.el('pen')).toBeHidden();
 
-  // Without a change there is nothing to warn about.
+  // Without a change there is nothing to ask about.
   await viewer.open('sample.odt');
   await viewer.el('reset').click();
   await expect(viewer.el('actions')).toBeVisible();
 });
 
-test('warns again once the warning is gone', async ({ viewer }) => {
+test('saves the changes, and then closes', async ({ viewer }) => {
+  await viewer.open('sample.odt');
+  await viewer.el('pen').click();
+  await viewer.typeAt('A sample document', 'Zebra');
+  await expect(viewer.el('save')).toBeEnabled();
+  await viewer.el('reset').click();
+  const [download] = await Promise.all([viewer.page.waitForEvent('download'), viewer.answer('Save')]);
+  expect(await textOf(await bytesOf(download), 'sample.odt')).toContain('Zebra');
+  await expect(viewer.el('actions')).toBeVisible();
+});
+
+test('takes a question that another message replaced as a no', async ({ viewer }) => {
   await viewer.open('sample.odt');
   await viewer.el('pen').click();
   await viewer.typeAt('A sample document', 'Zebra');
@@ -268,14 +283,13 @@ test('says why a save leaves out a formula that is still open', async ({ viewer 
   await expect(viewer.el('alert')).toContainText('formula');
 });
 
-test('warns before a cell that is still open is dropped', async ({ viewer }) => {
+test('asks before a cell that is still open is dropped', async ({ viewer }) => {
   await viewer.open('sample.csv');
   await viewer.el('pen').click();
   await viewer.document.locator('td').filter({ hasText: /\w/ }).nth(1).dblclick();
   await viewer.page.keyboard.type('Zebra');
   await viewer.el('reset').click();
-  await expect(viewer.el('alert')).toContainText('never saved');
-  await viewer.el('reset').click();
+  await viewer.answer('Discard');
   await expect(viewer.el('actions')).toBeVisible();
 });
 

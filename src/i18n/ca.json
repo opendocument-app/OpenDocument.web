@@ -353,7 +353,7 @@
     "notAPicture": "{name} no és una imatge que aquest navegador pugui llegir.",
     "couldNotSave": "No s'ha pogut desar {name}: {detail} Els canvis encara són aquí.",
     "editsDropped": "Alguns dels canvis no s’han pogut desar i s’han desfet.",
-    "unsavedWarning": "Aquest document té canvis que no s'han desat mai. Desa'ls, o repeteix el que acabes de fer per descartar-los.",
+    "unsavedWarning": "Aquest document té canvis que no s'han desat mai.",
     "changesKept": "S'han conservat els canvis sense desar de: {time}.",
     "changesNotKept": "Els canvis fets des de les {time} no s'han pogut conservar. Desa'n una còpia ara.",
     "changesNotRestored": "No s'han pogut restaurar els canvis sense desar.",

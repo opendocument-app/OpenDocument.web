@@ -353,7 +353,7 @@
     "notAPicture": "{name} is geen afbeelding die deze browser kan lezen.",
     "couldNotSave": "{name} kon niet worden opgeslagen – {detail} Je wijzigingen zijn er nog.",
     "editsDropped": "Sommige wijzigingen konden niet worden opgeslagen en zijn ongedaan gemaakt.",
-    "unsavedWarning": "Dit document heeft wijzigingen die nog niet zijn opgeslagen. Sla ze op, of herhaal wat je net deed om ze te verwerpen.",
+    "unsavedWarning": "Dit document heeft wijzigingen die nog niet zijn opgeslagen.",
     "changesKept": "Niet-opgeslagen wijzigingen van {time} zijn bewaard.",
     "changesNotKept": "Wijzigingen sinds {time} konden niet worden bewaard. Sla nu een kopie op.",
     "changesNotRestored": "De niet-opgeslagen wijzigingen konden niet worden hersteld.",

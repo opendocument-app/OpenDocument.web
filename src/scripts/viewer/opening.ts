@@ -45,8 +45,8 @@ export interface OpeningHost {
   show(html: string): void;
   /** Nothing opened. Without a failure, the user gave up. */
   onFailed(failure?: OpenFailure): void;
-  /** False where changes would be lost that the user did not give up yet. */
-  mayReplace(): Promise<boolean>;
+  /** False where the document has changes that the user wants to keep. */
+  mayGo(): Promise<boolean>;
   /** Stops the input of a page without changes; false where it has some. */
   holdStill(): Promise<boolean>;
   saveCopy(): void;
@@ -175,7 +175,7 @@ export function createOpening({ frame, session, alert, isActive }: ViewContext, 
     const before = session();
     const isTaken = () => before.checkpoint === kept.id;
     // A second press can come while the page is asked.
-    if (isTaken() || !(await host.mayReplace()) || isTaken()) return;
+    if (isTaken() || !(await host.mayGo()) || isTaken()) return;
     before.checkpoint = kept.id;
     /* A document that is open stays as it is. */
     const giveUp = (message?: string) => {
@@ -277,7 +277,7 @@ export function createOpening({ frame, session, alert, isActive }: ViewContext, 
     /** Back to the archive the open document came from. */
     async up() {
       const now = session();
-      if (now.parents.length && (await host.mayReplace())) void backToArchive(now);
+      if (now.parents.length && (await host.mayGo())) void backToArchive(now);
     },
     lookAgain,
     detach,

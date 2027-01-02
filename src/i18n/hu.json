@@ -353,7 +353,7 @@
     "notAPicture": "Ez a böngésző nem tudja képként beolvasni: {name}",
     "couldNotSave": "Nem sikerült menteni: {name} – {detail} A módosításai továbbra is megvannak.",
     "editsDropped": "Néhány módosítást nem sikerült menteni, ezért vissza lettek vonva.",
-    "unsavedWarning": "Ebben a dokumentumban nem mentett módosítások vannak. Mentse őket, vagy ha inkább elvetné őket, ismételje meg az előző műveletet.",
+    "unsavedWarning": "Ebben a dokumentumban nem mentett módosítások vannak.",
     "changesKept": "A nem mentett módosítások megmaradtak ({time}).",
     "changesNotKept": "A módosításokat nem sikerült megőrizni ettől kezdve: {time}. Mentsen most egy másolatot.",
     "changesNotRestored": "A nem mentett módosításokat nem sikerült visszaállítani.",

@@ -47,7 +47,8 @@ export interface ShellOptions {
 export interface Shell {
   /** Opens it in a tab of its own, or goes to the one that has the file. */
   open(request: OpenRequest): Promise<void>;
-  wouldDiscard(): Promise<boolean>;
+  /** Whether every document may go, after a question for each with changes. */
+  mayGo(): Promise<boolean>;
 }
 
 export function startShell({ stage, home: mountHome, mount, shown, opened }: ShellOptions): Shell {
@@ -103,14 +104,6 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
 
   /** Brings a document to the front, in the half last touched where two show. */
   function show(doc: Doc | null) {
-    warned.clear();
-    bring(doc);
-  }
-
-  /** The documents that said their changes would be lost, since the last tab. */
-  const warned = new Set<Doc>();
-
-  function bring(doc: Doc | null) {
     tabs.closeList();
     const before = active;
     if (before !== doc) before?.view.leave();
@@ -129,16 +122,7 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
     docs.filter((d) => !but.includes(d)).sort((a, b) => b.seen - a.seen)[0] ?? null;
 
   async function close(doc: Doc) {
-    const asks = await doc.view.wouldDiscard();
-    // Another press closed it meanwhile.
-    if (!docs.includes(doc)) return;
-    if (asks) {
-      // The question is in the bar, and the list would cover it.
-      if (doc !== active) show(doc);
-      else tabs.closeList();
-      return;
-    }
-    remove(doc);
+    if (await doc.view.mayGo()) remove(doc);
   }
 
   function remove(doc: Doc) {
@@ -261,7 +245,6 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
       },
       onDirty(dirty) {
         doc.dirty = dirty;
-        warned.delete(doc);
         tabs.paint();
       },
       onTouch: () => touched(doc),
@@ -277,6 +260,11 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
           const has = other === doc ? null : other.view.state().handle;
           if (has && (await handle.isSameEntry(has).catch(() => false))) other.view.detach();
         }
+      },
+      onAsk() {
+        // The question is in the bar, and the list would cover it.
+        if (doc !== active) show(doc);
+        else tabs.closeList();
       },
       onAlert: (message) => {
         active?.view.warn(message.includes(doc.name) ? message : `${doc.name}: ${message}`);
@@ -309,17 +297,11 @@ export function startShell({ stage, home: mountHome, mount, shown, opened }: She
 
   return {
     open,
-    async wouldDiscard() {
-      // Each says so once. Going to the next one keeps what was said.
+    async mayGo() {
       for (const doc of [...docs]) {
-        if (warned.has(doc) || !(await doc.view.wouldDiscard())) continue;
-        // Closed meanwhile.
-        if (!docs.includes(doc)) continue;
-        warned.add(doc);
-        if (doc !== active) bring(doc);
-        return true;
+        if (docs.includes(doc) && !(await doc.view.mayGo())) return false;
       }
-      return false;
+      return true;
     },
   };
 }

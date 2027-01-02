@@ -353,7 +353,7 @@
     "notAPicture": "Ní pictiúr é {name} is féidir leis an mbrabhsálaí seo a léamh.",
     "couldNotSave": "Níorbh fhéidir {name} a shábháil — {detail} Tá d'athruithe anseo fós.",
     "editsDropped": "Níorbh fhéidir cuid de na hathruithe a shábháil agus cealaíodh iad.",
-    "unsavedWarning": "Tá athruithe sa doiciméad seo nár sábháladh riamh. Sábháil iad, nó déan an rud a rinne tú díreach anois arís chun iad a chaitheamh uait.",
+    "unsavedWarning": "Tá athruithe sa doiciméad seo nár sábháladh riamh.",
     "changesKept": "Coinníodh athruithe gan sábháil ó {time}.",
     "changesNotKept": "Níorbh fhéidir athruithe ó {time} a choinneáil. Sábháil cóip anois.",
     "changesNotRestored": "Níorbh fhéidir na hathruithe gan sábháil a athchóiriú.",

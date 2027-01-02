@@ -353,7 +353,7 @@
     "notAPicture": "{name} is not a picture this browser can read.",
     "couldNotSave": "{name} could not be saved — {detail} Your changes are still here.",
     "editsDropped": "Some of your changes could not be saved and were taken back.",
-    "unsavedWarning": "This document has changes that were never saved. Save them, or repeat what you just did to drop them.",
+    "unsavedWarning": "This document has changes that were never saved.",
     "changesKept": "Unsaved changes from {time} were kept.",
     "changesNotKept": "Changes since {time} could not be kept. Save a copy now.",
     "changesNotRestored": "The unsaved changes could not be restored.",

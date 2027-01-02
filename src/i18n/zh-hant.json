@@ -353,7 +353,7 @@
     "notAPicture": "{name} 不是這個瀏覽器能讀取的圖片。",
     "couldNotSave": "無法儲存 {name} — {detail} 你的變更仍保留在這裡。",
     "editsDropped": "部分變更無法儲存，已被復原。",
-    "unsavedWarning": "這份文件有尚未儲存的變更。請儲存，或重複剛才的動作來捨棄變更。",
+    "unsavedWarning": "這份文件有尚未儲存的變更。",
     "changesKept": "已保留 {time} 的未儲存變更。",
     "changesNotKept": "無法保留 {time} 之後的變更。請立即儲存副本。",
     "changesNotRestored": "無法還原未儲存的變更。",

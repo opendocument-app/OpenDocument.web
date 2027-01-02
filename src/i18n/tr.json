@@ -353,7 +353,7 @@
     "notAPicture": "{name} bu tarayıcının okuyabildiği bir resim değil.",
     "couldNotSave": "{name} kaydedilemedi — {detail} Değişiklikleriniz hâlâ burada.",
     "editsDropped": "Bazı değişiklikler kaydedilemedi ve geri alındı.",
-    "unsavedWarning": "Bu belgede hiç kaydedilmemiş değişiklikler var. Bunları kaydedin ya da vazgeçmek için az önce yaptığınızı tekrarlayın.",
+    "unsavedWarning": "Bu belgede hiç kaydedilmemiş değişiklikler var.",
     "changesKept": "Kaydedilmemiş değişiklikler korundu ({time}).",
     "changesNotKept": "{time} sonrasındaki değişiklikler korunamadı. Şimdi bir kopya kaydedin.",
     "changesNotRestored": "Kaydedilmemiş değişiklikler geri yüklenemedi.",

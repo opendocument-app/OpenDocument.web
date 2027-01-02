@@ -353,7 +353,7 @@
     "notAPicture": "{name} nie jest obrazem, który ta przeglądarka potrafi odczytać.",
     "couldNotSave": "Nie udało się zapisać pliku {name} – {detail} Twoje zmiany nadal tu są.",
     "editsDropped": "Niektórych zmian nie udało się zapisać i zostały cofnięte.",
-    "unsavedWarning": "Ten dokument ma niezapisane zmiany. Zapisz je albo powtórz ostatnią czynność, aby je odrzucić.",
+    "unsavedWarning": "Ten dokument ma niezapisane zmiany.",
     "changesKept": "Zachowano niezapisane zmiany ({time}).",
     "changesNotKept": "Nie udało się zachować zmian od: {time}. Zapisz teraz kopię.",
     "changesNotRestored": "Nie udało się przywrócić niezapisanych zmian.",

@@ -353,7 +353,7 @@
     "notAPicture": "{name} är inte en bild som den här webbläsaren kan läsa.",
     "couldNotSave": "{name} kunde inte sparas – {detail} Dina ändringar finns kvar.",
     "editsDropped": "Vissa ändringar kunde inte sparas och har ångrats.",
-    "unsavedWarning": "Dokumentet har ändringar som aldrig sparats. Spara dem, eller upprepa det du just gjorde för att förkasta dem.",
+    "unsavedWarning": "Dokumentet har ändringar som aldrig sparats.",
     "changesKept": "Osparade ändringar från {time} har behållits.",
     "changesNotKept": "Ändringar sedan {time} kunde inte behållas. Spara en kopia nu.",
     "changesNotRestored": "De osparade ändringarna kunde inte återställas.",

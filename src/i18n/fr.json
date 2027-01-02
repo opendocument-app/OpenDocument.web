@@ -353,7 +353,7 @@
     "notAPicture": "{name} n'est pas une image que ce navigateur peut lire.",
     "couldNotSave": "Impossible d'enregistrer {name} — {detail} Vos modifications sont toujours là.",
     "editsDropped": "Certaines de vos modifications n’ont pas pu être enregistrées et ont été annulées.",
-    "unsavedWarning": "Ce document contient des modifications non enregistrées. Enregistrez-les, ou répétez votre dernière action pour les abandonner.",
+    "unsavedWarning": "Ce document contient des modifications non enregistrées.",
     "changesKept": "Les modifications non enregistrées ont été conservées ({time}).",
     "changesNotKept": "Les modifications depuis {time} n'ont pas pu être conservées. Enregistrez une copie maintenant.",
     "changesNotRestored": "Les modifications non enregistrées n'ont pas pu être restaurées.",
