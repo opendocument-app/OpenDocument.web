@@ -1,89 +1,15 @@
 ---
-/*
-  Everything of an open document but the document: the bar, the strips under
-  it, and the popups. The parts hide themselves until the document says they
-  apply; see `src/scripts/viewer/document-view.ts`.
-*/
-import Bar from './Bar.astro';
-import CommentForm from './CommentForm.astro';
-import FindStrip from './FindStrip.astro';
-import ReadStrip from './ReadStrip.astro';
-import SignaturePad from './SignaturePad.astro';
-import TextSize from './TextSize.astro';
-import ToolStrip from './ToolStrip.astro';
-import Icon from '../Icon.astro';
+/* What is around an open document, with the page's own parts in its bar. */
 import { pageContext } from '../../i18n';
-
-const { t } = pageContext(Astro.url);
+import { chrome } from '../../scripts/viewer/markup/chrome';
+import { Html } from '../../scripts/viewer/markup/html';
 
 interface Props {
   class?: string;
 }
-const {
-  class: className = 'border-b border-outline-variant bg-surface-container px-4 py-2.5',
-} = Astro.props;
+const { t } = pageContext(Astro.url);
+const slot = async (name: string) => new Html(Astro.slots.has(name) ? await Astro.slots.render(name) : '');
+const [lead, trailing, end] = await Promise.all(['lead', 'trailing', 'end'].map(slot));
 ---
 
-<Bar class={className}>
-  <slot name="lead" slot="lead" />
-  <slot name="trailing" slot="trailing" />
-  <slot name="end" slot="end" />
-</Bar>
-<ReadStrip />
-<FindStrip />
-<ToolStrip />
-<CommentForm />
-<SignaturePad />
-
-<!-- The way out of a slide show where the browser has no full screen for a
-     page, as on an iPhone, which has no Escape key either. -->
-<button
-  data-viewer-present-stop
-  hidden
-  type="button"
-  title={t('viewer.endShowShortcut')}
-  aria-label={t('viewer.endShow')}
-  class="fixed right-3 top-3 z-[60] flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white"
->
-  <Icon name="close" class="h-5 w-5" />
-</button>
-
-<TextSize />
-
-<!-- The palette of the colour tools, under the arrow that opened it: the
-     colours picked last, the colours on the page, the apps' forty, and the
-     browser's picker. The viewer fills it. -->
-<div
-  data-viewer-palette
-  hidden
-  role="dialog"
-  aria-label={t('viewer.colors')}
-  class="fixed z-50 w-[17.5rem] rounded-xl border border-outline-variant bg-surface p-3 shadow-lg"
->
-</div>
-
-<!-- What went wrong with an edit, and the one warning before edits nobody
-     saved are thrown away. Above the notes, because it is news. -->
-<p
-  data-viewer-alert
-  hidden
-  class="shrink-0 border-b border-outline-variant px-4 py-2 text-xs leading-relaxed"
->
-</p>
-
-<!-- The formula cells the page could not compute after an edit; stays up
-     while there are any. -->
-<p
-  data-viewer-stale
-  hidden
-  class="shrink-0 border-b border-outline-variant bg-surface-variant/40 px-4 py-2 text-xs leading-relaxed text-on-surface-variant"
->
-</p>
-
-<!-- Only ever shown for a sheet the cell budget cut; see `viewer/sheet-notes.ts`. -->
-<p
-  data-viewer-cut
-  hidden
-  class="shrink-0 border-b border-outline-variant bg-surface-variant/40 px-4 py-2 text-xs leading-relaxed text-on-surface-variant"
->
-</p>
+<Fragment set:html={chrome(t, { class: Astro.props.class, lead, trailing, end }).toString()} />

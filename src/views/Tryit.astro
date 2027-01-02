@@ -7,11 +7,11 @@
 */
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
-import Panel from '../components/viewer/Panel.astro';
 import Chrome from '../components/viewer/Chrome.astro';
-import Overview from '../components/viewer/Overview.astro';
-import SheetTabs from '../components/viewer/SheetTabs.astro';
 import { pageContext } from '../i18n';
+import { overview } from '../scripts/viewer/markup/overview';
+import { panel } from '../scripts/viewer/markup/panel';
+import { sheetTabs } from '../scripts/viewer/markup/sheet-tabs';
 
 const { t, home } = pageContext(Astro.url);
 ---
@@ -47,16 +47,14 @@ const { t, home } = pageContext(Astro.url);
     <!-- `min-h-0` or the flex item refuses to shrink below the frame's content
          and the bar is pushed off the top. -->
     <main id="main" class="min-h-0 flex-1">
-      <Panel class="flex h-full p-4 sm:p-6" zoneClass="h-full w-full" />
+      <Fragment set:html={panel(t, { class: 'flex h-full p-4 sm:p-6', zoneClass: 'h-full w-full' }).toString()} />
 
       <!-- Shown once something rendered; the frame takes what the bar left. -->
       <div data-viewer-result hidden class="h-full">
-        <Overview>
-          <div data-viewer-frame-host class="h-full min-w-0 flex-1 bg-surface-container"></div>
-        </Overview>
+        <Fragment set:html={overview(t).toString()} />
       </div>
     </main>
-    <SheetTabs />
+    <Fragment set:html={sheetTabs(t).toString()} />
   </div>
 </Base>
 
