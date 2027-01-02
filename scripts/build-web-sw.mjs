@@ -38,6 +38,7 @@ const files = [
   join(dist, 'icon-512.png'),
   join(dist, 'icon-maskable-512.png'),
   ...(await filesIn(join(dist, '_astro'))),
+  ...(await filesIn(join(dist, 'web-workers'))),
   // The type declarations are for developers, not for the page.
   ...(await filesIn(join(dist, 'odr', odrVersion))).filter((f) => !f.endsWith('.d.ts')),
 ].sort();

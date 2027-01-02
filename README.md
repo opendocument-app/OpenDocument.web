@@ -84,7 +84,10 @@ built in English and switches to the browser's language when it starts.
   `'unsafe-inline'`.** The renderer writes its editor scripts inline into the
   frame, and a frame with an opaque origin cannot load hashed or `'self'`
   scripts.
-- **Caching:** `/_astro/**` and `/odr/<version>/**` are immutable; `/odr/index.js`
+- **The workers are served from `/web-workers/`**, because the service worker of
+  `/web` answers only for what starts with its scope. Elsewhere, the app would
+  not open a document offline.
+- **Caching:** `/_astro/**`, `/web-workers/**` and `/odr/<version>/**` are immutable; `/odr/index.js`
   (a forwarder to the current version) is `no-store`; the service worker and
   manifest are `no-cache`.
 - **`/app-ads.txt` must stay at the domain root.** It carries the AdMob

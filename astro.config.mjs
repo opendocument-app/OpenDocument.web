@@ -34,6 +34,9 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+    // A service worker answers only for workers inside its scope, which is
+    // `/web` and everything that starts like it.
+    worker: { rolldownOptions: { output: { entryFileNames: 'web-workers/[name].[hash].js' } } },
     define: { __ODR_VERSION__: JSON.stringify(odrVersion) },
   },
 });
