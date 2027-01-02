@@ -28,6 +28,9 @@ mountViewer({ root, platform: browserPlatform({ engineUrl: '/odr/index.js' }) })
 - **Only the tools**, over a page that the app shows and saves itself:
   `editStrip` of `markup` and `createEditStrip` of `tools`. The app passes the
   calls on to `odr.*` in the page, and tells the strip what the page reports.
+- **Only a document**, in a window of the app: `createDocumentView` and
+  `createPanel` of `document`, with the markup of `chrome`, `overview` and
+  `sheetTabs`. `run` takes what a menu of the app asks for.
 - **Languages:** `addStrings(await languages.de())`, before the markup is made.
 
 ## Folders

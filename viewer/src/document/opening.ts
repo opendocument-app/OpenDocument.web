@@ -4,7 +4,6 @@
   overtaken by the next sees that and stops.
 */
 import type { View } from '@opendocument/odr-core';
-import type { ReadingPosition } from '@opendocument/odr-core/page';
 import { shortTime } from '../common/files';
 import { t } from '../common/strings';
 import { entryName, readEntry } from './archive';
@@ -21,8 +20,7 @@ import type { DocumentContext } from './context';
 interface Load extends OpenRequest {
   parents?: ArchiveStep[];
   kept?: HeldCheckpoint;
-  /** Where the reader was, or the entry they came from. */
-  position?: ReadingPosition | null;
+  /** The entry the reader came from. */
   entry?: string;
 }
 
@@ -43,7 +41,7 @@ export interface OpeningHost {
 }
 
 export function createOpening(context: DocumentContext, panel: Panel, host: OpeningHost) {
-  const { frame, session, alert, isActive, platform: { loadEngine, files, checkpoints } } = context;
+  const { frame, session, alert, isActive, platform: { loadEngine, files, checkpoints, display } } = context;
 
   async function load(request: Load) {
     const { name, origin = null, kept, parents = [] } = request;
@@ -71,6 +69,7 @@ export function createOpening(context: DocumentContext, panel: Panel, host: Open
         odr,
         bytes,
         name,
+        display,
         keptKind: kept?.kind,
         askPassword(wrong) {
           // An archive entry asks while the archive's page is still up.
@@ -142,7 +141,14 @@ export function createOpening(context: DocumentContext, panel: Panel, host: Open
       return;
     }
     const { bytes, mimeType } = entry;
-    if (save) return files.download(bytes, name, mimeType || 'application/octet-stream');
+    if (save) {
+      try {
+        await files.download(bytes, name, mimeType || 'application/octet-stream');
+      } catch (e: any) {
+        alert.show({ message: t('viewer.couldNotSave', { name, detail: e?.message || t('viewer.unknownError') }) });
+      }
+      return;
+    }
     if (!(await detectedType(await loadEngine(), bytes, name))?.capabilities.translateHtml) {
       return alert.warn(t('viewer.cannotShowEntry', { name }));
     }

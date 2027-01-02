@@ -4,6 +4,7 @@
   new frame goes to where the reader was: the page of a pdf, the line at
   the top of a text.
 */
+import type { OpenOptions } from '@opendocument/odr-core';
 import { num, t } from '../common/strings';
 import { keepFocus } from '../common/controls';
 import { keepPaged, pagedLayout } from './paged-layout';
@@ -61,10 +62,17 @@ export function createPaging({ controls: { need, all }, frame, session, alert, p
     }
   }
 
-  async function reopen(now: Session, on: boolean) {
+  /** Renders the document again, with `options` from now on. Not over a change. */
+  async function renderWith(options: OpenOptions) {
+    const now = session();
+    Object.assign(now.opened!.options, options);
+    await reopen(now, now.paged, ({ changes }) => !changes.dirty);
+  }
+
+  async function reopen(now: Session, on: boolean, may = mayTurn) {
     const opened = now.opened!;
     const { latest } = opened;
-    const isStill = () => session() === now && mayTurn(now) && opened.latest === latest;
+    const isStill = () => session() === now && may(now) && opened.latest === latest;
     const odr = await platform.loadEngine();
     const layout = (paged: boolean) => ({
       ...opened.options,
@@ -101,10 +109,11 @@ export function createPaging({ controls: { need, all }, frame, session, alert, p
       Object.assign(opened, { engine, base: latest });
       now.changes.startAnew();
     }
-    keepPaged(now.kind.paged!, on);
+    if (on !== now.paged) keepPaged(now.kind.paged!, on);
     now.paged = on;
-    Object.assign(now.page, { index: 0, count: 0, canUndo: false, canRedo: false });
-    now.next.position = position;
+    Object.assign(now.page, { index: 0, count: 0, canUndo: false, canRedo: false, tool: null, drawing: null });
+    now.next = { edit: now.page.modeOn && now.can.edit, position, entry: null };
+    if (now.can.edit) now.page.modeOn = false;
     host.remount(html);
   }
 
@@ -128,5 +137,5 @@ export function createPaging({ controls: { need, all }, frame, session, alert, p
     b.addEventListener('click', () => frame.call('setPage', session().page.index + Number(b.dataset.viewerPageStep)));
   }
 
-  return { paint, recount };
+  return { paint, recount, renderWith };
 }

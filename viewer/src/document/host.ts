@@ -3,8 +3,9 @@
   files, and a place for changes nobody saved. `browser/platform.ts` answers for
   a web page.
 */
+import type { FileTypeInfo, HtmlConfig } from '@opendocument/odr-core';
 import type { ReadingPosition } from '@opendocument/odr-core/page';
-import type { Engine } from './engine';
+import type { Engine, Types } from './engine';
 import type { OpenRequest } from './open-request';
 
 export interface Platform {
@@ -13,7 +14,20 @@ export interface Platform {
   files: Files;
   /** Null keeps no unsaved changes. */
   checkpoints: Checkpoints | null;
+  /** What the app shows in another way than the viewer does. Asked as a
+      document opens, and again by `reload`. */
+  display?(info: FileTypeInfo | undefined, odr: Types): HtmlConfig;
+  /** Without it, a link opens in a tab of its own. */
+  openLink?(href: string): void;
+  /** Without it, the bar over the document asks. */
+  askToSave?(name: string): Promise<Answer>;
+  /** Prints the markup in a window of the app, and gives what to tell the user
+      where that failed. Without it, the frame prints itself. */
+  print?(name: string, markup: () => Promise<string>): Promise<string | void>;
 }
+
+/** What to do with changes nobody saved. */
+export type Answer = 'save' | 'discard' | 'cancel';
 
 /** Where a file is, as the app knows it: a handle of the browser, or a path. */
 export type Place = NonNullable<unknown>;
@@ -40,13 +54,18 @@ export interface Files {
   choose: ((multiple: boolean) => Promise<OpenRequest[] | null>) | null;
   /** The place of something dropped. Called during the drop. */
   placeOf(item: DataTransferItem): Promise<Place | null>;
-  /** Asks where a document goes. Null: nowhere but a copy. Called in a click. */
-  pick(name: string, mime: string): Promise<{ place: Place; name: string } | null | 'cancelled'>;
+  /** Asks where a document goes, which is at `from` now. Null: nowhere but a
+      copy. `refused` says why it cannot go there. Called in a click. */
+  pick(
+    name: string,
+    mime: string,
+    from: Place | null,
+  ): Promise<{ place: Place; name: string } | { refused: string } | null | 'cancelled'>;
   /** Gives the file as it is after that. `changed`: something else changed it
       since `origin`, and nothing was saved. */
   write(bytes: Uint8Array, target: Target, mime: string): Promise<Origin | null | 'changed'>;
   /** Gives the user a copy. */
-  download(bytes: Uint8Array, name: string, mime: string): void;
+  download(bytes: Uint8Array, name: string, mime: string): void | Promise<void>;
   /** The file as it is now; null where the user or the disk refuses it. */
   look(place: Place): Promise<Origin | null>;
   isSame(a: Place, b: Place): Promise<boolean>;

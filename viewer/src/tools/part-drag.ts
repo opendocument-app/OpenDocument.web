@@ -17,11 +17,14 @@ const HOLD = 450;
 export function createPartDrag({ list, items, onStart, onDrop }: PartDragOptions) {
   let drag: { from: number; gap: number; pointer: number; line: HTMLElement } | null = null;
   let dropped = false;
+  /** Lets go of the press before, which is no drag yet. */
+  let letGo = () => {};
 
   function pick(from: number, down: PointerEvent) {
     dropped = false;
     const item = items()[from];
     if (!item || drag || down.button !== 0) return;
+    letGo();
     const { clientX: x, clientY: y, pointerId } = down;
     const touch = down.pointerType === 'touch';
     let at = { x, y };
@@ -90,6 +93,7 @@ export function createPartDrag({ list, items, onStart, onDrop }: PartDragOptions
       drag = null;
       item.classList.remove('opacity-50');
     };
+    letGo = stop;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', stop);

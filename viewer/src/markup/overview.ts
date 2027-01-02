@@ -40,7 +40,21 @@ export const overview = (t: Translate, { class: className = 'h-full' }: Props = 
     >
     </ol>
   </aside>
-  <div data-viewer-frame-host class="h-full min-w-0 flex-1 bg-surface-container"></div>
+  <div data-viewer-slide-show class="h-full min-w-0 flex-1 bg-surface-container">
+    <div data-viewer-frame-host class="h-full"></div>
+    <!-- The way out of a slide show where the browser has no full screen for a
+         page, as on an iPhone, which has no Escape key either. -->
+    <button
+      data-viewer-present-stop
+      hidden
+      type="button"
+      title="${t('viewer.endShowShortcut')}"
+      aria-label="${t('viewer.endShow')}"
+      class="fixed right-3 top-3 z-[60] flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white"
+    >
+      ${icon('close', 'h-5 w-5')}
+    </button>
+  </div>
 </div>
 
 <div

@@ -91,8 +91,27 @@ export function createCheckpointing(context: DocumentContext, saveCopy: () => vo
     }, { signal });
   }
 
+  /* Keeps the changes as `id`, for another window to restore. False where the
+     engine refused some, or they did not come to rest. */
+  async function keepAs(id: string) {
+    const told = ({ job }: Snapshot) => JSON.stringify([job.edits, job.marks]);
+    let shot = await read();
+    // What was under way as the input stopped can still arrive.
+    for (let i = 0; shot && i < 5; i++) {
+      const made = await maker!.make(shot.job);
+      if (!made.whole) break;
+      await checkpoints!.store({ ...shot.about, id, time: Date.now() }, made.bytes);
+      const now = await read();
+      if (now && told(now) === told(shot)) return true;
+      shot = now;
+    }
+    await checkpoints!.discard(id);
+    return false;
+  }
+
   return {
     changesOf,
+    keepAs,
     /** The changes are others now, or gone. */
     changed() {
       if (!isOn) return;

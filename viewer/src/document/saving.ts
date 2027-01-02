@@ -33,8 +33,14 @@ export interface SavingHost {
 
 export function createSaving({ controls, frame, session, alert, paint, platform: { files } }: DocumentContext, host: SavingHost) {
   const saveBtn = controls.need<HTMLButtonElement>('save');
-  /** One save after the other: each starts with what the engine has. */
-  let last: Promise<void> = Promise.resolve();
+  let last: Promise<unknown> = Promise.resolve();
+
+  /** One save or print after the other: each starts with what the engine has. */
+  function alone<T>(job: () => Promise<T>): Promise<T> {
+    const done = last.then(job);
+    last = done.catch(() => {});
+    return done;
+  }
 
   /*
     A new document has no file yet. Its first save asks
@@ -43,8 +49,12 @@ export function createSaving({ controls, frame, session, alert, paint, platform:
   */
   async function choosePlace(now: Session, elsewhere: boolean) {
     if (now.place && !elsewhere) return true;
-    const picked = await files.pick(now.name, now.opened!.mime);
+    const picked = await files.pick(now.name, now.opened!.mime, now.place);
     if (picked === 'cancelled' || session() !== now) return false;
+    if (picked && 'refused' in picked) {
+      alert.show({ message: picked.refused });
+      return false;
+    }
     now.place = picked && picked.place;
     if (!picked) return true;
     now.name = picked.name;
@@ -58,14 +68,7 @@ export function createSaving({ controls, frame, session, alert, paint, platform:
   async function save(elsewhere = false) {
     const now = session();
     if (!now.opened || !(await choosePlace(now, elsewhere))) return false;
-    let saved = false;
-    last = last
-      .then(async () => {
-        if (session() === now) saved = await write(now, now.opened!);
-      })
-      .catch((e) => console.warn(e));
-    await last;
-    return saved;
+    return alone(async () => session() === now && write(now, now.opened!));
   }
 
   async function write(now: Session, opened: OpenedDocument) {
@@ -102,9 +105,7 @@ export function createSaving({ controls, frame, session, alert, paint, platform:
     frame stays, with its scroll and its selection.
   */
   async function writeEdits(now: Session, opened: OpenedDocument) {
-    const ops = await takeEdits(now, opened);
-    const recalculation = now.page.sheet ? await opened.engine.recalculate() : null;
-    if (recalculation) now.behind ||= showsOldResults(now, ops, recalculation);
+    const recalculation = await bringUp(now, opened);
     const bytes = await opened.engine.save(opened.password ?? undefined);
     if (!(await toFile(now, bytes))) return false;
     now.changes.editsSaved();
@@ -115,6 +116,14 @@ export function createSaving({ controls, frame, session, alert, paint, platform:
     // else the new page says it, once it is ready
     if (now.behind) host.showDropped();
     return true;
+  }
+
+  /* The engine has what the page has, and its formula cells computed. */
+  async function bringUp(now: Session, opened: OpenedDocument) {
+    const ops = await takeEdits(now, opened);
+    const recalculation = now.page.sheet ? await opened.engine.recalculate() : null;
+    if (recalculation) now.behind ||= showsOldResults(now, ops, recalculation);
+    return recalculation;
   }
 
   /*
@@ -164,7 +173,7 @@ export function createSaving({ controls, frame, session, alert, paint, platform:
     if (now.changes.dirty) host.onChanged();
   }
 
-  return { save: () => save(), saveCopy: () => save(true) };
+  return { save: () => save(), saveCopy: () => save(true), alone, bringUp };
 }
 
 /*

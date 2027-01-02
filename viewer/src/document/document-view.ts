@@ -8,13 +8,14 @@
   `paint` shows the session on every control.
 */
 import type { View } from '@opendocument/odr-core';
-import type { EditingCapabilities, PageCapabilities } from '@opendocument/odr-core/page';
+import type { EditingCapabilities, PageCapabilities, ReadingPosition } from '@opendocument/odr-core/page';
 import { t } from '../common/strings';
 import { createAlert, type Action } from '../tools/alert';
 import { createBar } from './bar';
 import { createCheckpointing, type HeldCheckpoint } from './checkpointing';
 import type { DocumentContext } from './context';
-import type { Checkpoint, Origin, Place, Platform } from './host';
+import { typeInfo } from './engine';
+import type { Answer, Checkpoint, Origin, Place, Platform } from './host';
 import type { Controls } from '../common/controls';
 import { createEditStrip } from '../tools/edit-strip';
 import { createFrame } from '../page/frame';
@@ -24,6 +25,7 @@ import { createOpening } from './opening';
 import { createOverview } from './overview';
 import { createPaging } from './paging';
 import type { Panel } from './panel';
+import { createMarkupPrinting } from './markup-printing';
 import { createPrinting } from '../tools/printing';
 import { createReading } from '../tools/reading';
 import { refusalOf } from '../tools/refusals';
@@ -58,7 +60,24 @@ export interface DocumentHost {
   onAsk(): void;
   /** It says something while its bar does not show. */
   onAlert(message: string): void;
+  /** Ctrl+Tab in the document, and back with Shift. */
+  onNext?(step: 1 | -1): void;
 }
+
+/** What a menu of the app does with the document. */
+export type Command =
+  | 'save'
+  | 'save-as'
+  | 'print'
+  | 'find'
+  | 'find-next'
+  | 'find-previous'
+  | 'edit-mode'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'zoom-fit'
+  | 'text-larger'
+  | 'text-smaller';
 
 export interface DocumentViewOptions {
   controls: Controls;
@@ -84,6 +103,18 @@ export interface DocumentView {
   lookAgain(request: OpenRequest): Promise<void>;
   /** Another document takes its file: a save asks for another place. */
   detach(): void;
+  /** Does nothing where the document does not take it. */
+  run(command: Command): void;
+  focus(): void;
+  position(): Promise<ReadingPosition | null>;
+  /** Shows the document as `Platform.display` says now. False where it has
+      changes: it stays as it is. */
+  reload(): Promise<boolean>;
+  /** Keeps the changes as that checkpoint, for another window to restore. Null
+      where there are none, and false where they cannot be kept. */
+  keepAs(id: string): Promise<boolean | null>;
+  /** Keeps the changes now, as the window goes to the back. */
+  keep(): void;
   /** The document goes out of sight. */
   leave(): void;
   dispose(): void;
@@ -126,7 +157,6 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     startSlide: async () => (current.page.modeOn ? frame.ask('editing.currentSlide') : null),
     onStart: () => reading.stop(),
   }, signal);
-  const printing = createPrinting(context);
 
   const strip = createEditStrip(context);
   const sheetTabs = createSheetTabs(context);
@@ -166,6 +196,9 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     holdStill,
     saveCopy,
   });
+  const printing = platform.print
+    ? createMarkupPrinting(context, platform.print, { ...saving, renderAgain })
+    : createPrinting(context);
   const bar = createBar(context, {
     state: () => ({
       hasVoices: reading.hasVoices(),
@@ -174,7 +207,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     }),
     toggleMode: () => setMode(!current.page.modeOn),
     save: () => void saving.save(),
-    print: printing.start,
+    print: () => void printing.start(),
     up: opening.up,
     close: host.onClose,
   });
@@ -266,7 +299,8 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     const changed = await hasChanges(now);
     if (current !== now) return false;
     if (!changed) return true;
-    const answer = await askToSave();
+    if (platform.askToSave) host.onAsk();
+    const answer = await (platform.askToSave?.(now.name) ?? askToSave());
     if (answer === 'cancel' || current !== now) return false;
     if (answer === 'discard') return true;
     // What was typed while the file was written, or a formula half typed, stays.
@@ -274,8 +308,8 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   }
 
   function askToSave() {
-    return new Promise<'save' | 'discard' | 'cancel'>((resolve) => {
-      const answer = (label: string, value: 'save' | 'discard' | 'cancel'): Action => [
+    return new Promise<Answer>((resolve) => {
+      const answer = (label: string, value: Answer): Action => [
         t(label),
         () => {
           resolve(value);
@@ -490,7 +524,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
       },
       linkPress({ kind, href, save, name }) {
         if (kind === 'entry') void opening.openEntry(href, save, name ?? '');
-        else openLink(href);
+        else (platform.openLink ?? openLink)(href);
       },
       error: ({ code, message }) => console.warn(`renderer error ${code}: ${message}`),
     },
@@ -509,7 +543,8 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
       find() {
         if (current.page.search) search.open();
       },
-      print: printing.start,
+      next: ({ step }) => host.onNext?.(step),
+      print: () => void printing.start(),
       printed() {
         printing.done();
         paint();
@@ -524,12 +559,65 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     },
   );
 
+  function run(command: Command) {
+    const { page, can } = current;
+    // Nothing is open, or not yet.
+    if (!page.ready) return;
+    switch (command) {
+      case 'save':
+      case 'save-as':
+        if (can.edit || can.mark) void (command === 'save' ? saving.save() : saving.saveCopy());
+        break;
+      case 'print':
+        void printing.start();
+        break;
+      case 'find':
+        if (page.search) search.open();
+        break;
+      case 'find-next':
+      case 'find-previous':
+        if (page.search) search.step(command === 'find-next' ? 1 : -1);
+        break;
+      case 'edit-mode':
+        if (can.edit || can.mark) setMode(!page.modeOn);
+        break;
+      case 'zoom-in':
+      case 'zoom-out':
+        zoom.step(command === 'zoom-in' ? 1 : -1);
+        break;
+      case 'zoom-fit':
+        zoom.fit();
+        break;
+      case 'text-larger':
+      case 'text-smaller':
+        if (textSize.scale() !== null) textSize.step(command === 'text-larger' ? 1 : -1);
+        break;
+    }
+  }
+
+  async function reload() {
+    const now = current;
+    const { opened, can } = now;
+    if (!opened || !platform.display) return true;
+    const mounted = frame.current();
+    if (now.changes.dirty || (can.edit && !(await holdStill()))) return false;
+    try {
+      const odr = await platform.loadEngine();
+      if (current !== now) return true;
+      await paging.renderWith(platform.display(typeInfo(odr, opened.engine.fileType), odr));
+    } finally {
+      // Another frame is there now, unless that failed.
+      if (mounted) mounted.inert = false;
+    }
+    return true;
+  }
+
   if (takesPrintKey) {
     document.addEventListener('keydown', (e) => {
       const isPrint = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p';
       if (!isPrint || !isActive() || !current.page.ready) return;
       e.preventDefault();
-      printing.start();
+      void printing.start();
     }, { signal });
   }
   window.addEventListener('pagehide', () => close(true), { signal });
@@ -556,6 +644,12 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     }),
     lookAgain: opening.lookAgain,
     detach: opening.detach,
+    run,
+    focus: frame.focus,
+    position: () => frame.ask('getPosition').catch(() => null),
+    reload,
+    keepAs: (id) => saving.alone(async () => ((await hasChanges(current)) ? checkpoints.keepAs(id) : null)),
+    keep: checkpoints.now,
     leave() {
       strip.closeSignature();
       slideShow.end();

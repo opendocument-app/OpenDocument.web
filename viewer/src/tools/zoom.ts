@@ -14,24 +14,21 @@ export function createZoom({ need }: Controls, frame: DocumentFrame) {
   const outBtn = need<HTMLButtonElement>('zoom-out');
   const inBtn = need<HTMLButtonElement>('zoom-in');
   const level = need<HTMLButtonElement>('zoom-level');
-  /** 1 is actual size. */
-  let zoom = 1;
-
   function show(to: number) {
-    zoom = to;
     level.textContent = `${Math.round(to * 100)}%`;
     outBtn.disabled = to <= MIN;
     inBtn.disabled = to >= MAX;
     bar.hidden = false;
   }
 
-  /* Shown at once, so quick presses each take a step; the page's `zoomChange`
-     confirms it. */
+  /* From where the page is, so quick presses each take a step. */
   function step(direction: number) {
-    show(Math.min(MAX, Math.max(MIN, direction > 0 ? zoom * STEP : zoom / STEP)));
-    frame.call('setZoom', zoom);
+    frame.inTurn(async () => {
+      const zoom = await frame.ask('getZoom');
+      frame.call('setZoom', Math.min(MAX, Math.max(MIN, direction > 0 ? zoom * STEP : zoom / STEP)));
+    });
   }
-  const fit = () => frame.call('resetZoom');
+  const fit = () => frame.inTurn(async () => frame.call('resetZoom'));
 
   inBtn.addEventListener('click', () => step(1));
   outBtn.addEventListener('click', () => step(-1));
