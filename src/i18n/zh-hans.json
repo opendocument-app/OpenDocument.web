@@ -353,7 +353,7 @@
     "notAPicture": "{name} 不是此浏览器能读取的图片。",
     "couldNotSave": "无法保存 {name} — {detail} 你的修改仍然保留。",
     "editsDropped": "部分更改无法保存，已被撤销。",
-    "unsavedWarning": "此文档有尚未保存的修改。请保存，或者重复刚才的操作以放弃修改。",
+    "unsavedWarning": "此文档有尚未保存的修改。",
     "changesKept": "已保留 {time} 的未保存修改。",
     "changesNotKept": "无法保留 {time} 之后的修改。请立即保存副本。",
     "changesNotRestored": "无法恢复未保存的更改。",

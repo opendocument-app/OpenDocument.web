@@ -120,9 +120,6 @@ export interface Session {
   wentStale: boolean;
   /** Edits were refused, and the user has not read so yet. */
   dropped: boolean;
-  /** The user was told that a close loses the changes, so the next one goes
-      through. */
-  warned: boolean;
   /** For the next frame, once it reports in. */
   next: { edit: boolean; position: ReadingPosition | null; entry: string | null };
 }
@@ -164,7 +161,6 @@ export const newSession = (about: Partial<Session> = {}): Session => ({
   behind: false,
   wentStale: false,
   dropped: false,
-  warned: false,
   next: { edit: false, position: null, entry: null },
   ...about,
 });

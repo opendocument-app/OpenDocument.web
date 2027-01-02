@@ -353,7 +353,7 @@
     "notAPicture": "{name} bukan gambar yang dapat dibaca browser ini.",
     "couldNotSave": "{name} tidak dapat disimpan — {detail} Perubahan Anda masih ada di sini.",
     "editsDropped": "Beberapa perubahan tidak dapat disimpan dan telah dibatalkan.",
-    "unsavedWarning": "Dokumen ini memiliki perubahan yang belum disimpan. Simpan perubahan itu, atau ulangi tindakan Anda barusan untuk membuangnya.",
+    "unsavedWarning": "Dokumen ini memiliki perubahan yang belum disimpan.",
     "changesKept": "Perubahan yang belum disimpan dari {time} tetap ada.",
     "changesNotKept": "Perubahan sejak {time} tidak dapat dipertahankan. Simpan salinan sekarang.",
     "changesNotRestored": "Perubahan yang belum disimpan tidak dapat dipulihkan.",

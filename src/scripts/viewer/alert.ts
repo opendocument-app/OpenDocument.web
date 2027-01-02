@@ -15,6 +15,8 @@ export interface Said {
   tone?: 'error' | 'warn';
   actions?: Action[];
   topic?: Topic;
+  /** It went, answered or not. */
+  onGone?: () => void;
 }
 
 const TONES = {
@@ -42,9 +44,11 @@ export function createAlert({ need }: Controls, onSaid: (said: Said) => void) {
 
   function clear() {
     window.clearTimeout(timer);
+    const gone = current;
     current = null;
     note.hidden = true;
     note.textContent = '';
+    gone?.onGone?.();
   }
 
   function show(said: Said) {
@@ -68,7 +72,6 @@ export function createAlert({ need }: Controls, onSaid: (said: Said) => void) {
     clearTopic(topic: Topic) {
       if (current?.topic === topic) clear();
     },
-    shows: (topic: Topic) => current?.topic === topic,
     /** It waits for an answer, which another message must not take away. */
     asks: () => Boolean(current?.actions?.length),
   };

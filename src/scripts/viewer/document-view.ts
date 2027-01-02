@@ -10,7 +10,7 @@
 import type { EditingCapabilities, PageCapabilities } from '@opendocument/odr-core/page';
 import type { Checkpoint, Origin } from '../checkpoints';
 import { t } from '../strings';
-import { createAlert } from './alert';
+import { createAlert, type Action } from './alert';
 import { createBar } from './bar';
 import { createCheckpointing, type HeldCheckpoint } from './checkpointing';
 import { createColourTools } from './colour-tools';
@@ -59,6 +59,8 @@ export interface DocumentHost {
   isActive(): boolean;
   /** It is about to save to that file. */
   onPlaced(handle: FileSystemFileHandle): Promise<void>;
+  /** It asks about its changes, in its bar. */
+  onAsk(): void;
   /** It says something while its bar does not show. */
   onAlert(message: string): void;
 }
@@ -83,9 +85,9 @@ export interface DocumentViewOptions {
 export interface DocumentView {
   open(request: OpenRequest): Promise<void>;
   restore(kept: Checkpoint): Promise<void>;
-  /** True where the caller should stand down, because changes nobody saved
-      would be lost: the view says so once, and a second try goes through. */
-  wouldDiscard(): Promise<boolean>;
+  /** Whether the document may go: it has no changes, or the user saved them or
+      let them go. A new question takes the place of one without an answer. */
+  mayGo(): Promise<boolean>;
   close(): void;
   /** Says it over the document. False where a question is there already. */
   warn(message: string): boolean;
@@ -119,8 +121,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     paint();
   });
   const alert = createAlert(controls, ({ message, tone, topic }) => {
-    // Its bar does not show now. The question of a close comes to the front
-    // itself.
+    // Its bar does not show now. The question of a close brings it up itself.
     if (tone !== 'warn' && topic !== 'unsaved' && !isActive()) host.onAlert(message);
   });
   const context: ViewContext = { controls, frame, session, alert, paint, isActive, signal };
@@ -159,7 +160,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     },
     onSaved: () => checkpoints.forget(),
     onFileChanged: () => opening.detach(),
-    onChanged: changed,
+    onChanged: () => checkpoints.changed(),
     renderAgain,
     showUncomputed: notes.showUncomputed,
     showDropped,
@@ -183,7 +184,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     showPanel: () => showDocument(false),
     show,
     onFailed: (failure) => host.onFailed(failure?.message, failure?.detail),
-    mayReplace: async () => !(await wouldDiscard()),
+    mayGo,
     holdStill,
     saveCopy,
   });
@@ -283,24 +284,41 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
     overview.hideMenu();
   }
 
-  /** The changes are others than a moment ago. */
-  function changed() {
-    // The next try to close says it again.
-    current.warned = false;
-    checkpoints.changed();
+  /** Also of a cell that is open, which the page did not report yet. */
+  const hasChanges = async ({ changes, page, can }: Session) =>
+    changes.dirty || (page.modeOn && can.edit && (await frame.hasEdits()));
+
+  async function mayGo() {
+    const now = current;
+    const changed = await hasChanges(now);
+    if (current !== now) return false;
+    if (!changed) return true;
+    const answer = await askToSave();
+    if (answer === 'cancel' || current !== now) return false;
+    if (answer === 'discard') return true;
+    // What was typed while the file was written, or a formula half typed, stays.
+    return (await saving.save()) && current === now && !(await hasChanges(now));
   }
 
-  async function wouldDiscard() {
-    const now = current;
-    // A warning that another message took away was perhaps never read.
-    if (now.warned && alert.shows('unsaved')) return false;
-    // A cell can be open, with a change that the page did not report yet.
-    const open = !now.changes.dirty && now.page.modeOn && now.can.edit && (await frame.hasEdits());
-    if (current !== now) return true;
-    if (!now.changes.dirty && !open) return false;
-    now.warned = true;
-    alert.show({ message: t('viewer.unsavedWarning'), topic: 'unsaved' });
-    return true;
+  function askToSave() {
+    return new Promise<'save' | 'discard' | 'cancel'>((resolve) => {
+      const answer = (label: string, value: 'save' | 'discard' | 'cancel'): Action => [
+        t(label),
+        () => {
+          resolve(value);
+          alert.clearTopic('unsaved');
+        },
+      ];
+      alert.show({
+        message: t('viewer.unsavedWarning'),
+        tone: 'warn',
+        topic: 'unsaved',
+        actions: [answer('viewer.save', 'save'), answer('viewer.discard', 'discard'), answer('viewer.cancel', 'cancel')],
+        // Another message took its place, or the document went out of sight.
+        onGone: () => resolve('cancel'),
+      });
+      host.onAsk();
+    });
   }
 
   function showDropped() {
@@ -459,7 +477,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
           frame.ask('editing.sheetNames').then(takeSheetNames, () => {});
         }
         if (kind.part === 'slide') overview.refreshSoon();
-        changed();
+        checkpoints.changed();
         paint();
       },
       pageChange({ page: index, count }) {
@@ -493,7 +511,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
         current.changes.countMarks(count);
         Object.assign(current.page, { canUndo, canRedo });
         void overview.refresh();
-        changed();
+        checkpoints.changed();
         paint();
       },
       annotationToolChange({ tool }) {
@@ -554,7 +572,7 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
   return {
     open: opening.open,
     restore: (kept) => opening.restore(kept),
-    wouldDiscard,
+    mayGo,
     close() {
       close();
       showDocument(false);
@@ -577,8 +595,6 @@ export function createDocumentView(options: DocumentViewOptions): DocumentView {
       slideShow.end();
       closePopups();
       reading.stop();
-      // A later try to close is a first one again.
-      current.warned = false;
       alert.clearTopic('unsaved');
       checkpoints.now();
     },

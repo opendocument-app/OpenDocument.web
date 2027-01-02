@@ -49,10 +49,24 @@ test('asks before a changed document closes', async ({ home, shown }) => {
   await shown.typeAt('A sample document', 'Zebra');
   await expect(shown.el('save')).toBeEnabled();
   await shown.el('reset').click();
-  await expect(shown.el('alert')).toContainText('never saved');
-  await shown.el('reset').click();
+  await shown.answer('Discard');
   await expect(shown.page.locator('[data-pane]')).toHaveCount(1);
   await expect(home.el('pick')).toBeVisible();
+});
+
+test('brings up the document it asks about', async ({ home, shown, page }) => {
+  await home.upload('sample.odt');
+  await shown.el('pen').click();
+  await shown.typeAt('A sample document', 'Zebra');
+  await expect(shown.el('save')).toBeEnabled();
+  await home.el('file').setInputFiles('public/samples/sample.pdf');
+  await expect(page).toHaveTitle(/^sample\.pdf/);
+  // The tab shows it under the pointer.
+  await tabs(shown).first().hover();
+  await shown.root.getByRole('button', { name: /^Close: sample\.odt/ }).click();
+  await expect(page).toHaveTitle(/^sample\.odt/);
+  await shown.answer('Cancel');
+  await expect(tabs(shown)).toHaveCount(2);
 });
 
 test('closes a document once, however often it is asked to', async ({ home, shown, page }) => {
@@ -165,6 +179,20 @@ disk.describe('with files on the disk', () => {
       await expect.poll(async () => textOf(await file('letter.odt'), 'letter.odt')).toContain(word);
     }
     expect(downloads).toBe(0);
+  });
+
+  disk('stays open where a save before the close fails', async ({ home, shown, file, overwrite }) => {
+    await home.el('pick').click();
+    await shown.ready('letter.odt');
+    await shown.el('pen').click();
+    await shown.typeAt('A sample document', 'Zebra');
+    await expect(shown.el('save')).toBeEnabled();
+    await overwrite('letter.odt', 'theirs');
+    await shown.el('reset').click();
+    await shown.answer('Save');
+    await expect(shown.el('alert')).toContainText('letter.odt has changed');
+    await expect(shown.el('filename')).toHaveText('letter.odt');
+    expect(new TextDecoder().decode(await file('letter.odt'))).toBe('theirs');
   });
 
   disk('downloads where the file cannot be written', async ({ home, shown, page, file }) => {

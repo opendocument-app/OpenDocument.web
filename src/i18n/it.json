@@ -353,7 +353,7 @@
     "notAPicture": "{name} non è un'immagine leggibile da questo browser.",
     "couldNotSave": "Impossibile salvare {name}: {detail} Le tue modifiche sono ancora qui.",
     "editsDropped": "Alcune modifiche non sono state salvate e sono state annullate.",
-    "unsavedWarning": "Questo documento contiene modifiche mai salvate. Salvale, oppure ripeti l'ultima azione per scartarle.",
+    "unsavedWarning": "Questo documento contiene modifiche mai salvate.",
     "changesKept": "Le modifiche non salvate sono state conservate ({time}).",
     "changesNotKept": "Non è stato possibile conservare le modifiche da: {time}. Salva una copia ora.",
     "changesNotRestored": "Impossibile ripristinare le modifiche non salvate.",

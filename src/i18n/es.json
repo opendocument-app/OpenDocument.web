@@ -353,7 +353,7 @@
     "notAPicture": "{name} no es una imagen que este navegador pueda leer.",
     "couldNotSave": "No se ha podido guardar {name}: {detail} Tus cambios siguen aquí.",
     "editsDropped": "Algunos de los cambios no se pudieron guardar y se deshicieron.",
-    "unsavedWarning": "Este documento tiene cambios sin guardar. Guárdalos, o repite lo que acabas de hacer para descartarlos.",
+    "unsavedWarning": "Este documento tiene cambios sin guardar.",
     "changesKept": "Se conservaron los cambios sin guardar ({time}).",
     "changesNotKept": "No se pudieron conservar los cambios desde: {time}. Guarda una copia ahora.",
     "changesNotRestored": "No se han podido restaurar los cambios sin guardar.",

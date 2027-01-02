@@ -65,6 +65,12 @@ export class ViewerPage {
         }),
     );
 
+  /** Answers the question about changes that were never saved. */
+  async answer(label: 'Save' | 'Discard' | 'Cancel') {
+    await expect(this.el('alert')).toContainText('never saved');
+    await this.el('alert').getByRole('button', { name: label, exact: true }).click();
+  }
+
   async save(): Promise<Uint8Array> {
     const [download] = await Promise.all([this.page.waitForEvent('download'), this.el('save').click()]);
     return bytesOf(download);

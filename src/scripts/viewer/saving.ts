@@ -55,11 +55,18 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     return session() === now;
   }
 
+  /** Whether a file has the changes now. */
   async function save(elsewhere = false) {
     const now = session();
-    if (!now.opened || !(await choosePlace(now, elsewhere))) return;
-    last = last.then(() => (session() === now ? write(now, now.opened!) : undefined)).catch((e) => console.warn(e));
+    if (!now.opened || !(await choosePlace(now, elsewhere))) return false;
+    let saved = false;
+    last = last
+      .then(async () => {
+        if (session() === now) saved = await write(now, now.opened!);
+      })
+      .catch((e) => console.warn(e));
     await last;
+    return saved;
   }
 
   async function write(now: Session, opened: OpenedDocument) {
@@ -68,12 +75,12 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     // The disabled button has to paint before the engine starts.
     await afterPaint();
     try {
-      await (now.can.mark ? writeMarks(now, opened) : writeEdits(now, opened));
-      if (session() === now) now.warned = false;
+      return await (now.can.mark ? writeMarks(now, opened) : writeEdits(now, opened));
     } catch (e: any) {
-      if (session() !== now) return;
+      if (session() !== now) return false;
       const detail = e?.message || e?.name || t('viewer.unknownError');
       alert.show({ message: t('viewer.couldNotSave', { name: now.name, detail }) });
+      return false;
     } finally {
       paint();
     }
@@ -84,9 +91,10 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     if (!marks) throw new Error(t('viewer.marksUnreadable'));
     const version = now.changes.marksVersion;
     const bytes = opened.engine.annotate(marks);
-    if (!(await toFile(now, bytes))) return;
+    if (!(await toFile(now, bytes))) return false;
     now.changes.marksSaved(version);
     wasSaved(now, bytes);
+    return true;
   }
 
   /*
@@ -101,7 +109,7 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     const recalculation = now.page.sheet ? opened.engine.recalculate() : null;
     if (recalculation) now.behind ||= showsOldResults(now, ops, recalculation);
     const bytes = opened.engine.save(opened.password ?? undefined);
-    if (!(await toFile(now, bytes))) return;
+    if (!(await toFile(now, bytes))) return false;
     now.changes.editsSaved();
     wasSaved(now, bytes);
     // Not over something typed while the file was written.
@@ -109,6 +117,7 @@ export function createSaving({ controls, frame, session, alert, paint }: ViewCon
     if (recalculation) host.showUncomputed(recalculation);
     // else the new page says it, once it is ready
     if (now.behind) host.showDropped();
+    return true;
   }
 
   /*

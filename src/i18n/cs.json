@@ -353,7 +353,7 @@
     "notAPicture": "Soubor {name} není obrázek, který tento prohlížeč umí načíst.",
     "couldNotSave": "Soubor {name} se nepodařilo uložit – {detail} Vaše změny tu stále jsou.",
     "editsDropped": "Některé změny se nepodařilo uložit a byly vráceny zpět.",
-    "unsavedWarning": "Tento dokument obsahuje neuložené změny. Uložte je, nebo je zahoďte zopakováním toho, co jste právě udělali.",
+    "unsavedWarning": "Tento dokument obsahuje neuložené změny.",
     "changesKept": "Neuložené změny byly uchovány ({time}).",
     "changesNotKept": "Změny od {time} se nepodařilo uchovat. Uložte teď kopii.",
     "changesNotRestored": "Neuložené změny se nepodařilo obnovit.",

@@ -4,7 +4,7 @@
   one and waits. The notice lets the user restart into it now. If the user
   does not, the new version starts the next time the app opens. A restart
   reloads the page, so an open document closes, and the button says so. Changes
-  that were never saved stop the first click, as they stop opening another file.
+  that were never saved are asked about first.
 */
 import type { Shell } from './shell';
 import { find } from './find';
@@ -39,7 +39,7 @@ export async function startWorker(shell: () => Shell | null) {
 
   let restarting = false;
   nowBtn.addEventListener('click', async () => {
-    if (await shell()?.wouldDiscard()) return;
+    if ((await shell()?.mayGo()) === false) return;
     restarting = true;
     registration.waiting?.postMessage({ type: 'skipWaiting' });
   });

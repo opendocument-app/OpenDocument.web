@@ -353,7 +353,7 @@
     "notAPicture": "{name} ei ole kuva, jota tämä selain osaa lukea.",
     "couldNotSave": "Tiedostoa {name} ei voitu tallentaa – {detail} Muutoksesi ovat yhä tallessa täällä.",
     "editsDropped": "Osaa muutoksista ei voitu tallentaa, ja ne kumottiin.",
-    "unsavedWarning": "Asiakirjassa on tallentamattomia muutoksia. Tallenna ne tai hylkää ne toistamalla äskeisen toimintosi.",
+    "unsavedWarning": "Asiakirjassa on tallentamattomia muutoksia.",
     "changesKept": "Tallentamattomat muutokset säilytettiin ({time}).",
     "changesNotKept": "Muutoksia ajasta {time} alkaen ei voitu säilyttää. Tallenna kopio nyt.",
     "changesNotRestored": "Tallentamattomia muutoksia ei voitu palauttaa.",
