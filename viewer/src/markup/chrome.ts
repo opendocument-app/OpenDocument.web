@@ -32,19 +32,6 @@ ${readStrip(t)}
 ${findStrip(t)}
 ${editStrip(t)}
 
-<!-- The way out of a slide show where the browser has no full screen for a
-     page, as on an iPhone, which has no Escape key either. -->
-<button
-  data-viewer-present-stop
-  hidden
-  type="button"
-  title="${t('viewer.endShowShortcut')}"
-  aria-label="${t('viewer.endShow')}"
-  class="fixed right-3 top-3 z-[60] flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white"
->
-  ${icon('close', 'h-5 w-5')}
-</button>
-
 ${textSize(t)}
 
 <!-- What went wrong with an edit, and the one warning before edits nobody

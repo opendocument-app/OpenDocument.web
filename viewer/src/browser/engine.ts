@@ -91,6 +91,7 @@ async function start(url: string, onGone: () => void): Promise<Engine> {
       detect: (bytes, name) => call(null, 'detect', [bytes, name]),
       open: (bytes, options) => opened('open', [bytes, options]),
       create: (fileType, options) => opened('create', [fileType, options]),
+      stop: () => stop(new Error('the engine was stopped')),
     };
   } catch (e) {
     if (!gone) stop(e as Error);

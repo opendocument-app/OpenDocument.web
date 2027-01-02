@@ -31,6 +31,8 @@ export interface Engine extends Types {
   detect(bytes: Uint8Array, name: string): Promise<Detection>;
   open(bytes: Uint8Array, options: OpenOptions): Promise<EngineDocument>;
   create(fileType: number, options: HtmlConfig): Promise<EngineDocument>;
+  /** Ends it, with every document it has open. */
+  stop(): void;
 }
 
 const extensionOf = (name: string) => name.slice(name.lastIndexOf('.') + 1).toLowerCase();

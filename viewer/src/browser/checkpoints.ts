@@ -121,7 +121,7 @@ function storeCheckpoint({ place, ...about }: Checkpoint, bytes: Uint8Array) {
 }
 
 /** The worker that makes the documents, one per open document. */
-function createMaker(engineUrl: string): Maker {
+export function checkpointMaker(engineUrl: string): Maker {
   let worker: Worker | null = null;
   let base: Uint8Array | null | undefined;
   let next = 0;
@@ -174,5 +174,5 @@ export const browserCheckpoints = (engineUrl: string): Checkpoints => ({
   discard: discardCheckpoint,
   hold: holdCheckpoint,
   take: takeCheckpoint,
-  createMaker: () => createMaker(engineUrl),
+  createMaker: () => checkpointMaker(engineUrl),
 });

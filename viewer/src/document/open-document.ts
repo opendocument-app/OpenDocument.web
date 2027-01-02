@@ -2,6 +2,7 @@
    what the document takes. */
 import type { FileTypeInfo, OpenOptions } from '@opendocument/odr-core';
 import { t } from '../common/strings';
+import type { Platform } from './host';
 import { blankType, detectedType, sameKind, typeInfo, typeNamed, type Engine, type EngineDocument, type Types } from './engine';
 import { keptPaged, pagedKindOf, pagedLayout } from './paged-layout';
 import type { OpenedDocument } from './session';
@@ -57,6 +58,7 @@ export interface OpenTask {
   /** Null makes a blank document of the type that `name` says. */
   bytes: Uint8Array | null;
   name: string;
+  display: Platform['display'];
   /** The mime type a checkpoint was made of. */
   keptKind?: string;
   /** Null gives up. `wrong` after one that did not decrypt. */
@@ -86,6 +88,7 @@ export async function openDocument(task: OpenTask): Promise<OpenResult | null> {
 
   const arrange = () => {
     const layout = layoutOf(odr, info, bytes ? name : undefined);
+    Object.assign(layout.options, task.display?.(info, odr));
     return { layout, options: layout.paged ? { ...layout.options, ...pagedLayout(odr) } : layout.options };
   };
   let { layout, options } = arrange();

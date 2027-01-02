@@ -77,6 +77,7 @@ export function createSearch({ need }: Controls, frame: DocumentFrame) {
     open,
     close,
     show,
+    step: (direction: number) => run(direction < 0 ? 'searchPrevious' : 'searchNext'),
     isOpen: () => !strip.hidden,
     /** A page rendered again has lost the hits. */
     again() {

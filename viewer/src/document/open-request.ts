@@ -1,6 +1,7 @@
 /* What the user asked to open: a file, a sample, or a new
    document. */
 import { t } from '../common/strings';
+import type { ReadingPosition } from '@opendocument/odr-core/page';
 import type { Origin, Place } from './host';
 import { OpenFailure } from './open-document';
 
@@ -14,6 +15,8 @@ export interface OpenRequest {
   origin?: Origin;
   /** Lets a save write back to the file. */
   place?: Place | null;
+  /** Where the reader was. */
+  position?: ReadingPosition | null;
 }
 
 export const originOf = (file: File): Origin => ({ size: file.size, modified: file.lastModified });
