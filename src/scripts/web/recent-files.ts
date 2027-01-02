@@ -5,10 +5,9 @@
   Chromium gives handles. In every other browser the list stays empty and
   hidden.
 */
-import { ago, toneOf } from '../files';
-import type { Shell } from './shell';
-import { t } from '../strings';
-import { fileRequest } from '../viewer/open-request';
+import { ago, t, toneOf } from '@opendocument/viewer/strings';
+import { type Shell } from '@opendocument/viewer/shell';
+import { fileRequest } from '@opendocument/viewer/document';
 import { find } from './find';
 const RECENT_MAX = 12;
 

@@ -3,11 +3,7 @@ import Icon from './Icon.astro';
 import Chrome from './viewer/Chrome.astro';
 import { repos } from '../data/links';
 import { pageContext, pathOf, rich } from '../i18n';
-import { html } from '../scripts/viewer/markup/html';
-import { icon } from '../scripts/viewer/markup/icons';
-import { overview } from '../scripts/viewer/markup/overview';
-import { panel } from '../scripts/viewer/markup/panel';
-import { sheetTabs } from '../scripts/viewer/markup/sheet-tabs';
+import { html, icon, overview, panel, sheetTabs } from '@opendocument/viewer/markup';
 
 const { t, locale } = pageContext(Astro.url);
 const tryit = pathOf(locale, 'tryit');
@@ -56,7 +52,7 @@ const link = 'font-medium text-primary underline-offset-4 hover:underline';
           </a>
         </Chrome>
         <!-- The frame is created per document rather than reused; see the
-             `viewer/frame.ts`. -->
+             viewer's `page/frame.ts`. -->
         <Fragment set:html={overview(t, { class: 'h-[32rem]' }).toString()} />
         <Fragment set:html={sheetTabs(t).toString()} />
       </div>
@@ -73,12 +69,15 @@ const link = 'font-medium text-primary underline-offset-4 hover:underline';
 </section>
 
 <script>
-  import { mountViewer } from '../scripts/viewer';
+  import { browserPlatform } from '@opendocument/viewer/browser';
+  import { mountViewer } from '@opendocument/viewer/shell';
+  import { engineUrl } from '../scripts/engine-url';
 
   const root = document.getElementById('demo');
   if (root) {
     mountViewer({
       root,
+      platform: browserPlatform({ engineUrl }),
       // The demo is one section of a long page, so a file dropped from further
       // down scrolls the viewer into view before it starts working.
       scrollTarget: document.getElementById('try'),

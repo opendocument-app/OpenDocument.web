@@ -3,7 +3,7 @@
   The installable web app. It is the viewer of `/tryit`, with what makes it an
   app around it:
 
-  - The start screen (`AppHome.astro`) is that of an office app: new
+  - The start screen (`appHome`) is that of an office app: new
     documents, a way to open a file, and the recent files. It has no samples.
 
   - `web.webmanifest` names this page as the start and the scope of the app.
@@ -25,11 +25,9 @@ import Logo from '../components/Logo.astro';
 import Icon from '../components/Icon.astro';
 import Chrome from '../components/viewer/Chrome.astro';
 import { DEFAULT, rich, useT } from '../i18n';
-import { appHome } from '../scripts/viewer/markup/app-home';
-import { overview } from '../scripts/viewer/markup/overview';
-import { sheetTabs } from '../scripts/viewer/markup/sheet-tabs';
+import { appHome, overview, sheetTabs } from '@opendocument/viewer/markup';
 
-/* Built in English. `src/scripts/strings.ts` puts the page into the
+/* Built in English. `src/scripts/web/language.ts` puts the page into the
    language of the browser when it starts. */
 const t = useT(DEFAULT);
 
@@ -49,7 +47,7 @@ const pill =
     <meta name="apple-mobile-web-app-title" content="ODR" />
   </Fragment>
 
-  <!-- One pane per document, and this one for the start screen. `web/shell.ts`
+  <!-- One pane per document, and this one for the start screen. `startShell`
        makes the others from it, without what is `data-shell-only`. -->
   <main id="main" data-shell class="h-[100dvh]">
     <div data-pane="left">
@@ -139,19 +137,20 @@ const pill =
 </Base>
 
 <script>
-  import { startShell } from '../scripts/web/shell';
-  import { speakBrowserLanguage, t } from '../scripts/strings';
-  import { controlsOf } from '../scripts/viewer/controls';
-  import { createDocumentView } from '../scripts/viewer/document-view';
-  import { createPanel } from '../scripts/viewer/panel';
-  import { createStartScreen } from '../scripts/viewer/start-screen';
+  import { createStartScreen, startShell } from '@opendocument/viewer/shell';
+  import { t } from '@opendocument/viewer/strings';
+  import { browserPlatform } from '@opendocument/viewer/browser';
+  import { controlsOf, createDocumentView, createPanel } from '@opendocument/viewer/document';
+  import { engineUrl } from '../scripts/engine-url';
   import { startWebApp } from '../scripts/web/app';
+  import { speakBrowserLanguage } from '../scripts/web/language';
 
   await speakBrowserLanguage();
 
+  const platform = browserPlatform({ engineUrl, saveInPlace: true, keepsChanges: true });
   const partsOf = (root: HTMLElement) => {
     const controls = controlsOf(root);
-    return { controls, panel: createPanel(controls), saveInPlace: true };
+    return { controls, panel: createPanel(controls), platform };
   };
 
   const stage = document.querySelector<HTMLElement>('[data-shell]');
@@ -161,16 +160,16 @@ const pill =
     const app = startWebApp();
     const shell = startShell({
       stage,
+      platform,
       home: (root, opener) =>
         createStartScreen({
           ...partsOf(root),
           opener,
-          title: t('web.start'),
+          title: t('shell.start'),
           hint: canDrop ? t('web.hintDrop') : t('web.hint'),
           multiple: true,
-          offersKept: true,
         }),
-      mount: (root, host) => createDocumentView({ ...partsOf(root), host, autosave: true, takesPrintKey: true }),
+      mount: (root, host) => createDocumentView({ ...partsOf(root), host, takesPrintKey: true }),
       shown: app.shown,
       opened: app.opened,
     });
