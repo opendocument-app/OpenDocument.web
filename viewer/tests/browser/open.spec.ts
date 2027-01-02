@@ -81,7 +81,7 @@ test('cancels the password', async ({ viewer }) => {
 });
 
 test('opens and saves the files of an archive', async ({ viewer }) => {
-  const archive = { name: 'archive.zip', bytes: new Uint8Array(await readFile('tests/fixtures/archive.zip')) };
+  const archive = { name: 'archive.zip', bytes: new Uint8Array(await readFile('viewer/tests/fixtures/archive.zip')) };
   await viewer.open(archive);
   const entry = (name: string) => viewer.document.locator(`.odr-files a[href="${name}"]`);
 

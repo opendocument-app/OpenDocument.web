@@ -13,6 +13,8 @@ interface Props {
   /** The dashed zone itself, which the full-screen page stretches. */
   zoneClass?: string;
   actions?: Html;
+  /** Where the app serves `sample.odt` and the others. Without it, none show. */
+  samples?: string;
 }
 
 /*
@@ -69,7 +71,7 @@ const tones = {
   plain: 'text-on-surface-variant',
 } as const;
 
-export const panel = (t: Translate, { class: className = 'p-6 sm:p-10', zoneClass = '', actions }: Props = {}) => {
+export const panel = (t: Translate, { class: className = 'p-6 sm:p-10', zoneClass = '', actions, samples: folder }: Props = {}) => {
   const titles: Record<Does, string> = {
     edit: t('viewer.doesEdit'),
     mark: t('viewer.doesMark'),
@@ -123,14 +125,14 @@ export const panel = (t: Translate, { class: className = 'p-6 sm:p-10', zoneClas
       <!-- Or a sample: one per format, drawn as the file it is - a sheet with a
            folded corner, the extension on it, and a pen or a marker on the
            corner of the ones that can be changed here. -->
-      <div class="flex max-w-2xl flex-col items-center gap-3">
+      ${folder !== undefined && html`<div class="flex max-w-2xl flex-col items-center gap-3">
         <p class="text-xs text-on-surface-variant">
           ${t('viewer.trySample')}
         </p>
         <ul class="flex flex-wrap items-start justify-center gap-x-1.5 gap-y-3">
           ${samples.map((s) => html`<li>
             <button
-              data-viewer-sample="${`/samples/sample.${s.ext}`}"
+              data-viewer-sample="${`${folder}/sample.${s.ext}`}"
               type="button"
               title="${titles[s.does]}"
               class="${classes('group relative flex w-14 flex-col items-center rounded-lg px-1 pb-1 pt-1.5 transition-colors hover:bg-surface-container',
@@ -164,7 +166,7 @@ export const panel = (t: Translate, { class: className = 'p-6 sm:p-10', zoneClas
             </button>
           </li>`)}
         </ul>
-      </div>
+      </div>`}
 
       <!-- Or nothing at all: an empty document, open for typing. -->
       <div class="flex flex-wrap items-center justify-center gap-2">

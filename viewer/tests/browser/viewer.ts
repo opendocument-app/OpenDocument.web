@@ -98,7 +98,7 @@ export const test = base.extend<{ viewer: ViewerPage }>({
   viewer: async ({ page }, use) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto('/tryit');
+    await page.goto('/');
     await use(new ViewerPage(page));
     expect(errors).toEqual([]);
   },

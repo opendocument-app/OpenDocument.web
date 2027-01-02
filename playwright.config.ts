@@ -2,9 +2,9 @@ import { defineConfig } from '@playwright/test';
 
 const PORT = 4329;
 
-// Against the build, because `astro dev` does not serve the renderer.
+// Against the try-out pages, as they are built.
 export default defineConfig({
-  testDir: 'tests/browser',
+  testDir: 'viewer/tests/browser',
   fullyParallel: true,
   workers: process.env.CI ? 2 : 6,
   timeout: 25_000,
@@ -18,9 +18,7 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   webServer: {
-    command: `npx astro preview --port ${PORT}`,
-    // Run by an agent, astro would leave the server behind in the background.
-    env: { ASTRO_PREVIEW_BACKGROUND: '1' },
+    command: `npm run try -- --port ${PORT} --strictPort`,
     port: PORT,
     reuseExistingServer: false,
   },

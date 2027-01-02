@@ -38,12 +38,6 @@ jobs:
       # The build does not check types.
       - run: npm run check
 
-      - run: npm test
-
-      # The site is built and tested with the viewer as npm would install it.
-      - run: node viewer/build.mjs
-      - run: rm node_modules/@opendocument/viewer && cp -R viewer/dist node_modules/@opendocument/viewer
-
       # `prebuild` vendors @opendocument/odr-core into public/odr/, so the wasm
       # ships at whatever version package-lock pins.
       - run: npm run build
@@ -51,7 +45,7 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: '1'
 
       # In the Chrome of the runner, against the build.
-      - run: npm run test:browser
+      - run: npm run test:site
 
       - uses: actions/upload-artifact@v7
         with:

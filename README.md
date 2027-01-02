@@ -38,7 +38,8 @@ registered in a build.
 | `src/data/links.ts` | every outbound URL |
 | `src/styles/global.css` | design tokens (the Android app's Material 3 colours) |
 | `public/samples/` | one sample document per supported format |
-| `tests/browser/` | Playwright, for the viewer on the built site |
+| `tests/` | Playwright, for what the site adds to the viewer, on the built site |
+| [`try/`](try) | two small pages of the viewer without the site, for its browser tests: `npm run try` |
 | `scripts/sync-odr.mjs` | copies the renderer into `public/odr/<version>/` before dev and build |
 | `scripts/build-web-sw.mjs` | writes the service worker into `dist/` after the build |
 | `scripts/translate-site.py` | fills missing or changed translations, one `claude -p` per language and a review pass |

@@ -1,6 +1,6 @@
 import type { RefusedEdit } from '@opendocument/odr-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyLog } from '../src/page/apply-log';
+import { applyLog } from '../../src/page/apply-log';
 
 const LOG = JSON.stringify({ version: 3, ops: [{ op: 'setText' }, { op: 'setCell', sheet: 1 }, { op: 'insertText' }] });
 const documentThat = (refuses: RefusedEdit[]) => ({ editFitting: vi.fn(() => refuses) });

@@ -18,8 +18,8 @@ interface Props {
   end?: Html;
 }
 
-/** One document at a time, for `mountViewer`. */
-export const viewerPage = (t: Translate, { lead }: Pick<Props, 'lead'> = {}) => html`
+/** One document at a time, for `mountViewer`. `samples`: see `panel`. */
+export const viewerPage = (t: Translate, { lead, samples }: Pick<Props, 'lead'> & { samples?: string } = {}) => html`
 <!-- dvh, not vh: mobile browser chrome collapses as you scroll, and vh is the
      tall measurement, so the bar would sit under the address bar. -->
 <div data-viewer-page class="flex h-[100dvh] flex-col">
@@ -27,7 +27,7 @@ export const viewerPage = (t: Translate, { lead }: Pick<Props, 'lead'> = {}) => 
   <!-- min-h-0, or the flex item refuses to shrink below the frame's content
        and the bar is pushed off the top. -->
   <main id="main" class="min-h-0 flex-1">
-    ${panel(t, { class: 'flex h-full p-4 sm:p-6', zoneClass: 'h-full w-full' })}
+    ${panel(t, { class: 'flex h-full p-4 sm:p-6', zoneClass: 'h-full w-full', samples })}
     <!-- Shown once something rendered; the frame takes what the bar left. -->
     <div data-viewer-result hidden class="h-full">${overview(t)}</div>
   </main>

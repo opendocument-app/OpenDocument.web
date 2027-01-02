@@ -21,7 +21,7 @@ const { t, home } = pageContext(Astro.url);
   page="tryit"
   viewer
 >
-  <ViewerMarkup of={viewerPage} t={t}>
+  <ViewerMarkup of={(t, { lead }) => viewerPage(t, { lead, samples: '/samples' })} t={t}>
     <a
       slot="lead"
       href={home}
