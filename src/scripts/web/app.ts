@@ -4,8 +4,8 @@
   opens with the app, the shortcuts, the install button, the service worker,
   and the notice of a new version.
 */
-import type { Shell } from './shell';
-import { blankRequest, fileRequest } from '../viewer/open-request';
+import { type Shell } from '@opendocument/viewer/shell';
+import { blankRequest, fileRequest, type Place } from '@opendocument/viewer/document';
 import { find } from './find';
 import { keepHomeOutside, offerInstall } from './install';
 import { startRecent } from './recent-files';
@@ -27,7 +27,8 @@ export function startWebApp() {
     shown(name: string | null) {
       document.title = name ? `${name} — OpenDocument Reader` : APP_TITLE;
     },
-    opened: (handle: FileSystemFileHandle) => void recent.add(handle),
+    // In a browser, a place is a handle.
+    opened: (place: Place) => void recent.add(place as FileSystemFileHandle),
     attach(shell: Shell) {
       mounted = shell;
       recent.attach(shell);

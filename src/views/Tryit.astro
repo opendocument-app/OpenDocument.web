@@ -9,9 +9,7 @@ import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
 import Chrome from '../components/viewer/Chrome.astro';
 import { pageContext } from '../i18n';
-import { overview } from '../scripts/viewer/markup/overview';
-import { panel } from '../scripts/viewer/markup/panel';
-import { sheetTabs } from '../scripts/viewer/markup/sheet-tabs';
+import { overview, panel, sheetTabs } from '@opendocument/viewer/markup';
 
 const { t, home } = pageContext(Astro.url);
 ---
@@ -59,14 +57,16 @@ const { t, home } = pageContext(Astro.url);
 </Base>
 
 <script>
-  import { mountViewer } from '../scripts/viewer';
+  import { browserPlatform } from '@opendocument/viewer/browser';
+  import { mountViewer } from '@opendocument/viewer/shell';
+  import { engineUrl } from '../scripts/engine-url';
 
   const root = document.getElementById('viewer');
   if (root) {
     mountViewer({
       root,
       // No `scrollTarget`: the viewer is the page.
-      autosave: true,
+      platform: browserPlatform({ engineUrl, keepsChanges: true }),
     });
   }
 </script>

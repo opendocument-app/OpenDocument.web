@@ -22,7 +22,7 @@ const canonical = page
 const ogImage = new URL('/og.png', Astro.site).href;
 // The banner offers the app the download buttons offer: the free edition.
 const appStoreId = /id(\d+)/.exec(stores.ios.free)![1];
-// What `src/scripts/strings.ts` reads, so the viewer speaks the page's language.
+// What the viewer's `strings.ts` reads, so it speaks the page's language.
 const viewerStrings =
   viewer && locale.segment !== 'en' ? JSON.stringify({ viewer: stringsOf(locale).viewer }).replace(/</g, '\\u003c') : null;
 ---

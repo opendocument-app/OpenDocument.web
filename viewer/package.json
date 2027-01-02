@@ -1,0 +1,21 @@
+{
+  "name": "@opendocument/viewer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The document viewer of OpenDocument Reader: its frame, its tools, and the app around a document",
+  "license": "MPL-2.0",
+  "exports": {
+    "./strings": "./src/common/index.ts",
+    "./languages": "./src/common/languages.ts",
+    "./strings/*.json": "./src/strings/*.json",
+    "./markup": "./src/markup/index.ts",
+    "./page": "./src/page/index.ts",
+    "./document": "./src/document/index.ts",
+    "./shell": "./src/shell/index.ts",
+    "./browser": "./src/browser/index.ts"
+  },
+  "peerDependencies": {
+    "@opendocument/odr-core": "^7.19.0"
+  }
+}
